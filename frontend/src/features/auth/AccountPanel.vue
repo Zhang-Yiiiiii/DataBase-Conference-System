@@ -86,7 +86,13 @@ async function loadProfile() {
   const result = await requestWithMetadata('/me')
   profile.value = result.data
   profileEtag.value = result.etag || ''
+  if (session.value) session.value.name = result.data.name
 }
+
+// 进入资料页时重新读取共享资料，显示管理员在其他入口保存的修改。
+watch(() => props.page, page => {
+  if (page === 'profile' && session.value && !session.value.must_change_password && !loading.value) run(loadProfile)
+})
 
 /**
  * 接收编辑组件的 updated 事件，同步资料、版本和提示。
