@@ -5,6 +5,7 @@ import InitialReviewEditor from './InitialReviewEditor.vue'
 import ReassessmentEditor from './ReassessmentEditor.vue'
 import DiscussionPanel from './DiscussionPanel.vue'
 import { reviewStatusLabels } from './initialForm.js'
+import { paperTypes } from '../papers/form.js'
 
 const props = defineProps({ disabled: Boolean })
 const emit = defineEmits(['busy', 'session-expired'])
@@ -111,7 +112,7 @@ watch(() => props.disabled, disabled => {
     <article v-if="selected" class="paper-detail">
       <div class="task-top"><h4>{{ selected.task.paper_number }} · {{ selected.task.title_zh }}</h4><button class="secondary" @click="selected = null">关闭论文</button></div>
       <p>{{ selected.task.title_en }}</p>
-      <p>论文类型：{{ selected.paper_type }}</p>
+      <p>论文类型：{{ paperTypes[selected.paper_type] || selected.paper_type }}</p>
       <h5>中文摘要</h5><p class="text-content">{{ selected.abstract_zh }}</p>
       <h5>英文摘要</h5><p class="text-content">{{ selected.abstract_en }}</p>
       <p>关键词：{{ selected.keywords.map(item => `${item.keyword_zh} / ${item.keyword_en}`).join('；') }}</p>

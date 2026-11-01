@@ -9,6 +9,7 @@ const props = defineProps({ conference: { type: Object, required: true }, profil
 const emit = defineEmits(['registered', 'cancel', 'busy', 'session-expired', 'reload'])
 const form = ref(props.paper ? editPaperForm(props.paper) : createPaperForm(props.profile))
 const busy = ref(false)
+const uploading = ref(false)
 const error = ref('')
 const conflict = ref(false)
 const bodyFile = ref(props.paper?.body_file || null)
@@ -19,7 +20,8 @@ let nextAuthor = 2
 // 文件编号写入待保存表单，文件名等展示信息留在组件状态中
 function setBody(file) { bodyFile.value = file; form.value.body_file_id = file?.id || null }
 function setAttachments(files) { attachments.value = files; form.value.attachment_file_ids = files.map(file => file.id) }
-function fileBusy(value) { busy.value = value; emit('busy', value) }
+// 上传仅暂存文件，保存论文时才建立关联。
+function fileBusy(value) { uploading.value = value; busy.value = value; emit('busy', value) }
 
 // 新增的临时标识不会因删除或移动而重复
 function addUnit() {
@@ -137,7 +139,7 @@ async function submit() {
     </fieldset>
     <PaperFiles :conference-id="conference.id" :paper-id="paper?.id || null" :body="bodyFile" :attachments="attachments" :disabled="busy || disabled || conflict"
       @update:body="setBody" @update:attachments="setAttachments" @busy="fileBusy" @session-expired="emit('session-expired')" />
-    <div class="actions"><button :disabled="busy || disabled || conflict">{{ busy ? '正在保存…' : paper ? '保存修改' : '登记论文' }}</button><button type="button" class="secondary" :disabled="busy" @click="emit('cancel')">取消</button></div>
+    <div class="actions"><button :disabled="busy || disabled || conflict">{{ uploading ? '正在上传文件…' : busy ? '正在保存…' : paper ? '保存修改' : '登记论文' }}</button><button type="button" class="secondary" :disabled="busy" @click="emit('cancel')">取消</button></div>
   </form>
 </template>
 
