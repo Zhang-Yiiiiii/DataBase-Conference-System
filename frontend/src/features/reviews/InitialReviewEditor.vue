@@ -103,8 +103,8 @@ watch(() => props.disabled, disabled => {
 </template>
 
 <style scoped>
-.initial-editor { border: 1px solid #dce3dc; border-radius: 8px; padding: 16px; margin: 16px 0; }
-fieldset { min-width: 0; border: 1px solid #dce3dc; padding: 14px; border-radius: 6px; }
+.initial-editor { border: 1px solid #e3e3e3; border-radius: 3px; padding: 16px; margin: 16px 0; }
+fieldset { min-width: 0; border: 1px solid #e3e3e3; padding: 14px; border-radius: 6px; }
 .dimension { display: block; margin: 14px 0; }
 select, textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 8px; font: inherit; }
 .reason { display: flex; align-items: center; gap: 8px; margin: 8px 0; }

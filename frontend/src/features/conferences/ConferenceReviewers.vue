@@ -119,7 +119,7 @@ async function saveDetail() {
 
 <style scoped>
 .reviewers { margin-top: 24px; overflow-wrap: anywhere; }
-fieldset { border: 1px solid #dce3dc; border-radius: 8px; padding: 16px; min-width: 0; }
+fieldset { border: 1px solid #e3e3e3; border-radius: 3px; padding: 16px; min-width: 0; }
 ul { padding-left: 20px; }
 li { margin: 14px 0; }
 </style>

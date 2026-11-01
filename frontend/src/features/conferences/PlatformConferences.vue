@@ -56,5 +56,5 @@ function remove(item) {
   </section>
 </template>
 <style scoped>
-.platform-conferences { margin-top:28px; padding-top:20px; border-top:1px solid #dce3dc; } article { padding:16px 0; border-bottom:1px solid #dce3dc; } form { margin:16px 0; } button { margin:4px; } label { display:grid; gap:6px; } .actions,.check { display:flex; align-items:center; flex-wrap:wrap; gap:10px; } .check input { width:auto; }
+.platform-conferences { margin-top:28px; padding-top:20px; border-top:1px solid #e3e3e3; } article { padding:16px 0; border-bottom:1px solid #e3e3e3; } form { margin:16px 0; } button { margin:4px; } label { display:grid; gap:6px; } .actions,.check { display:flex; align-items:center; flex-wrap:wrap; gap:10px; } .check input { width:auto; }
 </style>

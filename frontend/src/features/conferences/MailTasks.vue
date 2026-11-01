@@ -33,5 +33,5 @@ onMounted(() => load())
   </section>
 </template>
 <style scoped>
-.mail-tasks { margin-top:24px; border:1px solid #dce3dc; border-radius:12px; padding:20px; } .actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0; } article { padding:16px 0; border-top:1px solid #dce3dc; overflow-wrap:anywhere; } article button { margin-left:12px; }
+.mail-tasks { margin-top:24px; border:1px solid #e3e3e3; border-radius: 3px; padding:20px; } .actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0; } article { padding:16px 0; border-top:1px solid #e3e3e3; overflow-wrap:anywhere; } article button { margin-left:12px; }
 </style>

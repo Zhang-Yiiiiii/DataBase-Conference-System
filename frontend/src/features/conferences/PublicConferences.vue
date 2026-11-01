@@ -6,6 +6,8 @@ import PublicContent from './PublicContent.vue'
 import PublicProgram from './PublicProgram.vue'
 import PublicSchedule from './PublicSchedule.vue'
 
+const tab = ref('about')
+const tabs = [['about', '会议介绍'], ['call', '会议征文'], ['program', '专家与报告'], ['schedule', '会议日程'], ['content', '通知与资料']]
 const items = ref([])
 const page = ref(1)
 const total = ref(0)
@@ -73,29 +75,39 @@ onUnmounted(() => {
 
 <template>
   <section class="public-conferences" aria-label="公开会议" :aria-busy="busy">
-    <div class="profile-heading"><h2>公开会议</h2><button class="secondary" :disabled="busy" @click="load()">刷新会议</button></div>
+
     <p v-if="busy" class="form-hint" role="status">正在加载会议…</p>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <template v-if="selectedId">
       <p><a href="#conferences">返回会议列表</a></p>
       <article v-if="detail">
-        <h3>{{ detail.name }}</h3>
-        <PublicContent :key="detail.id" :conference-id="detail.id" />
-        <PublicProgram :key="detail.id" :conference-id="detail.id" />
-        <PublicSchedule :key="detail.id" :conference-id="detail.id" />
+        <h1>{{ detail.name }}</h1>
+        <p class="form-hint">{{ formatDate(detail.starts_at) }} 至 {{ formatDate(detail.ends_at) }} · {{ detail.venue }}</p>
+        <div class="portal-actions"><a class="button-link" :href="`#papers/${detail.id}`">进入投稿系统</a><a :href="`#registrations/${detail.id}`">参会报名</a></div>
+        <nav class="module-tabs" aria-label="会议门户栏目"><button v-for="[value,label] in tabs" :key="value" :class="{ active: tab === value }" @click="tab = value">{{ label }}</button></nav>
+        <PublicContent v-if="tab === 'content'" :key="detail.id" :conference-id="detail.id" />
+        <PublicContent v-if="tab === 'about'" :key="`urgent-${detail.id}`" :conference-id="detail.id" section="urgent" />
+        <PublicContent v-if="tab === 'program'" :key="`members-${detail.id}`" :conference-id="detail.id" section="members" />
+        <PublicContent v-if="tab === 'call'" :key="`resources-${detail.id}`" :conference-id="detail.id" section="resources" />
+        <PublicProgram v-if="tab === 'program'" :key="detail.id" :conference-id="detail.id" />
+        <PublicSchedule v-if="tab === 'schedule'" :key="detail.id" :conference-id="detail.id" />
         <section v-for="[key, label] in textFields" :key="key">
-          <template v-if="detail[key]"><h4>{{ label }}</h4><p class="content">{{ detail[key] }}</p></template>
+          <template v-if="detail[key] && (tab === 'about' ? ['introduction', 'venue', 'accommodation_info', 'transport_info'].includes(key) : tab === 'call' && ['call_for_papers', 'writing_requirements'].includes(key))"><h4>{{ label }}</h4><p class="content">{{ detail[key] }}</p></template>
         </section>
+        <template v-if="tab === 'call'">
         <h4>重要日期</h4><p class="form-hint">以下时间均为北京时间（UTC+8）。</p>
         <dl v-for="group in timelineGroups" :key="group.title" class="dates">
           <div v-for="[key, label] in group.fields" :key="key"><dt>{{ label }}</dt><dd>{{ formatDate(detail[key]) }}</dd></div>
         </dl>
+        </template>
+        <template v-if="tab === 'about'">
         <h4>组织单位</h4>
         <ul class="organizations"><li v-for="unit in detail.organizations" :key="unit.id">
           <img v-if="unit.logo_file_id" class="unit-logo" :src="`/api/files/${unit.logo_file_id}/content`" :alt="`${unit.name} Logo`" />
           <span class="form-hint">{{ unit.organization_type === 'host' ? '主办' : '协办' }} · </span>
           <a v-if="unit.website_url" :href="unit.website_url" target="_blank" rel="noopener noreferrer">{{ unit.name }}</a><span v-else>{{ unit.name }}</span>
         </li></ul>
+        </template>
       </article>
     </template>
     <template v-else>
@@ -115,19 +127,19 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.public-conferences { margin-top: 28px; padding: 28px; background: white; border: 1px solid #dce3dc; border-radius: 16px; }
-a { color: #285945; overflow-wrap: anywhere; }
+.public-conferences { margin: 0; padding: 0; background: transparent; }
+a { color: #476f80; overflow-wrap: anywhere; }
 h3 { font-size: 20px; line-height: 1.5; overflow-wrap: anywhere; }
 h4 { margin-bottom: 10px; }
 .public-list { list-style: none; padding: 0; }
-.public-list li { border-bottom: 1px solid #edf1ec; padding: 10px 0; }
+.public-list li { border-bottom: 1px solid #e9e9e9; padding: 10px 0; }
 .summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
 .dates { font-size: 14px; }
-.dates > div { display: grid; grid-template-columns: 140px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid #edf1ec; }
-.dates dt { color: #65746d; }
+.dates > div { display: grid; grid-template-columns: 140px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid #e9e9e9; }
+.dates dt { color: #73787b; }
 .dates dd { margin: 0; }
 .organizations { padding-left: 20px; line-height: 2; }
 .unit-logo { width: 96px; height: 72px; object-fit: contain; vertical-align: middle; margin: 8px 12px 8px 0; }
-@media(max-width:540px) { .public-conferences { padding: 20px; } .dates > div { grid-template-columns: 1fr; gap: 4px; } }
+@media(max-width:540px) { .public-conferences { padding: 0; } .dates > div { grid-template-columns: 1fr; gap: 4px; } }
 </style>

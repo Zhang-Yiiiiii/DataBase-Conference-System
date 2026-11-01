@@ -144,9 +144,9 @@ async function submit() {
 </template>
 
 <style scoped>
-fieldset { min-width: 0; border: 1px solid #dce3dc; border-radius: 8px; margin: 18px 0; padding: 16px; }
+fieldset { min-width: 0; border: 1px solid #e3e3e3; border-radius: 3px; margin: 18px 0; padding: 16px; }
 legend { font-weight: 600; }
-.entry { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid #edf1ec; }
+.entry { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid #e9e9e9; }
 .check { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .check input { width: auto; margin: 0; }
 </style>

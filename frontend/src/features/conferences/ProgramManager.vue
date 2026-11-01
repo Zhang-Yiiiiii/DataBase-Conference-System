@@ -139,7 +139,7 @@ onMounted(() => run(reload))
 </template>
 
 <style scoped>
-.program-manager { margin-top:24px; padding:20px; border:1px solid #dce3dc; border-radius:12px; }
+.program-manager { margin-top:24px; padding:20px; border:1px solid #e3e3e3; border-radius: 3px; }
 .heading,.actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
 .actions { justify-content:flex-start; margin:12px 0; }
 fieldset { border:0; padding:12px 0; display:grid; gap:14px; }

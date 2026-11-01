@@ -65,9 +65,9 @@ function previewable(file) { return ['pdf', 'png', 'jpg', 'jpeg'].includes(file.
 </template>
 
 <style scoped>
-fieldset { min-width: 0; border: 1px solid #dce3dc; border-radius: 8px; margin: 18px 0; padding: 16px; }
+fieldset { min-width: 0; border: 1px solid #e3e3e3; border-radius: 3px; margin: 18px 0; padding: 16px; }
 legend { font-weight: 600; }
 .file-entry { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; overflow-wrap: anywhere; }
 ul { list-style: none; padding: 0; }
-a { color: #285945; }
+a { color: #476f80; }
 </style>

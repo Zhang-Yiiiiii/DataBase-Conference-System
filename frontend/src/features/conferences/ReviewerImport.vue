@@ -72,5 +72,5 @@ function confirm() {
 section { margin: 20px 0; }
 .table-scroll { overflow-x: auto; margin: 16px 0; }
 table { border-collapse: collapse; width: 100%; }
-th, td { padding: 8px; border: 1px solid #dce3dc; text-align: left; overflow-wrap: anywhere; min-width: 60px; }
+th, td { padding: 8px; border: 1px solid #e3e3e3; text-align: left; overflow-wrap: anywhere; min-width: 60px; }
 </style>

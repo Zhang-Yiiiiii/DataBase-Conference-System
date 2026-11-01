@@ -94,6 +94,9 @@ class PublicConferenceItem(BaseModel):
     venue: str | None
     starts_at: datetime | None
     ends_at: datetime | None
+    submission_opens_at: datetime | None = None
+    abstract_due_at: datetime | None = None
+    paper_due_at: datetime | None = None
 
 
 class PublicConferenceList(BaseModel):

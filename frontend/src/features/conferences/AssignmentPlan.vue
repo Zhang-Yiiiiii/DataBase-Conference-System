@@ -104,7 +104,7 @@ onMounted(() => run())
 .assignment-plan { margin-top: 24px; overflow-wrap: anywhere; }
 .table-scroll { overflow-x: auto; margin-top: 12px; }
 table { width: 100%; border-collapse: collapse; }
-td, th { padding: 10px; border: 1px solid #dce3dc; text-align: left; min-width: 80px; }
-small { display: block; color: #65746d; margin-top: 6px; }
-fieldset { min-width: 0; border: 1px solid #dce3dc; padding: 16px; margin: 18px 0; border-radius: 8px; }
+td, th { padding: 10px; border: 1px solid #e3e3e3; text-align: left; min-width: 80px; }
+small { display: block; color: #73787b; margin-top: 6px; }
+fieldset { min-width: 0; border: 1px solid #e3e3e3; padding: 16px; margin: 18px 0; border-radius: 3px; }
 </style>

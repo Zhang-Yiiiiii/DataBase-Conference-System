@@ -140,18 +140,18 @@ async function submit() {
 </template>
 
 <style scoped>
-.conference-creator { margin-top: 32px; padding-top: 28px; border-top: 1px solid #dce3dc; }
+.conference-creator { margin-top: 32px; padding-top: 28px; border-top: 1px solid #e3e3e3; }
 h3 { margin: 26px 0 0; font-size: 16px; }
 .user-search { max-width: none; }
 .search-controls, .pagination { display: flex; align-items: center; gap: 10px; }
 .search-controls input { min-width: 0; }
 .candidate-list, .selected-admins { list-style: none; padding: 0; margin: 16px 0; }
-.candidate-list li { border-bottom: 1px solid #edf1ec; }
+.candidate-list li { border-bottom: 1px solid #e9e9e9; }
 .candidate-list label { display: flex; align-items: center; gap: 12px; padding: 12px 0; margin: 0; cursor: pointer; }
-.candidate-list input { width: 18px; height: 18px; flex-shrink: 0; accent-color: #285945; }
+.candidate-list input { width: 18px; height: 18px; flex-shrink: 0; accent-color: #476f80; }
 .candidate-list span { min-width: 0; overflow-wrap: anywhere; }
-.candidate-list small { display: block; margin-top: 5px; color: #65746d; }
-.selected-admins li { display: flex; gap: 12px; align-items: center; justify-content: space-between; background: #f4f6f2; padding: 10px; margin-bottom: 8px; border-radius: 8px; }
+.candidate-list small { display: block; margin-top: 5px; color: #73787b; }
+.selected-admins li { display: flex; gap: 12px; align-items: center; justify-content: space-between; background: #fffefc; padding: 10px; margin-bottom: 8px; border-radius: 3px; }
 .selected-admins span { overflow-wrap: anywhere; min-width: 0; font-size: 14px; }
 .pagination { flex-wrap: wrap; font-size: 13px; }
 .pagination span { margin-right: auto; }

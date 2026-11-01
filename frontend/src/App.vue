@@ -1,58 +1,34 @@
 <script setup>
-import { onMounted, ref } from 'vue'
-import { getHealth } from './api/health'
+import { computed, ref } from 'vue'
+import { route, navigate } from './navigation.js'
 import AccountPanel from './features/auth/AccountPanel.vue'
+import HomePage from './features/conferences/HomePage.vue'
 import PublicConferences from './features/conferences/PublicConferences.vue'
 import ConfirmationDialog from './components/ConfirmationDialog.vue'
-
-const loading = ref(false)
-const available = ref(false)
-const message = ref('正在连接服务…')
-
-// 检查后端及数据库状态，并更新页面提示
-async function checkConnection() {
-  loading.value = true
-  try {
-    await getHealth()
-    available.value = true
-    message.value = '连接成功'
-  } catch {
-    available.value = false
-    message.value = '服务暂时不可用，请稍后重试。'
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(checkConnection)
+const session = ref(null), search = ref(''), busy = ref(false)
+const publicPage = computed(() => ['home', 'conferences', 'conference'].includes(route.value.page))
+const links = [['home', '首页'], ['papers', '我的投稿'], ['reviews', '我的审稿'], ['registrations', '参会报名']]
+function searchConferences() { navigate(`conferences?q=${encodeURIComponent(search.value.trim())}`) }
 </script>
-
 <template>
   <ConfirmationDialog />
-  <div class="page">
-    <header class="header">
-      <a class="brand" href="/">学术会议系统</a>
-      <span class="tag">开发预览</span>
-    </header>
-    <main>
-      <p class="eyebrow">ACADEMIC CONFERENCES</p>
-      <h1>交流思想，<br />连接新的发现。</h1>
-      <p class="intro">汇集会议资讯、论文投稿与同行评审。</p>
-      <section class="status-card" aria-labelledby="status-title">
-        <div>
-          <h2 id="status-title">服务状态</h2>
-          <p class="status" role="status" :class="{ success: available && !loading }">
-            <span class="dot" aria-hidden="true"></span>
-            {{ loading ? '正在检查连接…' : message }}
-          </p>
-        </div>
-        <button :disabled="loading" @click="checkConnection">
-          {{ loading ? '检查中…' : '重新检查' }}
-        </button>
-      </section>
-      <AccountPanel />
-      <PublicConferences />
-    </main>
-    <footer>学术会议系统 · 数据库课程项目</footer>
-  </div>
+  <header class="site-header"><div class="header-inner">
+    <a class="brand" href="#home">学术会议系统</a>
+    <form class="site-search" role="search" @submit.prevent="searchConferences">
+      <input v-model="search" type="search" aria-label="搜索会议名称" placeholder="搜索会议名称…">
+      <button aria-label="搜索" :disabled="busy">搜索</button>
+    </form>
+    <nav aria-label="账号导航"><a href="#conferences">会议列表</a><a v-if="session" href="#messages">消息</a><a :href="session ? '#profile' : '#login'">{{ session ? (session.name || '个人账号') : '登录 / 注册' }}</a></nav>
+  </div></header>
+  <nav class="site-nav" aria-label="主导航"><div class="nav-inner">
+    <a v-for="[path, label] in links" :key="path" :href="`#${path}`" :aria-current="route.page === path ? 'page' : undefined">{{ label }}</a>
+    <a v-if="session" href="#manage" :aria-current="route.page === 'manage' ? 'page' : undefined">会议管理</a>
+    <a v-if="session?.is_platform_admin" href="#platform" :aria-current="route.page === 'platform' ? 'page' : undefined">平台管理</a>
+  </div></nav>
+  <main class="page-content">
+    <HomePage v-if="['home', 'conferences'].includes(route.page)" :key="session?.user_id || 'visitor'" :session="session" :directory="route.page === 'conferences'" :query="route.query.get('q') || ''" />
+    <PublicConferences v-if="route.page === 'conference'" :key="route.id" />
+    <AccountPanel :page="route.page" :conference-id="route.id" :public-page="publicPage" @session="session = $event" @busy="busy = $event" />
+  </main>
+  <footer class="site-footer">学术会议系统 <span>所有截止时间均为北京时间</span></footer>
 </template>

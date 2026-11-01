@@ -4,7 +4,7 @@ import { listPublicConferences } from '../../api/portal.js'
 import { listRegistrations } from '../../api/registrations.js'
 import RegistrationEditor from './RegistrationEditor.vue'
 
-const props = defineProps({ profile: { type: Object, required: true }, disabled: Boolean })
+const props = defineProps({ conferenceId: { type: String, default: '' }, profile: { type: Object, required: true }, disabled: Boolean })
 const emit = defineEmits(['busy', 'session-expired'])
 const conferences = ref({ items: [], total: 0, page: 1 }), registrations = ref({ items: [], total: 0, page: 1 })
 const chosen = ref(''), editing = ref(''), busy = ref(false), error = ref('')
@@ -23,7 +23,7 @@ async function load(kind = 'mine', page = 1) {
 }
 function setBusy(value) { busy.value = value; emit('busy', value) }
 function close() { editing.value = ''; load('mine', registrations.value.page) }
-onMounted(async () => { await load(); await load('public') })
+onMounted(async () => { await load(); await load('public'); if (props.conferenceId) editing.value = props.conferenceId })
 </script>
 
 <template>
@@ -48,5 +48,5 @@ onMounted(async () => { await load(); await load('public') })
   </section>
 </template>
 <style scoped>
-.registrations { border-top: 1px solid #dce3dc; margin-top: 28px; padding-top: 20px; }button { margin: 6px; }select { padding: 8px; max-width: 100%; }li { margin: 12px 0; }
+.registrations { border-top: 1px solid #e3e3e3; margin-top: 28px; padding-top: 20px; }button { margin: 6px; }select { padding: 8px; max-width: 100%; }li { margin: 12px 0; }
 </style>

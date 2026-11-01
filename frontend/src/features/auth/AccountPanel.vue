@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { request, requestWithMetadata, setCsrfToken } from '../../api/client'
 import PasswordPanel from './PasswordPanel.vue'
 import ProfileEditor from '../users/ProfileEditor.vue'
@@ -12,12 +12,19 @@ import MyGuestConferences from '../conferences/MyGuestConferences.vue'
 import MyReviewerConferences from '../conferences/MyReviewerConferences.vue'
 import ReviewWorkspace from '../reviews/ReviewWorkspace.vue'
 
+import { navigate } from '../../navigation.js'
+
+const props = defineProps({ page: String, conferenceId: String, publicPage: Boolean })
+const emit = defineEmits(['session', 'busy'])
+
 // 保存登录状态、已加载的个人资料及其版本
 const session = ref(null)
+watch(session, value => emit('session', value), { deep: true })
 const conferenceRefreshKey = ref(0)
 const profile = ref(null)
 const profileEtag = ref('')
 const loading = ref(true)
+watch(loading, value => emit('busy', value))
 const error = ref('')
 const notice = ref('')
 const email = ref('')
@@ -98,6 +105,7 @@ function sessionExpired() {
   resetSession()
   notice.value = ''
   error.value = '登录已失效，请重新登录。'
+  navigate('login')
 }
 
 // 平台权限发生变化时隐藏管理入口，并说明操作失败的原因
@@ -142,6 +150,7 @@ async function login() {
     setCsrfToken(session.value.csrf_token)
     password.value = ''
     if (!session.value.must_change_password) await loadProfile()
+    if (props.page === 'login') navigate(session.value.must_change_password ? 'profile' : 'home')
   })
 }
 
@@ -190,8 +199,8 @@ onUnmounted(() => clearInterval(clockTimer))
 </script>
 
 <template>
-  <section class="account-panel" aria-label="账号与个人资料" :aria-busy="loading">
-    <PasswordPanel v-if="!session || !session.must_change_password" :signed-in="!!session" :disabled="loading" @busy="setEditorBusy" @changed="resetSession" />
+  <section v-show="!publicPage" class="account-panel" aria-label="账号与个人资料" :aria-busy="loading">
+    <PasswordPanel v-if="(!session || !session.must_change_password) && ['login', 'profile'].includes(page)" :signed-in="!!session" :disabled="loading" @busy="setEditorBusy" @changed="resetSession" />
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <form v-if="!session" @submit.prevent="mode === 'login' ? login() : requestInitialPassword()">
@@ -231,6 +240,8 @@ onUnmounted(() => clearInterval(clockTimer))
       </div>
     </form>
     <div v-else>
+      <p v-if="page === 'platform' && !session.is_platform_admin" role="alert">当前账号没有平台管理权限。</p>
+      <template v-if="page === 'profile' || page === 'login'">
       <div class="profile-heading">
         <h2>我的个人资料</h2>
         <button class="secondary" :disabled="loading" @click="logout">退出登录</button>
@@ -248,19 +259,21 @@ onUnmounted(() => clearInterval(clockTimer))
       <button v-else :disabled="loading" @click="run(loadProfile)">重新加载资料</button>
       <ProfileEditor v-if="profile" :profile="profile" :etag="profileEtag" :disabled="loading"
         @updated="updateProfile" @session-expired="sessionExpired" @busy="setEditorBusy" />
-      <MyPapers v-if="profile" :key="session.user_id" :profile="profile" :disabled="loading"
+      </template>
+      <MyPapers v-if="profile && page === 'papers'" :conference-id="conferenceId" :key="`${session.user_id}-${conferenceId}`" :profile="profile" :disabled="loading"
         @session-expired="sessionExpired" @busy="setEditorBusy" />
-      <MyRegistrations v-if="profile" :key="session.user_id" :profile="profile" :disabled="loading"
+      <MyRegistrations v-if="profile && page === 'registrations'" :conference-id="conferenceId" :key="`${session.user_id}-${conferenceId}`" :profile="profile" :disabled="loading"
           @session-expired="sessionExpired" @busy="setEditorBusy" />
-      <ReviewWorkspace :key="session.user_id" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" />
-      <MyGuestConferences :key="session.user_id" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" />
-      <MyReviewerConferences :key="session.user_id" :disabled="loading"
+      <p v-if="page === 'reviews'" class="workspace-links"><a href="#reviewer-profile">修改审稿容量与关键词</a> · <a href="#guest">嘉宾会议</a></p>
+      <ReviewWorkspace v-if="['reviews', 'messages'].includes(page)" :key="`${session.user_id}-${page}-${conferenceId}`" :conference-id="conferenceId" :messages-only="page === 'messages'" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" />
+      <MyGuestConferences v-if="page === 'guest'" :conference-id="conferenceId" :key="`${session.user_id}-${conferenceId}`" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" />
+      <MyReviewerConferences v-if="page === 'reviewer-profile'" :key="session.user_id" :disabled="loading"
         @session-expired="sessionExpired" @busy="setEditorBusy" />
-      <PlatformConferences v-if="session.is_platform_admin" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" @updated="conferenceRefreshKey++" />
-      <ConferenceCreator v-if="session.is_platform_admin" :disabled="loading"
+      <PlatformConferences v-if="session.is_platform_admin && page === 'platform'" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" @updated="conferenceRefreshKey++" />
+      <ConferenceCreator v-if="session.is_platform_admin && page === 'platform'" :disabled="loading"
         @session-expired="sessionExpired" @busy="setEditorBusy"
         @permission-denied="platformPermissionLost" @created="conferenceRefreshKey++" />
-      <ManagedConferenceList :key="session.user_id" :disabled="loading" :refresh-key="conferenceRefreshKey"
+      <ManagedConferenceList v-if="page === 'manage'" :key="`${session.user_id}-${conferenceId}`" :conference-id="conferenceId" :disabled="loading" :refresh-key="conferenceRefreshKey"
         @session-expired="sessionExpired" @busy="setEditorBusy" />
     </div>
   </section>

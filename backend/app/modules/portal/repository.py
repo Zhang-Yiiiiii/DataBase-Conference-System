@@ -54,7 +54,8 @@ class PortalRepository:
     def list_public(self, connection: DatabaseConnection, limit: int, offset: int) -> list[PublicConferenceItem]:
         """分页读取公开会议；limit为条数，offset为跳过数量。"""
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
-            cursor.execute("""SELECT id,name,introduction,venue,starts_at,ends_at FROM conferences
+            cursor.execute("""SELECT id,name,introduction,venue,starts_at,ends_at,
+                submission_opens_at,abstract_due_at,paper_due_at FROM conferences
                 WHERE is_published=TRUE ORDER BY id DESC LIMIT %s OFFSET %s
             """, (limit, offset))
             return [PublicConferenceItem.model_validate({**row, "id": str(row["id"])}) for row in cursor.fetchall()]

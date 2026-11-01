@@ -31,7 +31,7 @@ onBeforeUnmount(() => answerConfirmation(false))
 </template>
 
 <style scoped>
-dialog { max-width: min(440px, calc(100vw - 48px)); padding: 24px; border: 1px solid #dce3dc; border-radius: 12px; color: #253734; box-shadow: 0 16px 64px #0003; }
+dialog { max-width: min(440px, calc(100vw - 48px)); padding: 24px; border: 1px solid #e3e3e3; border-radius: 3px; color: #253734; box-shadow: 0 16px 64px #0003; }
 dialog::backdrop { background: #172e4266; }
 h2 { margin-top: 0; font-size: 20px; }
 p { white-space: pre-wrap; line-height: 1.7; }

@@ -50,5 +50,5 @@ onMounted(() => run())
   </section>
 </template>
 <style scoped>
-.registration-management { margin-top: 20px; padding: 16px; border: 1px solid #dce3dc; border-radius: 8px; }button,select { margin: 6px; }select { padding: 8px; }.table-wrap { overflow-x: auto; }table { width: 100%; border-collapse: collapse; }th,td { text-align: left; padding: 10px; border-bottom: 1px solid #dce3dc; }
+.registration-management { margin-top: 20px; padding: 16px; border: 1px solid #e3e3e3; border-radius: 3px; }button,select { margin: 6px; }select { padding: 8px; }.table-wrap { overflow-x: auto; }table { width: 100%; border-collapse: collapse; }th,td { text-align: left; padding: 10px; border-bottom: 1px solid #e3e3e3; }
 </style>

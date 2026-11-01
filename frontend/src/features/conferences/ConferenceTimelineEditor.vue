@@ -86,9 +86,9 @@ onMounted(() => submit(true))
 </template>
 
 <style scoped>
-.timeline-editor { margin-top: 24px; padding-top: 16px; border-top: 1px solid #dce3dc; }
+.timeline-editor { margin-top: 24px; padding-top: 16px; border-top: 1px solid #e3e3e3; }
 h3 { font-size: 17px; overflow-wrap: anywhere; }
-fieldset { margin: 20px 0; padding: 0 16px 16px; border: 1px solid #dce3dc; border-radius: 8px; min-width: 0; }
+fieldset { margin: 20px 0; padding: 0 16px 16px; border: 1px solid #e3e3e3; border-radius: 3px; min-width: 0; }
 legend { padding: 0 6px; font-size: 15px; font-weight: 600; }
 input { min-width: 0; }
 </style>

@@ -77,5 +77,5 @@ onMounted(() => run())
   </section>
 </template>
 <style scoped>
-.schedule-manager { margin-top: 20px; padding: 16px; border: 1px solid #dce3dc; border-radius: 8px; }button { margin: 6px; }label { display: block; margin: 12px 0; }input,select { display: block; width: 100%; box-sizing: border-box; padding: 8px; font: inherit; }fieldset { min-width: 0; border: 1px solid #dce3dc; margin: 16px 0; }li { padding: 12px 0; overflow-wrap: anywhere; }.check { display: flex; align-items: center; gap: 8px; }.check input { width: auto; }
+.schedule-manager { margin-top: 20px; padding: 16px; border: 1px solid #e3e3e3; border-radius: 3px; }button { margin: 6px; }label { display: block; margin: 12px 0; }input,select { display: block; width: 100%; box-sizing: border-box; padding: 8px; font: inherit; }fieldset { min-width: 0; border: 1px solid #e3e3e3; margin: 16px 0; }li { padding: 12px 0; overflow-wrap: anywhere; }.check { display: flex; align-items: center; gap: 8px; }.check input { width: auto; }
 </style>

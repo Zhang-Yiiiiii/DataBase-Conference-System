@@ -125,11 +125,11 @@ watch(() => props.disabled, disabled => {
 </template>
 
 <style scoped>
-.final-panel { border-top: 1px solid #dce3dc; margin-top: 20px; padding-top: 16px; }
-fieldset { min-width: 0; border: 1px solid #dce3dc; margin: 16px 0; padding: 12px; }
+.final-panel { border-top: 1px solid #e3e3e3; margin-top: 20px; padding-top: 16px; }
+fieldset { min-width: 0; border: 1px solid #e3e3e3; margin: 16px 0; padding: 12px; }
 label { display: block; margin: 12px 0; }
 textarea,select,input { display: block; width: 100%; padding: 8px; box-sizing: border-box; font: inherit; }
 .check-comment { white-space: pre-wrap; overflow-wrap: anywhere; }
 li { overflow-wrap: anywhere; margin: 8px 0; }
-a { color: #285945; }
+a { color: #476f80; }
 </style>

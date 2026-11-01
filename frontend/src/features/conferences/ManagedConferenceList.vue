@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { confirmAction } from '../../components/confirmation.js'
 import { request } from '../../api/client.js'
-import { listMyConferences } from '../../api/conferences'
+import { listMyConferences, getConferenceDetails } from '../../api/conferences'
 import ConferenceEditor from './ConferenceEditor.vue'
 import ConferenceTimelineEditor from './ConferenceTimelineEditor.vue'
 import ConferencePublication from './ConferencePublication.vue'
@@ -13,7 +14,7 @@ import MailTasks from './MailTasks.vue'
 import ProgramManager from './ProgramManager.vue'
 import ScheduleManager from './ScheduleManager.vue'
 
-const props = defineProps({ disabled: Boolean, refreshKey: { type: Number, default: 0 } })
+const props = defineProps({ conferenceId: { type: String, default: '' }, disabled: Boolean, refreshKey: { type: Number, default: 0 } })
 const emit = defineEmits(['session-expired', 'busy'])
 const editingId = ref('')
 const timelineId = ref('')
@@ -61,7 +62,9 @@ async function load(targetPage = 1) {
   loading.value = true
   error.value = ''
   try {
-    const result = await listMyConferences(targetPage)
+    const result = props.conferenceId
+      ? { items: [(await getConferenceDetails(props.conferenceId)).data], page: 1, total: 1 }
+      : await listMyConferences(targetPage)
     if (currentId !== requestId) return
     items.value = result.items
     page.value = result.page
@@ -85,44 +88,48 @@ async function showOverview(conferenceId) {
   finally { loading.value = false }
 }
 
+const modules = [
+  ['overview', '阶段与待办'], ['assignment', '论文与评审'], ['reviewers', '审稿人'],
+  ['program', '专题与报告'], ['schedule', '会议日程'], ['registrations', '参会报名'],
+  ['content', '公告与资料'], ['mail', '邮件状态'], ['editing', '会议资料'],
+  ['timeline', '时间线'], ['publication', '单位与发布'],
+]
+const activeModule = ref('')
+/** 一次只显示一个管理模块，切换前提醒保存当前表单。 */
+async function openModule(name) {
+  if (activeModule.value && !await confirmAction('切换管理模块？请确认当前修改已经保存。')) return
+  for (const field of [editingId, timelineId, publicationId, reviewersId, assignmentId, registrationsId, scheduleId, programId, contentId, mailId]) field.value = ''
+  overview.value = null
+  activeModule.value = name
+  const id = props.conferenceId
+  if (name === 'overview') { await showOverview(id); return }
+  const fields = { editing: editingId, timeline: timelineId, publication: publicationId, reviewers: reviewersId, assignment: assignmentId, registrations: registrationsId, schedule: scheduleId, program: programId, content: contentId, mail: mailId }
+  fields[name].value = id
+}
+
 // 初次显示及创建会议成功后，重新读取第一页
 watch(() => props.refreshKey, () => load(), { immediate: true })
 </script>
 
 <template>
   <section class="managed-conferences" aria-label="我负责的会议" :aria-busy="loading">
-    <div class="profile-heading">
-      <h2>我负责的会议</h2>
-      <button class="secondary" :disabled="disabled || loading" @click="load()">刷新列表</button>
-    </div>
+    <p class="breadcrumb"><a href="#home">首页</a> / <a href="#manage">会议管理</a></p>
+    <h2>{{ conferenceId ? (items[0]?.name || '会议管理') : '我负责的会议' }}</h2>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-    <p v-if="loading" class="form-hint" role="status">正在加载会议…</p>
-    <ul v-if="items.length" class="conference-list">
-      <li v-for="conference in items" :key="conference.id">
-        <div><strong>{{ conference.name }}</strong><small>会议编号：{{ conference.id }}</small></div>
-        <div class="conference-actions">
-          <button class="secondary" :disabled="disabled || loading" @click="showOverview(conference.id)">阶段与待办</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="programId = conference.id">专题与报告</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="contentId = conference.id">公告与资料</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="mailId = conference.id">邮件状态</button>
-
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="scheduleId = conference.id">日程安排</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="registrationsId = conference.id">参会报名</button>
-          <span class="publication" :class="{ published: conference.is_published }">{{ conference.is_published ? '已发布' : '未发布' }}</span>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="assignmentId = conference.id">评审分配</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="reviewersId = conference.id">审稿人管理</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="editingId = conference.id">编辑资料</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="timelineId = conference.id">时间线配置</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="publicationId = conference.id">单位与发布</button>
-        </div>
-      </li>
-    </ul>
-    <p v-else-if="!loading && !error" class="form-hint">你目前没有负责的会议。被指定为会议管理员后，会议将显示在这里。</p>
-    <div v-if="total > 0" class="conference-pagination">
-      <span>共 {{ total }} 场 · 第 {{ page }} / {{ pages }} 页</span>
-      <button class="secondary" :disabled="disabled || loading || page <= 1" @click="load(page - 1)">上一页</button>
-      <button class="secondary" :disabled="disabled || loading || page >= pages" @click="load(page + 1)">下一页</button>
-    </div>
+    <p v-if="loading" role="status">正在加载会议…</p>
+    <template v-if="!conferenceId">
+      <ul class="entrance-list"><li v-for="conference in items" :key="conference.id">
+        <a class="conference-title" :href="`#manage/${conference.id}`">{{ conference.name }}</a>
+        <p class="form-hint">{{ conference.is_published ? '已发布' : '未发布' }}</p>
+      </li></ul>
+      <p v-if="!loading && !items.length && !error">你目前没有负责的会议。</p>
+      <div v-if="total > 10" class="actions"><button class="secondary" :disabled="disabled || loading || page <= 1" @click="load(page - 1)">上一页</button><span>第 {{ page }} / {{ pages }} 页</span><button class="secondary" :disabled="disabled || loading || page >= pages" @click="load(page + 1)">下一页</button></div>
+    </template>
+    <template v-else-if="items.length">
+      <p><a :href="`#conference/${conferenceId}`">查看公开门户</a> · {{ items[0].is_published ? '已发布' : '未发布' }}</p>
+      <nav class="module-tabs" aria-label="会议管理模块"><button v-for="[name, label] in modules" :key="name" :class="{ active: activeModule === name }" :disabled="disabled || loading" @click="openModule(name)">{{ label }}</button></nav>
+      <p v-if="!activeModule" class="empty-state">选择上方模块开始管理会议。</p>
+    </template>
     <section v-if="overview" class="overview" aria-label="会议阶段与待办">
       <h3>{{ items.find(item => item.id === overviewId)?.name }} · {{ overview.phase }}</h3>
       <p>论文 {{ overview.paper_count }} 篇 · 审稿分配缺额 {{ overview.assignment_shortage }} 个 · 待提交初审 {{ overview.initial_reviews_pending }} 份</p>
@@ -152,11 +159,11 @@ watch(() => props.refreshKey, () => load(), { immediate: true })
 </template>
 
 <style scoped>
-.managed-conferences { margin-top: 28px; padding-top: 28px; border-top: 1px solid #dce3dc; }
+.managed-conferences { margin-top: 28px; padding-top: 28px; border-top: 1px solid #e3e3e3; }
 .conference-list { list-style: none; padding: 0; margin: 18px 0; }
-.conference-list li { padding: 18px 0; border-bottom: 1px solid #edf1ec; display: flex; align-items: flex-start; gap: 16px; justify-content: space-between; }
+.conference-list li { padding: 18px 0; border-bottom: 1px solid #e9e9e9; display: flex; align-items: flex-start; gap: 16px; justify-content: space-between; }
 .conference-list li > div { min-width: 0; overflow-wrap: anywhere; }
-.conference-list small { display: block; margin-top: 8px; color: #65746d; }
+.conference-list small { display: block; margin-top: 8px; color: #73787b; }
 .publication { flex-shrink: 0; border-radius: 6px; padding: 4px 8px; font-size: 13px; background: #f2f0e8; color: #756127; }
 .published { background: #edf7ef; color: #25724e; }
 .conference-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }

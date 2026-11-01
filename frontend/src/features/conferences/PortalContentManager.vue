@@ -85,5 +85,5 @@ onMounted(() => run())
   </section>
 </template>
 <style scoped>
-.content-manager { margin-top:24px; padding:20px; border:1px solid #dce3dc; border-radius:12px; } .actions { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; } fieldset { border:0; display:grid; gap:14px; padding:16px 0; } label { display:grid; gap:6px; } textarea { min-height:90px; } .check { display:flex; align-items:center; } .check input { width:auto; } article { padding:16px 0; border-top:1px solid #dce3dc; }
+.content-manager { margin-top:24px; padding:20px; border:1px solid #e3e3e3; border-radius: 3px; } .actions { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; } fieldset { border:0; display:grid; gap:14px; padding:16px 0; } label { display:grid; gap:6px; } textarea { min-height:90px; } .check { display:flex; align-items:center; } .check input { width:auto; } article { padding:16px 0; border-top:1px solid #e3e3e3; }
 </style>

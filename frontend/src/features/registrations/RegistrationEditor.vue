@@ -65,7 +65,7 @@ onMounted(() => run())
 </template>
 
 <style scoped>
-.registration-editor { border: 1px solid #dce3dc; padding: 16px; margin: 16px 0; border-radius: 8px; }
+.registration-editor { border: 1px solid #e3e3e3; padding: 16px; margin: 16px 0; border-radius: 3px; }
 fieldset { min-width: 0; border: 0; padding: 0; }label { display: block; margin: 12px 0; }
 input,textarea,select { display: block; box-sizing: border-box; width: 100%; padding: 8px; font: inherit; }
 button { margin-right: 8px; }

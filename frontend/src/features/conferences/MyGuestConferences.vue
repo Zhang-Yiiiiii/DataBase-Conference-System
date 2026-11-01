@@ -1,7 +1,7 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { myGuestConferences, joinReviewer } from '../../api/program.js'
-const props = defineProps({ disabled: Boolean })
+const props = defineProps({ disabled: Boolean, conferenceId: { type: String, default: '' } })
 const emit = defineEmits(['busy', 'session-expired'])
 const items = ref([]), selected = ref(''), busy = ref(false), error = ref(''), message = ref(''), capacity = ref(3)
 const keywords = ref([{ keyword_zh: '', keyword_en: '' }])
@@ -11,7 +11,7 @@ async function run(action) {
   try { await action() } catch (failure) { error.value = failure.message; if (failure.status === 401) emit('session-expired') }
   finally { busy.value = false; emit('busy', false) }
 }
-function load() { return run(async () => { items.value = await myGuestConferences() }) }
+function load() { return run(async () => { items.value = (await myGuestConferences()).filter(item => !props.conferenceId || item.conference_id === props.conferenceId) }) }
 function join() {
   return run(async () => {
     await joinReviewer(selected.value, { review_capacity: capacity.value, keywords: keywords.value })
@@ -19,7 +19,10 @@ function join() {
     selected.value = ''
   })
 }
-onMounted(load)
+let started = false
+watch(() => props.disabled, disabled => {
+  if (!disabled && !started) { started = true; load() }
+}, { immediate: true })
 </script>
 <template>
   <section class="guest-conferences">
@@ -39,5 +42,5 @@ onMounted(load)
   </section>
 </template>
 <style scoped>
-.guest-conferences { margin-top:28px; border-top:1px solid #dce3dc; padding-top:20px; } label { display:grid; gap:6px; } fieldset { border:0; padding:12px 0; } button { margin:6px; } .keywords { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:12px 0; }
+.guest-conferences { margin-top:28px; border-top:1px solid #e3e3e3; padding-top:20px; } label { display:grid; gap:6px; } fieldset { border:0; padding:12px 0; } button { margin:6px; } .keywords { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:12px 0; }
 </style>

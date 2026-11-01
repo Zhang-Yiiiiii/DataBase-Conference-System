@@ -106,12 +106,12 @@ watch(() => props.disabled, disabled => {
 </template>
 
 <style scoped>
-.deadline-editor { border: 1px solid #dce3dc; padding: 16px; border-radius: 8px; margin: 16px 0; }
-fieldset { min-width: 0; border: 1px solid #dce3dc; padding: 14px; }
+.deadline-editor { border: 1px solid #e3e3e3; padding: 16px; border-radius: 3px; margin: 16px 0; }
+fieldset { min-width: 0; border: 1px solid #e3e3e3; padding: 14px; }
 label { display: block; margin: 12px 0; }
 input, select { display: block; box-sizing: border-box; width: 100%; padding: 8px; margin-top: 6px; font: inherit; }
-small { display: block; color: #526258; margin-top: 4px; }
+small { display: block; color: #687177; margin-top: 4px; }
 .table-scroll { overflow-x: auto; margin: 12px 0; }
 table { width: 100%; border-collapse: collapse; }
-td, th { border: 1px solid #dce3dc; padding: 8px; text-align: left; }
+td, th { border: 1px solid #e3e3e3; padding: 8px; text-align: left; }
 </style>

@@ -7,7 +7,9 @@ import DiscussionPanel from './DiscussionPanel.vue'
 import { reviewStatusLabels } from './initialForm.js'
 import { paperTypes } from '../papers/form.js'
 
-const props = defineProps({ disabled: Boolean })
+import { conferencePage } from '../../api/catalog.js'
+const props = defineProps({ disabled: Boolean, messagesOnly: Boolean, conferenceId: { type: String, default: '' } })
+const fetchTasks = (page = 1) => props.conferenceId ? conferencePage('/me/review-tasks', props.conferenceId, page) : listReviewTasks(page)
 const emit = defineEmits(['busy', 'session-expired'])
 const tasks = ref({ items: [], total: 0, page: 1 })
 const messages = ref({ items: [], total: 0, unread_count: 0, page: 1 })
@@ -44,7 +46,7 @@ async function run(action) {
 }
 
 function loadTasks(page = 1) {
-  return run(async () => { tasks.value = await listReviewTasks(page) })
+  return run(async () => { tasks.value = await fetchTasks(page) })
 }
 function loadMessages(page = 1) {
   return run(async () => { messages.value = await listNotifications(page) })
@@ -73,8 +75,8 @@ watch(() => props.disabled, disabled => {
   if (!disabled && !started) {
     started = true
     run(async () => {
-      tasks.value = await listReviewTasks()
-      messages.value = await listNotifications()
+      if (props.messagesOnly) messages.value = await listNotifications()
+      else tasks.value = await fetchTasks()
     })
   }
 }, { immediate: true })
@@ -82,7 +84,9 @@ watch(() => props.disabled, disabled => {
 
 <template>
   <section class="review-workspace" aria-label="评审工作台" :aria-busy="busy">
-    <h3>我的评审任务</h3>
+    <p class="breadcrumb"><a href="#home">首页</a> / {{ messagesOnly ? '站内消息' : '审稿工作台' }}</p>
+    <template v-if="!messagesOnly">
+    <h2>{{ tasks.items[0]?.conference_name && conferenceId ? tasks.items[0].conference_name : '我的评审任务' }}</h2>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <button class="secondary" :disabled="busy || disabled" @click="loadTasks(tasks.page)">刷新任务</button>
     <p v-if="!tasks.total">暂无已开放的评审任务。</p>
@@ -125,6 +129,10 @@ watch(() => props.disabled, disabled => {
       <ul><li v-for="file in selected.attachments" :key="file.id"><a :href="reviewFileUrl(selected.task.id, file.id, true)">{{ file.name }}</a>（{{ Math.ceil(file.size_bytes / 1024) }} KB）</li></ul>
     </article>
 
+    </template>
+    <template v-if="messagesOnly">
+    <article v-if="selected" class="paper-detail"><button class="secondary" @click="selected = null">关闭论文</button><h3>{{ selected.task.title_zh }}</h3><p>{{ selected.abstract_zh }}</p><a :href="reviewFileUrl(selected.task.id, selected.body.id)" target="_blank" rel="noopener">预览正文</a></article>
+    <p v-if="error" role="alert" class="form-error">{{ error }}</p>
     <h3>站内消息 <small>未读 {{ messages.unread_count }}</small></h3>
     <button class="secondary" :disabled="busy || disabled" @click="loadMessages(messages.page)">刷新消息</button>
     <p v-if="!messages.total">暂无消息。</p>
@@ -143,16 +151,17 @@ watch(() => props.disabled, disabled => {
       <button class="secondary" :disabled="busy || disabled || messages.page <= 1" @click="loadMessages(messages.page - 1)">上一页</button>
       <button class="secondary" :disabled="busy || disabled || messages.page * 10 >= messages.total" @click="loadMessages(messages.page + 1)">下一页</button>
     </div>
+    </template>
   </section>
 </template>
 
 <style scoped>
-.review-workspace { margin-top: 28px; border-top: 1px solid #dce3dc; padding-top: 16px; }
+.review-workspace { margin-top: 28px; border-top: 1px solid #e3e3e3; padding-top: 16px; }
 .task-list { list-style: none; padding: 0; }
-.task-list > li, .paper-detail { border: 1px solid #dce3dc; border-radius: 8px; padding: 16px; margin: 12px 0; }
+.task-list > li, .paper-detail { border-bottom: 1px solid #e3e3e3; padding: 20px 0; margin: 0; }
 .task-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
 .text-content { white-space: pre-wrap; overflow-wrap: anywhere; }
 h4 { margin: 0; }
 h5 { font-size: 1rem; margin-bottom: 8px; }
-small { color: #526258; font-weight: normal; }
+small { color: #687177; font-weight: normal; }
 </style>

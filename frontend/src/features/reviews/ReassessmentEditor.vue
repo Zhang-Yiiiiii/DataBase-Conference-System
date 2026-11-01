@@ -46,8 +46,8 @@ watch(() => props.disabled, disabled => { if (!disabled && !started) { started =
   </section>
 </template>
 <style scoped>
-.reassessment { border: 1px solid #dce3dc; padding: 16px; margin: 16px 0; border-radius: 8px; }
-fieldset { min-width: 0; border: 1px solid #dce3dc; padding: 12px; }
+.reassessment { border: 1px solid #e3e3e3; padding: 16px; margin: 16px 0; border-radius: 3px; }
+fieldset { min-width: 0; border: 1px solid #e3e3e3; padding: 12px; }
 label { display: block; margin: 12px 0; }
 select,textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px; font: inherit; }
 </style>

@@ -208,5 +208,5 @@ async function submit(reload = false) {
 </template>
 
 <style scoped>
-.profile-photo { width: 120px; height: 120px; object-fit: contain; border-radius: 8px; }
+.profile-photo { width: 120px; height: 120px; object-fit: contain; border-radius: 3px; }
 </style>

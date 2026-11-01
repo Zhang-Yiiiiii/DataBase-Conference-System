@@ -82,6 +82,6 @@ onMounted(() => submit(true))
 </template>
 
 <style scoped>
-.conference-editor { margin-top: 24px; padding-top: 16px; border-top: 1px solid #dce3dc; }
+.conference-editor { margin-top: 24px; padding-top: 16px; border-top: 1px solid #e3e3e3; }
 h3 { font-size: 17px; }
 </style>

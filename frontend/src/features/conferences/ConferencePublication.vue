@@ -164,15 +164,15 @@ onMounted(() => run('load'))
 </template>
 
 <style scoped>
-.publication-editor { margin-top: 24px; padding-top: 16px; border-top: 1px solid #dce3dc; }
+.publication-editor { margin-top: 24px; padding-top: 16px; border-top: 1px solid #e3e3e3; }
 h3 { font-size: 17px; }
-.requirements { padding: 10px 18px; border-radius: 8px; background: #faf7ed; }
+.requirements { padding: 10px 18px; border-radius: 3px; background: #faf7ed; }
 .requirements ul { columns: 2; padding-left: 18px; line-height: 1.8; }
 .unit-list { list-style: none; padding: 0; }
-.unit-list li { display: flex; gap: 12px; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #edf1ec; }
+.unit-list li { display: flex; gap: 12px; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #e9e9e9; }
 .unit-list li > div { min-width: 0; overflow-wrap: anywhere; }
-small { display: block; margin: 6px 0; color: #65746d; }
-a { color: #285945; }
+small { display: block; margin: 6px 0; color: #73787b; }
+a { color: #476f80; }
 .unit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .unit-logo { display: block; width: 96px; height: 72px; object-fit: contain; margin-bottom: 8px; }
 @media(max-width:540px) { .unit-list li { flex-direction: column; } .requirements ul { columns: 1; } }

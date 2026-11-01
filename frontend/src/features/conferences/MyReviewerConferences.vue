@@ -85,8 +85,8 @@ watch(() => props.disabled, disabled => {
 </template>
 
 <style scoped>
-.reviewer-profile { margin-top: 28px; border-top: 1px solid #dce3dc; padding-top: 16px; }
-fieldset { min-width: 0; border: 1px solid #dce3dc; border-radius: 8px; padding: 16px; }
+.reviewer-profile { margin-top: 28px; border-top: 1px solid #e3e3e3; padding-top: 16px; }
+fieldset { min-width: 0; border: 1px solid #e3e3e3; border-radius: 3px; padding: 16px; }
 .keyword-row { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 12px 0; }
 .keyword-row label { flex: 1; min-width: 120px; }
 </style>

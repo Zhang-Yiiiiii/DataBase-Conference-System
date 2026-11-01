@@ -49,6 +49,10 @@ def test_publish_unpublish_public_visibility(environment: TestEnvironment) -> No
     assert visible.headers["cache-control"] == "no-store"
     body = visible.json()
     assert body["organizations"][0]["id"] == organization_id
+    # 首页使用列表中的时间判断征稿窗口，日期应与公开详情一致。
+    summary = client.get("/api/conferences").json()["items"][0]
+    for field in ("submission_opens_at", "abstract_due_at", "paper_due_at"):
+        assert summary[field] == body[field]
     assert not {"assignment_published", "updated_at", "published_at", "admin_user_ids"} & body.keys()
     assert client.get("/api/conferences?page_size=1").json()["total"] == 1
     assert client.get("/api/conferences?page_size=1&page=2").json()["items"] == []

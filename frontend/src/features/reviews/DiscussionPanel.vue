@@ -68,12 +68,12 @@ watch(() => props.disabled, disabled => {
 </template>
 
 <style scoped>
-.discussion { border: 1px solid #dce3dc; border-radius: 8px; padding: 16px; margin: 16px 0; }
+.discussion { border: 1px solid #e3e3e3; border-radius: 3px; padding: 16px; margin: 16px 0; }
 dl { display: grid; grid-template-columns: minmax(90px, 1fr) 3fr; gap: 8px; }
 dd { margin: 0; }
 .body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .replies { list-style: none; padding: 0; }
-.replies li { border-top: 1px solid #dce3dc; padding: 12px 0; }
-small { display: block; color: #526258; margin-top: 6px; }
+.replies li { border-top: 1px solid #e3e3e3; padding: 12px 0; }
+small { display: block; color: #687177; margin-top: 6px; }
 textarea { display: block; box-sizing: border-box; width: 100%; padding: 10px; font: inherit; }
 </style>

@@ -32,7 +32,7 @@ onMounted(load)
   </section>
 </template>
 <style scoped>
-article { border-top:1px solid #dce3dc; margin-top:16px; padding-top:10px; }
-.talk { padding:14px; margin:12px 0; background:#f5f8f5; border-radius:10px; overflow-wrap:anywhere; }
+article { border-top:1px solid #e3e3e3; margin-top:16px; padding-top:10px; }
+.talk { padding:14px 0; margin:12px 0; border-bottom:1px solid #e3e3e3; overflow-wrap:anywhere; }
 h5 { font-size:16px; margin:0 0 12px; } .content { white-space:pre-wrap; } img { width:80px; height:100px; object-fit:cover; border-radius:6px; } a { margin-right:16px; }
 </style>
