@@ -266,7 +266,7 @@ onUnmounted(() => clearInterval(clockTimer))
           @session-expired="sessionExpired" @busy="setEditorBusy" />
       <p v-if="page === 'reviews'" class="workspace-links"><a href="#reviewer-profile">修改审稿容量与关键词</a> · <a href="#guest">嘉宾会议</a></p>
       <ReviewWorkspace v-if="['reviews', 'messages'].includes(page)" :key="`${session.user_id}-${page}-${conferenceId}`" :conference-id="conferenceId" :messages-only="page === 'messages'" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" />
-      <MyGuestConferences v-if="page === 'guest'" :conference-id="conferenceId" :key="`${session.user_id}-${conferenceId}`" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" />
+      <MyGuestConferences v-if="['guest', 'profile'].includes(page)" :conference-id="page === 'guest' ? conferenceId : ''" :key="`${session.user_id}-${conferenceId}`" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" />
       <MyReviewerConferences v-if="page === 'reviewer-profile'" :key="session.user_id" :disabled="loading"
         @session-expired="sessionExpired" @busy="setEditorBusy" />
       <PlatformConferences v-if="session.is_platform_admin && page === 'platform'" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" @updated="conferenceRefreshKey++" />

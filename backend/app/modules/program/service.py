@@ -253,8 +253,8 @@ class ProgramService:
         """列出本人嘉宾会议，供本人选择是否加入审稿身份。"""
         with self.database.transaction() as connection:
             with connection.cursor() as cursor:
-                cursor.execute('SELECT c.id,c.name FROM conference_guests g JOIN conferences c ON c.id=g.conference_id WHERE g.user_id=%s ORDER BY c.id',(user_id,))
-                return [GuestConference(conference_id=str(row[0]),conference_name=str(row[1])) for row in cursor.fetchall()]
+                cursor.execute('SELECT c.id,c.name,EXISTS(SELECT 1 FROM conference_reviewers r WHERE r.conference_id=c.id AND r.user_id=g.user_id) FROM conference_guests g JOIN conferences c ON c.id=g.conference_id WHERE g.user_id=%s ORDER BY c.id',(user_id,))
+                return [GuestConference(conference_id=str(row[0]),conference_name=str(row[1]),is_reviewer=bool(row[2])) for row in cursor.fetchall()]
 
     def join_reviewer(self, conference_id: int, user_id: int, form: ReviewerProfileUpdate) -> ReviewerProfile:
         """本人嘉宾可另行加入审稿身份；重复申请保留原有审稿资料。"""

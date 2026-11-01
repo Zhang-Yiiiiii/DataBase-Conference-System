@@ -108,3 +108,4 @@ class PublicTopic(BaseModel):
 class GuestConference(BaseModel):
     conference_id: str
     conference_name: str
+    is_reviewer: bool = False

@@ -102,7 +102,9 @@ def test_guest_account_and_self_reviewer(environment: TestEnvironment, monkeypat
     uid = int(created.guest.user_id)
     duplicate = service.add_guest(cid,operator,form.model_copy(update={'name':'不能覆盖'}))
     assert not duplicate.account_created and not duplicate.membership_created and duplicate.guest.name == '新嘉宾'
+    assert not service.own_guests(uid)[0].is_reviewer
     profile = service.join_reviewer(cid,uid,ReviewerProfileUpdate(review_capacity=3,keywords=[]))
+    assert service.own_guests(uid)[0].is_reviewer
     assert profile.review_capacity == 3
     assert service.join_reviewer(cid,uid,ReviewerProfileUpdate(review_capacity=9,keywords=[])).review_capacity == 3
     service.delete_guest(cid,operator,uid)
