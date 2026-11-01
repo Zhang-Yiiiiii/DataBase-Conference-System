@@ -3,6 +3,8 @@ import { onMounted, ref } from 'vue'
 import { listProgram, saveProgram, deleteProgram } from '../../api/program.js'
 import { request } from '../../api/client.js'
 import { toBeijingInput, fromBeijingInput } from './timeline.js'
+import { formatPaperDate } from '../papers/form.js'
+import { confirmAction } from '../../components/confirmation.js'
 const props = defineProps({ conferenceId: { type: String, required: true } })
 const emit = defineEmits(['close', 'busy', 'session-expired'])
 const kind = ref('announcements'), items = ref([]), form = ref(null), original = ref(null)
@@ -20,7 +22,7 @@ function edit(item = null) {
 // action对应加载、保存、删除或上传；失败时保留用户输入。
 async function run(action = 'load', item = null) {
   if (busy.value) return
-  if (action === 'delete' && !window.confirm('确认删除这项资料？')) return
+  if (action === 'delete' && !await confirmAction('确认删除这项资料？')) return
   busy.value = true; emit('busy', true); error.value = ''; message.value = ''
   try {
     if (action === 'save') {
@@ -80,10 +82,21 @@ onMounted(() => run())
       <label v-if="kind !== 'announcements'">展示顺序<input v-model.number="form.display_order" type="number" min="0" max="2147483647" required></label>
       <div class="actions"><button type="submit">保存</button><button type="button" class="secondary" @click="form = null">取消</button></div>
     </fieldset></form>
-    <article v-for="item in items" :key="item.id"><strong>{{ item.title || item.name }}</strong><p>{{ kind === 'members' ? item.positions.join('、') : item.is_published ? '已发布' : '未发布' }}</p><div class="actions"><button class="secondary" :disabled="busy" @click="edit(item)">编辑</button><button class="secondary" :disabled="busy" @click="run('delete',item)">删除</button></div></article>
+    <div v-if="kind === 'announcements' && items.length" class="table-scroll"><table>
+      <thead><tr><th>标题</th><th>最后保存时间</th><th>有效时间（北京时间）</th><th>发布单位</th><th>状态</th><th>PDF附件</th><th>操作</th></tr></thead>
+      <tbody><tr v-for="item in items" :key="item.id">
+        <td><button class="text-link" :disabled="busy" @click="edit(item)">{{ item.title }}</button><span v-if="item.is_urgent"> · 紧急</span></td>
+        <td>{{ formatPaperDate(item.updated_at) }}</td><td>{{ formatPaperDate(item.valid_from) }}<br>至 {{ formatPaperDate(item.valid_until) }}</td>
+        <td>{{ item.publisher_name || '未填写' }}</td><td>{{ item.is_published ? '已发布' : '未发布' }}</td>
+        <td><template v-if="item.pdf_file_id"><a :href="`/api/files/${item.pdf_file_id}/content`" target="_blank" rel="noopener">预览</a> · <a :href="`/api/files/${item.pdf_file_id}/content?disposition=attachment`">下载</a></template><span v-else>无附件</span></td>
+        <td><button class="secondary" :disabled="busy" @click="edit(item)">编辑</button><button class="secondary" :disabled="busy" @click="run('delete', item)">删除</button></td>
+      </tr></tbody>
+    </table></div>
+    <template v-if="kind !== 'announcements'"><article v-for="item in items" :key="item.id"><strong>{{ item.title || item.name }}</strong><p>{{ kind === 'members' ? item.positions.join('、') : item.is_published ? '已发布' : '未发布' }}</p><div class="actions"><button class="secondary" :disabled="busy" @click="edit(item)">编辑</button><button class="secondary" :disabled="busy" @click="run('delete',item)">删除</button></div></article></template>
     <p v-if="!items.length">暂无资料。</p>
   </section>
 </template>
 <style scoped>
+.table-scroll { overflow-x:auto; margin-top:20px; } table { min-width:850px; width:100%; border-collapse:collapse; } th,td { padding:12px; text-align:left; border-bottom:1px solid #ddd; vertical-align:top; } .text-link { background:none; border:0; padding:0; color:#426d7c; font:inherit; text-align:left; }
 .content-manager { margin-top:24px; padding:20px; border:1px solid #e3e3e3; border-radius: 3px; } .actions { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; } fieldset { border:0; display:grid; gap:14px; padding:16px 0; } label { display:grid; gap:6px; } textarea { min-height:90px; } .check { display:flex; align-items:center; } .check input { width:auto; } article { padding:16px 0; border-top:1px solid #e3e3e3; }
 </style>
