@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { addReviewer, listReviewers, getManagedReviewerProfile } from '../../api/reviewers.js'
+import { requestWithMetadata } from '../../api/client.js'
 import ReviewerImport from './ReviewerImport.vue'
 
 const props = defineProps({ conferenceId: { type: String, required: true } })
@@ -12,6 +13,7 @@ const error = ref('')
 const notice = ref('')
 const detail = ref(null)
 const detailName = ref('')
+const detailId = ref(''), detailEtag = ref('')
 
 // 读取该专家在本会议的领域和占用情况，接口继续检查管理员权限。
 async function viewProfile(reviewer) {
@@ -19,7 +21,8 @@ async function viewProfile(reviewer) {
   setBusy(true)
   error.value = ''
   try {
-    detail.value = await getManagedReviewerProfile(props.conferenceId, reviewer.user_id)
+    const result = await requestWithMetadata(`/manage/conferences/${props.conferenceId}/reviewers/${reviewer.user_id}`)
+    detail.value = result.data; detailEtag.value = result.etag; detailId.value = reviewer.user_id
     detailName.value = reviewer.name || reviewer.email
   } catch (failure) { report(failure) }
   finally { setBusy(false) }
@@ -59,6 +62,18 @@ async function submit() {
 }
 
 onMounted(() => load())
+// 保存管理员编辑的审稿容量和关键词，沿用读取时的版本。
+async function saveDetail() {
+  setBusy(true); error.value = ''
+  try {
+    const result = await requestWithMetadata(`/manage/conferences/${props.conferenceId}/reviewers/${detailId.value}`, {
+      method: 'PUT', headers: { 'If-Match': detailEtag.value },
+      data: { review_capacity: detail.value.review_capacity, keywords: detail.value.keywords },
+    })
+    detail.value = result.data; detailEtag.value = result.etag; notice.value = '审稿资料已保存。'
+  } catch (failure) { report(failure) }
+  finally { setBusy(false) }
+}
 </script>
 
 <template>
@@ -86,8 +101,11 @@ onMounted(() => load())
     <p v-if="!result.total && !busy">尚未添加审稿人。</p>
     <div v-if="detail"><h4>{{ detailName }}的评审资料</h4>
       <p>总容量 {{ detail.review_capacity }} · 已占用 {{ detail.assigned_count }} · 剩余 {{ detail.remaining_capacity }}</p>
-      <ul><li v-for="keyword in detail.keywords" :key="keyword.keyword_en">{{ keyword.keyword_zh }} / {{ keyword.keyword_en }}</li></ul>
-      <p v-if="!detail.keywords.length">尚未填写领域关键词。</p>
+      <form @submit.prevent="saveDetail"><fieldset :disabled="busy">
+        <label>总容量<input v-model.number="detail.review_capacity" type="number" min="0" max="2147483647" required></label>
+        <div v-for="(keyword,index) in detail.keywords" :key="index"><label>中文关键词<input v-model="keyword.keyword_zh" required maxlength="100"></label><label>英文关键词<input v-model="keyword.keyword_en" required maxlength="100"></label><button type="button" class="secondary" @click="detail.keywords.splice(index,1)">移除</button></div>
+        <button type="button" class="secondary" :disabled="detail.keywords.length >= 100" @click="detail.keywords.push({keyword_zh:'',keyword_en:''})">增加关键词</button><button type="submit">保存审稿资料</button>
+      </fieldset></form>
     </div>
     <div class="actions">
       <span>共 {{ result.total }} 人 · 第 {{ result.page }} 页</span>

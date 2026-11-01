@@ -45,4 +45,18 @@ def managed_profile(response: Response, conference_id: int = Path(ge=1, le=92233
                      service: ReviewerService = Depends(get_reviewer_service)) -> ReviewerProfile:
     """本会议管理员查看指定审稿人的领域、总容量及已占用数。"""
     response.headers['Cache-Control'] = 'no-store'
-    return service.profile(conference_id, reviewer_id, user['id'])
+    result = service.profile(conference_id, reviewer_id, user['id'])
+    response.headers['ETag'] = service.profile_etag(conference_id,reviewer_id,result)
+    return result
+
+
+@router.put('/manage/conferences/{conference_id}/reviewers/{reviewer_id}',response_model=ReviewerProfile,
+            dependencies=[Depends(require_json_origin),Depends(require_csrf)])
+def managed_update(data: ReviewerProfileUpdate, response: Response, conference_id: int = Path(ge=1,le=9223372036854775807),
+                   reviewer_id: int = Path(ge=1,le=9223372036854775807), expected_etag: str = Header(alias='If-Match'),
+                   user: SessionUser = Depends(get_current_user), service: ReviewerService = Depends(get_reviewer_service)) -> ReviewerProfile:
+    """管理员修改本会议审稿资料，容量不得低于当前任务占用。"""
+    result = service.update_profile(conference_id,reviewer_id,data,expected_etag,user['id'])
+    response.headers['ETag'] = service.profile_etag(conference_id,reviewer_id,result)
+    response.headers['Cache-Control'] = 'no-store'
+    return result

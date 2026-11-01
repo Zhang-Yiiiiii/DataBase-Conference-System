@@ -5,6 +5,7 @@ import PasswordPanel from './PasswordPanel.vue'
 import ProfileEditor from '../users/ProfileEditor.vue'
 import MyPapers from '../papers/MyPapers.vue'
 import MyRegistrations from '../registrations/MyRegistrations.vue'
+import PlatformConferences from '../conferences/PlatformConferences.vue'
 import ConferenceCreator from '../conferences/ConferenceCreator.vue'
 import ManagedConferenceList from '../conferences/ManagedConferenceList.vue'
 import MyGuestConferences from '../conferences/MyGuestConferences.vue'
@@ -255,6 +256,7 @@ onUnmounted(() => clearInterval(clockTimer))
       <MyGuestConferences :key="session.user_id" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" />
       <MyReviewerConferences :key="session.user_id" :disabled="loading"
         @session-expired="sessionExpired" @busy="setEditorBusy" />
+      <PlatformConferences v-if="session.is_platform_admin" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" @updated="conferenceRefreshKey++" />
       <ConferenceCreator v-if="session.is_platform_admin" :disabled="loading"
         @session-expired="sessionExpired" @busy="setEditorBusy"
         @permission-denied="platformPermissionLost" @created="conferenceRefreshKey++" />

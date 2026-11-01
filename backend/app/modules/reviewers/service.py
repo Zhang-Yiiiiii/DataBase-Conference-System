@@ -38,14 +38,17 @@ class ReviewerService:
                 raise BusinessError('REVIEWER_NOT_FOUND', '没有该会议的审稿身份', 404)
             return result
 
-    def update_profile(self, conference_id: int, user_id: int, data: ReviewerProfileUpdate, expected_etag: str) -> ReviewerProfile:
+    def update_profile(self, conference_id: int, user_id: int, data: ReviewerProfileUpdate, expected_etag: str, operator_id: int | None = None) -> ReviewerProfile:
         """保存本人的会议资料，先锁会议再锁身份，与后续分配使用相同顺序。
 
-        user_id来自会话；data是完整表单，expected_etag来自加载时的版本。
+        user_id为目标审稿人；本人操作不传operator_id，管理端传入操作管理员编号。
+        data是完整表单，expected_etag来自加载时的版本。
         未发布分配也占容量，撤稿、删除和退出的任务不占容量。失败时整体回滚。
         """
         with self.database.transaction() as connection:
             self.conferences.conference_repository.get_timeline(connection, conference_id, for_update=True)
+            if operator_id is not None:
+                self.conferences.require_admin(connection,conference_id,operator_id)
             current = self.repository.profile(connection, conference_id, user_id)
             if current is None:
                 raise BusinessError('REVIEWER_NOT_FOUND', '没有该会议的审稿身份', 404)
