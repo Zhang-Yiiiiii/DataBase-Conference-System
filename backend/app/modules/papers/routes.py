@@ -10,8 +10,33 @@ from app.modules.files.documents import PaperFilePurpose
 from app.modules.files.schemas import FileUploaded
 from app.modules.papers.schemas import PaperWithdrawal
 from app.modules.papers.lifecycle import PaperLifecycleService
+from app.modules.papers.managed import ManagedPaperService, ManagedPaperPage, PaperStatus
 
 router = APIRouter(prefix='/api', tags=['论文投稿'])
+
+
+@router.get('/manage/conferences/{conference_id}/papers', response_model=ManagedPaperPage)
+def list_managed_papers(
+    request: Request, response: Response, conference_id: int = Path(ge=1, le=9223372036854775807),
+    keyword: str = Query(default='', max_length=500), status: PaperStatus | None = Query(default=None),
+    page: int = Query(default=1, ge=1), page_size: int = Query(default=10, ge=1, le=100),
+    user: SessionUser = Depends(get_current_user),
+) -> ManagedPaperPage:
+    """管理员按编号、标题和状态分页查询，管理权限由服务按会议检查。"""
+    response.headers['Cache-Control'] = 'no-store'
+    return ManagedPaperService(request.app.state.paper_service).search(conference_id, user['id'], keyword, status, page, page_size)
+
+
+@router.get('/manage/conferences/{conference_id}/papers/{paper_id}', response_model=PaperDetail)
+def get_managed_paper(
+    request: Request, response: Response,
+    conference_id: int = Path(ge=1, le=9223372036854775807),
+    paper_id: int = Path(ge=1, le=9223372036854775807),
+    user: SessionUser = Depends(get_current_user),
+) -> PaperDetail:
+    """管理员查看原稿详情；论文编号必须属于路径中的会议。"""
+    response.headers['Cache-Control'] = 'no-store'
+    return ManagedPaperService(request.app.state.paper_service).detail(conference_id, paper_id, user['id'])
 
 
 def get_paper_service(request: Request) -> PaperService:

@@ -8,6 +8,7 @@ import ConferenceTimelineEditor from './ConferenceTimelineEditor.vue'
 import ConferencePublication from './ConferencePublication.vue'
 import ConferenceReviewers from './ConferenceReviewers.vue'
 import AssignmentPlan from './AssignmentPlan.vue'
+import ManagedPapers from '../papers/ManagedPapers.vue'
 import ManagedRegistrations from '../registrations/ManagedRegistrations.vue'
 import PortalContentManager from './PortalContentManager.vue'
 import MailTasks from './MailTasks.vue'
@@ -21,6 +22,7 @@ const timelineId = ref('')
 const publicationId = ref('')
 const reviewersId = ref('')
 const assignmentId = ref('')
+const papersId = ref('')
 const registrationsId = ref('')
 const scheduleId = ref('')
 const programId = ref('')
@@ -89,7 +91,7 @@ async function showOverview(conferenceId) {
 }
 
 const modules = [
-  ['overview', '阶段与待办'], ['assignment', '论文与评审'], ['reviewers', '审稿人'],
+  ['overview', '阶段与待办'], ['papers', '论文管理'], ['assignment', '评审分配'], ['reviewers', '审稿人'],
   ['program', '专题与报告'], ['schedule', '会议日程'], ['registrations', '参会报名'],
   ['content', '公告与资料'], ['mail', '邮件状态'], ['editing', '会议资料'],
   ['timeline', '时间线'], ['publication', '单位与发布'],
@@ -98,12 +100,12 @@ const activeModule = ref('')
 /** 一次只显示一个管理模块，切换前提醒保存当前表单。 */
 async function openModule(name) {
   if (activeModule.value && !await confirmAction('切换管理模块？请确认当前修改已经保存。')) return
-  for (const field of [editingId, timelineId, publicationId, reviewersId, assignmentId, registrationsId, scheduleId, programId, contentId, mailId]) field.value = ''
+  for (const field of [editingId, timelineId, publicationId, reviewersId, assignmentId, papersId, registrationsId, scheduleId, programId, contentId, mailId]) field.value = ''
   overview.value = null
   activeModule.value = name
   const id = props.conferenceId
   if (name === 'overview') { await showOverview(id); return }
-  const fields = { editing: editingId, timeline: timelineId, publication: publicationId, reviewers: reviewersId, assignment: assignmentId, registrations: registrationsId, schedule: scheduleId, program: programId, content: contentId, mail: mailId }
+  const fields = { editing: editingId, timeline: timelineId, publication: publicationId, reviewers: reviewersId, assignment: assignmentId, papers: papersId, registrations: registrationsId, schedule: scheduleId, program: programId, content: contentId, mail: mailId }
   fields[name].value = id
 }
 
@@ -136,6 +138,7 @@ watch(() => props.refreshKey, () => load(), { immediate: true })
       <p>待检查定稿 {{ overview.finals_pending }} 份 · 有效报名 {{ overview.registration_count }} 人 · 待关注邮件 {{ overview.mail_attention }} 封</p>
       <button class="secondary" :disabled="loading || disabled" @click="showOverview(overviewId)">刷新统计</button>
     </section>
+    <ManagedPapers v-if="papersId" :key="papersId" :conference-id="papersId" @busy="setEditorBusy" @session-expired="emit('session-expired')" />
     <AssignmentPlan v-if="assignmentId" :key="assignmentId" :conference-id="assignmentId"
       @close="assignmentId = ''" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
     <PortalContentManager v-if="contentId" :key="contentId" :conference-id="contentId" @close="contentId = ''" @busy="setEditorBusy" @session-expired="emit('session-expired')" />
