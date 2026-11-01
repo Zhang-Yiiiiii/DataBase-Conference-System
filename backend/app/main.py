@@ -1,3 +1,6 @@
+from app.modules.portal.content_repository import ContentRepository
+from app.modules.portal.content_service import ContentService
+from app.modules.portal.content_routes import router as content_router
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 import secrets
@@ -110,6 +113,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.registration_service = RegistrationService(database, RegistrationRepository())
     app.state.schedule_service = ScheduleService(database, ScheduleRepository())
     app.state.program_service = ProgramService(database, ProgramRepository(), app.state.schedule_service, app.state.file_service, app.state.auth_service)
+    app.state.content_service = ContentService(app.state.program_service, ContentRepository())
     app.state.expert_import_service = ExpertImportService(app.state.reviewer_service, app.state.program_service)
     app.state.inbox_service = InboxService(database, InboxRepository())
     app.state.task_open_service = TaskOpenService(database, TaskOpenRepository(), app.state.auth_service.notifications)
@@ -123,6 +127,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(users_router)
     app.include_router(conferences_router)
     app.include_router(portal_router)
+    app.include_router(content_router)
     app.include_router(files_router)
     app.include_router(papers_router)
     app.include_router(reviewers_router)

@@ -7,6 +7,7 @@ import ConferencePublication from './ConferencePublication.vue'
 import ConferenceReviewers from './ConferenceReviewers.vue'
 import AssignmentPlan from './AssignmentPlan.vue'
 import ManagedRegistrations from '../registrations/ManagedRegistrations.vue'
+import PortalContentManager from './PortalContentManager.vue'
 import ProgramManager from './ProgramManager.vue'
 import ScheduleManager from './ScheduleManager.vue'
 
@@ -20,6 +21,7 @@ const assignmentId = ref('')
 const registrationsId = ref('')
 const scheduleId = ref('')
 const programId = ref('')
+const contentId = ref('')
 
 // 把编辑请求状态交给账号组件，同步禁用退出等操作
 function setEditorBusy(value) {
@@ -85,16 +87,17 @@ watch(() => props.refreshKey, () => load(), { immediate: true })
       <li v-for="conference in items" :key="conference.id">
         <div><strong>{{ conference.name }}</strong><small>会议编号：{{ conference.id }}</small></div>
         <div class="conference-actions">
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId" @click="programId = conference.id">专题与报告</button>
+          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId" @click="programId = conference.id">专题与报告</button>
+          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId" @click="contentId = conference.id">公告与资料</button>
 
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId" @click="scheduleId = conference.id">日程安排</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId" @click="registrationsId = conference.id">参会报名</button>
+          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId" @click="scheduleId = conference.id">日程安排</button>
+          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId" @click="registrationsId = conference.id">参会报名</button>
           <span class="publication" :class="{ published: conference.is_published }">{{ conference.is_published ? '已发布' : '未发布' }}</span>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId" @click="assignmentId = conference.id">评审分配</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId" @click="reviewersId = conference.id">审稿人管理</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId" @click="editingId = conference.id">编辑资料</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId" @click="timelineId = conference.id">时间线配置</button>
-          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId" @click="publicationId = conference.id">单位与发布</button>
+          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId" @click="assignmentId = conference.id">评审分配</button>
+          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId" @click="reviewersId = conference.id">审稿人管理</button>
+          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId" @click="editingId = conference.id">编辑资料</button>
+          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId" @click="timelineId = conference.id">时间线配置</button>
+          <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId" @click="publicationId = conference.id">单位与发布</button>
         </div>
       </li>
     </ul>
@@ -106,6 +109,7 @@ watch(() => props.refreshKey, () => load(), { immediate: true })
     </div>
     <AssignmentPlan v-if="assignmentId" :key="assignmentId" :conference-id="assignmentId"
       @close="assignmentId = ''" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
+    <PortalContentManager v-if="contentId" :key="contentId" :conference-id="contentId" @close="contentId = ''" @busy="setEditorBusy" @session-expired="emit('session-expired')" />
     <ProgramManager v-if="programId" :key="programId" :conference-id="programId"
       @close="programId = ''" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
     <ScheduleManager v-if="scheduleId" :key="scheduleId" :conference-id="scheduleId"

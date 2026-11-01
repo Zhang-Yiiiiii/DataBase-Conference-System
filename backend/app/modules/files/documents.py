@@ -17,7 +17,7 @@ ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
 
 
 class DocumentValidator:
-    def validate(self, name: str, content: bytes, purpose: Literal['body', 'attachment', 'slides']) -> str:
+    def validate(self, name: str, content: bytes, purpose: Literal['body', 'attachment', 'slides', 'announcement', 'resource']) -> str:
         """按用途检查大小、扩展名和实际格式，返回文件类型。
 
         name为原文件名，content为限量读取的内容，purpose决定业务用途。
@@ -28,7 +28,7 @@ class DocumentValidator:
         if not content or len(content) > limit:
             raise BusinessError('INVALID_FILE_SIZE', f'文件不能为空，大小不能超过{limit // 1024 // 1024}MB', 422)
         extension = Path(name).suffix.lower().lstrip('.')
-        allowed = {'pdf'} if purpose == 'body' else {'pdf','ppt','pptx'} if purpose == 'slides' else {'pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg', 'zip'}
+        allowed = {'pdf'} if purpose in {'body','announcement'} else {'pdf','ppt','pptx'} if purpose == 'slides' else {'pdf','doc','docx','png','jpg','jpeg','zip','ppt','pptx'} if purpose == 'resource' else {'pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg', 'zip'}
         if extension not in allowed:
             message = '讲稿支持PPT、PPTX和PDF' if purpose == 'slides' else '正文仅支持PDF；补充材料支持PDF、DOC、DOCX、PNG、JPEG和ZIP'
             raise BusinessError('INVALID_DOCUMENT_TYPE', message, 422)

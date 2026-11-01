@@ -36,7 +36,7 @@ class FileRepository:
             return FileRecord.model_validate(row) if row is not None else None
 
     def has_references(self, connection: DatabaseConnection, file_id: int, exclude_organization_id: int = 0,
-                       exclude_paper_id: int = 0, exclude_final_id: int = 0, exclude_talk_id: int = 0) -> bool:
+                       exclude_paper_id: int = 0, exclude_final_id: int = 0, exclude_talk_id: int = 0, exclude_announcement_id: int = 0, exclude_resource_id: int = 0) -> bool:
         """检查所有已有业务表的文件引用。
 
         exclude_organization_id用于单位保持原Logo时排除自身，其他引用仍算占用。
@@ -52,12 +52,12 @@ class FileRepository:
                 UNION ALL SELECT 1 FROM paper_attachments WHERE file_id=%s AND paper_id<>%s
                 UNION ALL SELECT 1 FROM final_attachments WHERE file_id=%s AND paper_id<>%s
                 UNION ALL SELECT 1 FROM conference_talks WHERE slides_file_id=%s AND id<>%s
-                UNION ALL SELECT 1 FROM conference_announcements WHERE pdf_file_id=%s
-                UNION ALL SELECT 1 FROM conference_resources WHERE file_id=%s
+                UNION ALL SELECT 1 FROM conference_announcements WHERE pdf_file_id=%s AND id<>%s
+                UNION ALL SELECT 1 FROM conference_resources WHERE file_id=%s AND id<>%s
                 UNION ALL SELECT 1 FROM conference_organizations WHERE logo_file_id=%s AND id<>%s
                 LIMIT 1
             """, (file_id, file_id, exclude_paper_id, file_id, exclude_final_id, file_id, exclude_paper_id,
-                  file_id, exclude_final_id, file_id, exclude_talk_id, file_id, file_id, file_id, exclude_organization_id))
+                  file_id, exclude_final_id, file_id, exclude_talk_id, file_id, exclude_announcement_id, file_id, exclude_resource_id, file_id, exclude_organization_id))
             return cursor.fetchone() is not None
 
     def can_read_talk_file(self, connection: DatabaseConnection, file_id: int, user_id: int | None) -> bool:
@@ -151,3 +151,9 @@ class FileRepository:
             cursor.execute("""UPDATE files SET cleanup_attempts=cleanup_attempts+1,
                 last_cleanup_error='文件删除失败', cleanup_after=clock_timestamp()+INTERVAL '1 hour' WHERE id=%s
             """, (file_id,))
+
+    def can_read_portal_file(self, connection: DatabaseConnection, file_id: int, user_id: int | None) -> bool:
+        """资料按发布状态开放，公告在开始生效后开放PDF并保留历史访问。"""
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1 FROM conference_resources r JOIN conferences c ON c.id=r.conference_id\n                WHERE r.file_id=%s AND ((c.is_published AND r.is_published) OR EXISTS\n                    (SELECT 1 FROM conference_admins a WHERE a.conference_id=c.id AND a.user_id=%s))\n                UNION ALL SELECT 1 FROM conference_announcements r JOIN conferences c ON c.id=r.conference_id\n                WHERE r.pdf_file_id=%s AND ((c.is_published AND r.is_published AND r.valid_from<=clock_timestamp()) OR EXISTS\n                    (SELECT 1 FROM conference_admins a WHERE a.conference_id=c.id AND a.user_id=%s)) LIMIT 1', (file_id,user_id,file_id,user_id))
+            return cursor.fetchone() is not None

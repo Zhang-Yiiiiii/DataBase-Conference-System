@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { getPublicConference, listPublicConferences } from '../../api/portal'
 import { timelineGroups } from './timeline.js'
+import PublicContent from './PublicContent.vue'
 import PublicProgram from './PublicProgram.vue'
 import PublicSchedule from './PublicSchedule.vue'
 
@@ -79,6 +80,7 @@ onUnmounted(() => {
       <p><a href="#conferences">返回会议列表</a></p>
       <article v-if="detail">
         <h3>{{ detail.name }}</h3>
+        <PublicContent :key="detail.id" :conference-id="detail.id" />
         <PublicProgram :key="detail.id" :conference-id="detail.id" />
         <PublicSchedule :key="detail.id" :conference-id="detail.id" />
         <section v-for="[key, label] in textFields" :key="key">

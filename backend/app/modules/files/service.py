@@ -59,7 +59,7 @@ class FileService:
         return self.store_upload(user_id, filename, source, 'image', conference_id)
 
     def store_upload(self, user_id: int, filename: str | None, source: BinaryIO,
-                     kind: Literal['image', 'body', 'attachment', 'slides'], conference_id: int | None = None) -> FileUploaded:
+                     kind: Literal['image', 'body', 'attachment', 'slides', 'announcement', 'resource'], conference_id: int | None = None) -> FileUploaded:
         """保存上传内容和文件记录，未关联时只允许上传者读取。
 
         filename为原文件名，source为上传流，kind决定格式和大小检查；最多读取上限加1字节。
@@ -141,6 +141,8 @@ class FileService:
                 allowed = self.repository.can_read_final_file(connection, file_id, user_id)
             if not allowed:
                 allowed = self.repository.can_read_talk_file(connection, file_id, user_id)
+            if not allowed:
+                allowed = self.repository.can_read_portal_file(connection, file_id, user_id)
             if not allowed and not self.repository.has_references(connection, file_id):
                 allowed = user_id == record.uploaded_by
             if not allowed or record.file_type not in {"png", "jpg", "jpeg", "pdf", "doc", "docx", "zip", "ppt", "pptx"}:

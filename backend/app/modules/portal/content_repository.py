@@ -1,0 +1,84 @@
+from psycopg2.extensions import connection as DatabaseConnection
+from psycopg2.extras import RealDictCursor
+from app.modules.portal.content_schemas import Announcement, AnnouncementForm, Resource, ResourceForm, Member, MemberForm
+
+
+class ContentRepository:
+    def announcements(self, connection: DatabaseConnection, conference_id: int) -> list[Announcement]:
+        """读取本会议资料，排序字段由仓储固定。"""
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute('SELECT id::text,title,content,publisher_name,valid_from,valid_until,is_urgent,pdf_file_id::text,is_published,published_at,updated_at FROM conference_announcements WHERE conference_id=%s ORDER BY is_urgent DESC,updated_at DESC,id DESC', (conference_id,))
+            rows = cursor.fetchall()
+            return [Announcement.model_validate(row) for row in rows]
+
+    def save_announcements(self, connection: DatabaseConnection, conference_id: int, user_id: int, form: AnnouncementForm, item_id: int | None) -> int:
+        """在调用方事务中新增或修改；item_id为空表示新增。"""
+        with connection.cursor() as cursor:
+            if item_id is None:
+                cursor.execute("INSERT INTO conference_announcements(title,content,publisher_name,valid_from,valid_until,is_urgent,pdf_file_id,is_published,conference_id,created_by,published_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,CASE WHEN %s THEN clock_timestamp() ELSE NULL END) RETURNING id", (form.title,form.content,form.publisher_name,form.valid_from,form.valid_until,form.is_urgent,form.pdf_file_id,form.is_published,conference_id,user_id,form.is_published,))
+                row = cursor.fetchone()
+                assert row is not None
+                item_id = int(row[0])
+            else:
+                cursor.execute("UPDATE conference_announcements SET title=%s,content=%s,publisher_name=%s,valid_from=%s,valid_until=%s,is_urgent=%s,pdf_file_id=%s,is_published=%s,published_at=CASE WHEN %s THEN COALESCE(published_at,clock_timestamp()) ELSE published_at END,updated_at=GREATEST(clock_timestamp(),updated_at+INTERVAL '1 microsecond') WHERE id=%s AND conference_id=%s", (form.title,form.content,form.publisher_name,form.valid_from,form.valid_until,form.is_urgent,form.pdf_file_id,form.is_published,form.is_published,item_id,conference_id,))
+            return item_id
+
+    def delete_announcements(self, connection: DatabaseConnection, conference_id: int, item_id: int) -> None:
+        """删除本会议指定资料。"""
+        with connection.cursor() as cursor:
+            cursor.execute('DELETE FROM conference_announcements WHERE conference_id=%s AND id=%s', (conference_id,item_id))
+
+    def resources(self, connection: DatabaseConnection, conference_id: int) -> list[Resource]:
+        """读取本会议资料，排序字段由仓储固定。"""
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute('SELECT id::text,title,description,file_id::text,display_order,is_published,published_at,updated_at FROM conference_resources WHERE conference_id=%s ORDER BY display_order,id', (conference_id,))
+            rows = cursor.fetchall()
+            return [Resource.model_validate(row) for row in rows]
+
+    def save_resources(self, connection: DatabaseConnection, conference_id: int, user_id: int, form: ResourceForm, item_id: int | None) -> int:
+        """在调用方事务中新增或修改；item_id为空表示新增。"""
+        with connection.cursor() as cursor:
+            if item_id is None:
+                cursor.execute("INSERT INTO conference_resources(title,description,file_id,display_order,is_published,conference_id,created_by,published_at) VALUES (%s,%s,%s,%s,%s,%s,%s,CASE WHEN %s THEN clock_timestamp() ELSE NULL END) RETURNING id", (form.title,form.description,form.file_id,form.display_order,form.is_published,conference_id,user_id,form.is_published,))
+                row = cursor.fetchone()
+                assert row is not None
+                item_id = int(row[0])
+            else:
+                cursor.execute("UPDATE conference_resources SET title=%s,description=%s,file_id=%s,display_order=%s,is_published=%s,published_at=CASE WHEN %s THEN COALESCE(published_at,clock_timestamp()) ELSE published_at END,updated_at=GREATEST(clock_timestamp(),updated_at+INTERVAL '1 microsecond') WHERE id=%s AND conference_id=%s", (form.title,form.description,form.file_id,form.display_order,form.is_published,form.is_published,item_id,conference_id,))
+            return item_id
+
+    def delete_resources(self, connection: DatabaseConnection, conference_id: int, item_id: int) -> None:
+        """删除本会议指定资料。"""
+        with connection.cursor() as cursor:
+            cursor.execute('DELETE FROM conference_resources WHERE conference_id=%s AND id=%s', (conference_id,item_id))
+
+    def members(self, connection: DatabaseConnection, conference_id: int) -> list[Member]:
+        """读取本会议资料，排序字段由仓储固定。"""
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute('SELECT id::text,user_id::text,name,homepage_url,biography,display_order FROM conference_members WHERE conference_id=%s ORDER BY display_order,id', (conference_id,))
+            rows = cursor.fetchall()
+            for row in rows:
+                cursor.execute('SELECT position_name FROM conference_member_positions WHERE member_id=%s ORDER BY position_name', (row['id'],))
+                row['positions'] = [item['position_name'] for item in cursor.fetchall()]
+            return [Member.model_validate(row) for row in rows]
+
+    def save_members(self, connection: DatabaseConnection, conference_id: int, user_id: int, form: MemberForm, item_id: int | None) -> int:
+        """在调用方事务中新增或修改；item_id为空表示新增。"""
+        with connection.cursor() as cursor:
+            if item_id is None:
+                cursor.execute("INSERT INTO conference_members(user_id,name,homepage_url,biography,display_order,conference_id) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id", (form.user_id,form.name,form.homepage_url,form.biography,form.display_order,conference_id,))
+                row = cursor.fetchone()
+                assert row is not None
+                item_id = int(row[0])
+            else:
+                cursor.execute("UPDATE conference_members SET user_id=%s,name=%s,homepage_url=%s,biography=%s,display_order=%s WHERE id=%s AND conference_id=%s", (form.user_id,form.name,form.homepage_url,form.biography,form.display_order,item_id,conference_id,))
+            cursor.execute('DELETE FROM conference_member_positions WHERE member_id=%s', (item_id,))
+            for position in form.positions:
+                cursor.execute('INSERT INTO conference_member_positions(member_id,position_name) VALUES (%s,%s)', (item_id,position))
+            return item_id
+
+    def delete_members(self, connection: DatabaseConnection, conference_id: int, item_id: int) -> None:
+        """删除本会议指定资料。"""
+        with connection.cursor() as cursor:
+            cursor.execute('DELETE FROM conference_members WHERE conference_id=%s AND id=%s', (conference_id,item_id))
+
