@@ -51,8 +51,8 @@ class EmailTaskRepository:
             cursor.execute("""
                 INSERT INTO email_tasks
                     (event_key, recipient_email, subject, payload_ciphertext,
-                     payload_expires_at, status, next_attempt_at, notification_id)
-                VALUES (%s, %s, %s, %s, %s, 'pending', clock_timestamp(), %s)
+                     payload_expires_at, status, next_attempt_at, notification_id, created_at)
+                VALUES (%s, %s, %s, %s, %s, 'pending', clock_timestamp(), %s, clock_timestamp())
             """, (event_key, recipient, subject, ciphertext, expires_at, notification_id))
 
     def recover(self, connection: DatabaseConnection) -> None:
@@ -62,7 +62,7 @@ class EmailTaskRepository:
             cursor.execute("""
                 UPDATE email_tasks SET status = 'cancelled', payload_ciphertext = NULL,
                     locked_until = NULL, next_attempt_at = NULL, last_error = '邮件已过期'
-                WHERE (event_key LIKE 'initial-password:%%' OR event_key LIKE 'task-open:%%' OR event_key LIKE 'rebuttal-open:%%' OR event_key LIKE 'decision-published:%%' OR event_key LIKE 'final-returned:%%') AND status NOT IN ('sent', 'cancelled')
+                WHERE (event_key LIKE 'password-reset:%%' OR event_key LIKE 'initial-password:%%' OR event_key LIKE 'task-open:%%' OR event_key LIKE 'rebuttal-open:%%' OR event_key LIKE 'decision-published:%%' OR event_key LIKE 'final-returned:%%') AND status NOT IN ('sent', 'cancelled')
                   AND payload_expires_at <= clock_timestamp()
             """)
             # 进程意外退出后，恢复到期租约
@@ -75,7 +75,7 @@ class EmailTaskRepository:
                             WHEN 2 THEN INTERVAL '5 minutes'
                             WHEN 3 THEN INTERVAL '15 minutes'
                             ELSE INTERVAL '60 minutes' END END
-                WHERE (event_key LIKE 'initial-password:%%' OR event_key LIKE 'task-open:%%' OR event_key LIKE 'rebuttal-open:%%' OR event_key LIKE 'decision-published:%%' OR event_key LIKE 'final-returned:%%') AND status = 'sending'
+                WHERE (event_key LIKE 'password-reset:%%' OR event_key LIKE 'initial-password:%%' OR event_key LIKE 'task-open:%%' OR event_key LIKE 'rebuttal-open:%%' OR event_key LIKE 'decision-published:%%' OR event_key LIKE 'final-returned:%%') AND status = 'sending'
                   AND locked_until <= clock_timestamp()
             """)
 
@@ -87,7 +87,7 @@ class EmailTaskRepository:
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute("""
                 SELECT id FROM email_tasks
-                WHERE (event_key LIKE 'initial-password:%%' OR event_key LIKE 'task-open:%%' OR event_key LIKE 'rebuttal-open:%%' OR event_key LIKE 'decision-published:%%' OR event_key LIKE 'final-returned:%%')
+                WHERE (event_key LIKE 'password-reset:%%' OR event_key LIKE 'initial-password:%%' OR event_key LIKE 'task-open:%%' OR event_key LIKE 'rebuttal-open:%%' OR event_key LIKE 'decision-published:%%' OR event_key LIKE 'final-returned:%%')
                   AND status IN ('pending', 'failed', 'uncertain')
                   AND attempt_count < 5 AND next_attempt_at <= clock_timestamp()
                   AND payload_expires_at > clock_timestamp()
@@ -216,3 +216,9 @@ class EmailTaskRepository:
             """, (status, error, status, status, retry_seconds, retry_seconds,
                   task["id"], task["attempt_count"], task["locked_until"]))
             return cursor.rowcount == 1
+
+    def is_reset_current(self, connection: DatabaseConnection, task: ClaimedEmail, user_id: int, token_hash: str) -> bool:
+        """发送重置邮件前确认令牌仍有效且任务仍由本次领取持有。"""
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1 FROM password_reset_tokens r JOIN email_tasks e ON e.id=%s WHERE r.token_hash=%s AND r.user_id=%s AND r.revoked_at IS NULL AND r.used_at IS NULL AND r.expires_at>clock_timestamp() AND e.status=%s AND e.attempt_count=%s AND e.locked_until>clock_timestamp()', (task['id'],token_hash,user_id,'sending',task['attempt_count']))
+            return cursor.fetchone() is not None

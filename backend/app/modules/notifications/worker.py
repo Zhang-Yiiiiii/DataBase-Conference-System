@@ -34,6 +34,7 @@ class EmailWorker:
             return False
         # 不同事件各自核对有效性，再共用后面的解密、发送和重试步骤。
         match = re.fullmatch(r"initial-password:(\d+):[0-9a-f]{32}", task["event_key"])
+        reset_match = re.fullmatch(r'password-reset:(\d+):([0-9a-f]{64})',task['event_key'])
         open_match = re.fullmatch(r'task-open:(\d+)', task['event_key'])
         rebuttal_match = re.fullmatch(r'rebuttal-open:(\d+)',task['event_key'])
         decision_match = re.fullmatch(r'decision-published:(\d+)',task['event_key'])
@@ -42,6 +43,8 @@ class EmailWorker:
             valid = False
             if match is not None:
                 valid = self.repository.is_current(connection, task, int(match[1]))
+            elif reset_match is not None:
+                valid = self.repository.is_reset_current(connection,task,int(reset_match[1]),reset_match[2])
             elif open_match is not None:
                 valid = self.repository.is_open_task_current(connection, task, int(open_match[1]))
             elif rebuttal_match is not None:

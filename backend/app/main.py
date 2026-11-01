@@ -1,3 +1,5 @@
+from app.modules.auth.recovery import RecoveryService, RecoveryRepository
+from app.modules.auth.recovery_routes import router as recovery_router
 from app.modules.portal.content_repository import ContentRepository
 from app.modules.portal.content_service import ContentService
 from app.modules.portal.content_routes import router as content_router
@@ -93,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.auth_service = AuthService(database, AuthRepository(), PasswordService(),
                                          settings.csrf_secret or secrets.token_urlsafe(32),
                                          NotificationService(EmailTaskRepository(), settings.mail_key_file))
+    app.state.recovery_service = RecoveryService(app.state.auth_service, RecoveryRepository(), settings.public_url)
     app.state.login_limiter = LoginLimiter()
     app.state.registration_limiter = RegistrationLimiter()
     app.state.conference_service = ConferenceService(database, ConferenceRepository(), UserRepository())
@@ -124,6 +127,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(router)
     app.include_router(auth_router)
+    app.include_router(recovery_router)
     app.include_router(users_router)
     app.include_router(conferences_router)
     app.include_router(portal_router)

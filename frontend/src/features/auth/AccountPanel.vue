@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { request, requestWithMetadata, setCsrfToken } from '../../api/client'
+import PasswordPanel from './PasswordPanel.vue'
 import ProfileEditor from '../users/ProfileEditor.vue'
 import MyPapers from '../papers/MyPapers.vue'
 import MyRegistrations from '../registrations/MyRegistrations.vue'
@@ -189,6 +190,7 @@ onUnmounted(() => clearInterval(clockTimer))
 
 <template>
   <section class="account-panel" aria-label="账号与个人资料" :aria-busy="loading">
+    <PasswordPanel v-if="!session || !session.must_change_password" :signed-in="!!session" :disabled="loading" @busy="setEditorBusy" @changed="resetSession" />
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <form v-if="!session" @submit.prevent="mode === 'login' ? login() : requestInitialPassword()">

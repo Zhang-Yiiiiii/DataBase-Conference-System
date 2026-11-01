@@ -23,7 +23,7 @@ class NotificationService:
         self.enqueue_notice(connection,f'task-open:{task_id}',notification_id,email,
                             '学术会议系统：评审任务已开放',content,expires_at)
 
-    def enqueue_notice(self, connection: DatabaseConnection, event_key: str, notification_id: int,
+    def enqueue_notice(self, connection: DatabaseConnection, event_key: str, notification_id: int | None,
                        email: str, subject: str, content: str, expires_at: datetime) -> None:
         """加密业务提醒并关联站内消息，和业务事实共用事务。"""
         try:

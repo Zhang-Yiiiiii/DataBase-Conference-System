@@ -10,6 +10,7 @@ class Settings:
     database_config: Path
     database_schema: str = "conference"
     allowed_origins: tuple[str, ...] = ("http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:8000")
+    public_url: str = "http://127.0.0.1:5173"
     cookie_secure: bool = False
     csrf_secret: str = ""
     mail_key_file: Path | None = None
@@ -24,6 +25,7 @@ class Settings:
             database_config=Path(os.getenv("CONFERENCE_DB_CONFIG", str(default_path))),
             database_schema=os.getenv("CONFERENCE_DB_SCHEMA", "conference"),
             allowed_origins=tuple(os.getenv("CONFERENCE_ORIGINS", "http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:8000").split(",")),
+            public_url=os.getenv("CONFERENCE_PUBLIC_URL", "http://127.0.0.1:5173"),
             cookie_secure=os.getenv("CONFERENCE_COOKIE_SECURE", "false").lower() == "true",
             csrf_secret=os.getenv("CONFERENCE_CSRF_SECRET", ""),
             mail_key_file=Path(os.getenv("CONFERENCE_MAIL_KEY_FILE", str(project_root / "backend/config/mail.key"))),

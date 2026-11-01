@@ -30,13 +30,13 @@ class AuthService:
         """
         password = self.passwords.generate_initial_password()
         password_hash = self.passwords.hash(password)
-        created_at = datetime.now(timezone.utc)
-        expires_at = created_at + timedelta(hours=24)
         try:
             # 账号和邮件任务一起提交
             with self.database.transaction() as connection:
                 if self.repository.find_by_email(connection, email) is not None:
                     return
+                created_at = self.database.now(connection)
+                expires_at = created_at + timedelta(hours=24)
                 user_id = self.repository.create_user(connection, email, password_hash, expires_at)
                 self.notifications.enqueue_initial_password(
                     connection, user_id, email, password, created_at, expires_at,
@@ -77,7 +77,7 @@ class AuthService:
                 if wait > 0:
                     raise BusinessError("RATE_LIMITED", "申请过于频繁，请稍后重试", 429,
                                         {"Retry-After": str(wait)})
-                created_at = datetime.now(timezone.utc)
+                created_at = self.database.now(connection)
                 expires_at = created_at + timedelta(hours=24)
                 # 密码替换、旧会话撤销和邮件替换一起提交
                 self.repository.replace_initial_password(connection, user["id"], password_hash, expires_at)
@@ -175,6 +175,8 @@ class AuthService:
             if not self.passwords.verify(user["password_hash"], data.current_password):
                 raise BusinessError("INVALID_PASSWORD", "当前密码不正确", 422)
             self.repository.change_initial_password(connection, user["id"], new_hash)
+            from app.modules.auth.recovery import RecoveryRepository
+            RecoveryRepository().revoke(connection,user["id"])
 
     def logout(self, token: str) -> None:
         """根据原始会话凭证 token 撤销当前登录会话。"""
