@@ -1,0 +1,131 @@
+<script setup>
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { getPublicConference, listPublicConferences } from '../../api/portal'
+import { timelineGroups } from './timeline.js'
+import PublicProgram from './PublicProgram.vue'
+import PublicSchedule from './PublicSchedule.vue'
+
+const items = ref([])
+const page = ref(1)
+const total = ref(0)
+const detail = ref(null)
+const selectedId = ref('')
+const busy = ref(false)
+const error = ref('')
+const pages = computed(() => Math.max(1, Math.ceil(total.value / 10)))
+const textFields = [
+  ['introduction', '会议介绍'], ['call_for_papers', '征文说明'], ['writing_requirements', '论文写作要求'],
+  ['venue', '会议地点'], ['accommodation_info', '住宿说明'], ['transport_info', '交通说明'],
+]
+let requestId = 0
+
+// 将日期按北京时间展示，供公开会议列表和详情共用
+function formatDate(value) {
+  if (!value) return '待公布'
+  return new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  }).format(new Date(value))
+}
+
+/**
+ * targetPage是列表页码，地址中的conference编号决定是否打开详情。
+ * 重新请求前清空旧详情，防止下架后继续显示上一次读取的内容。
+ */
+async function load(targetPage = page.value) {
+  const currentId = ++requestId
+  busy.value = true
+  error.value = ''
+  detail.value = null
+  selectedId.value = /^#conference\/(\d+)$/.exec(window.location.hash)?.[1] || ''
+  const conferenceId = selectedId.value
+  try {
+    const result = await listPublicConferences(targetPage)
+    if (currentId !== requestId) return
+    items.value = result.items
+    total.value = result.total
+    page.value = result.page
+    if (conferenceId) {
+      const loaded = await getPublicConference(conferenceId)
+      if (currentId === requestId) detail.value = loaded
+    }
+  } catch (failure) {
+    if (currentId === requestId) error.value = failure.message || '读取会议失败，请稍后重试。'
+  } finally {
+    if (currentId === requestId) busy.value = false
+  }
+}
+
+// 显式回调避免把浏览器事件误当作页码传入load
+function refresh() { load(1) }
+onMounted(() => {
+  refresh()
+  window.addEventListener('hashchange', refresh)
+  window.addEventListener('conference-publication-changed', refresh)
+})
+onUnmounted(() => {
+  requestId++
+  window.removeEventListener('hashchange', refresh)
+  window.removeEventListener('conference-publication-changed', refresh)
+})
+</script>
+
+<template>
+  <section class="public-conferences" aria-label="公开会议" :aria-busy="busy">
+    <div class="profile-heading"><h2>公开会议</h2><button class="secondary" :disabled="busy" @click="load()">刷新会议</button></div>
+    <p v-if="busy" class="form-hint" role="status">正在加载会议…</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <template v-if="selectedId">
+      <p><a href="#conferences">返回会议列表</a></p>
+      <article v-if="detail">
+        <h3>{{ detail.name }}</h3>
+        <PublicProgram :key="detail.id" :conference-id="detail.id" />
+        <PublicSchedule :key="detail.id" :conference-id="detail.id" />
+        <section v-for="[key, label] in textFields" :key="key">
+          <template v-if="detail[key]"><h4>{{ label }}</h4><p class="content">{{ detail[key] }}</p></template>
+        </section>
+        <h4>重要日期</h4><p class="form-hint">以下时间均为北京时间（UTC+8）。</p>
+        <dl v-for="group in timelineGroups" :key="group.title" class="dates">
+          <div v-for="[key, label] in group.fields" :key="key"><dt>{{ label }}</dt><dd>{{ formatDate(detail[key]) }}</dd></div>
+        </dl>
+        <h4>组织单位</h4>
+        <ul class="organizations"><li v-for="unit in detail.organizations" :key="unit.id">
+          <img v-if="unit.logo_file_id" class="unit-logo" :src="`/api/files/${unit.logo_file_id}/content`" :alt="`${unit.name} Logo`" />
+          <span class="form-hint">{{ unit.organization_type === 'host' ? '主办' : '协办' }} · </span>
+          <a v-if="unit.website_url" :href="unit.website_url" target="_blank" rel="noopener noreferrer">{{ unit.name }}</a><span v-else>{{ unit.name }}</span>
+        </li></ul>
+      </article>
+    </template>
+    <template v-else>
+      <ul class="public-list"><li v-for="item in items" :key="item.id">
+        <h3><a :href="`#conference/${item.id}`">{{ item.name }}</a></h3>
+        <p class="summary">{{ item.introduction }}</p>
+        <p class="form-hint">{{ formatDate(item.starts_at) }} 至 {{ formatDate(item.ends_at) }}<br />{{ item.venue }}</p>
+      </li></ul>
+      <p v-if="!busy && !error && !items.length" class="form-hint">当前没有可展示的会议。</p>
+      <div v-if="total" class="actions">
+        <span class="form-hint">共 {{ total }} 场 · 第 {{ page }} / {{ pages }} 页</span>
+        <button class="secondary" :disabled="busy || page <= 1" @click="load(page - 1)">上一页</button>
+        <button class="secondary" :disabled="busy || page >= pages" @click="load(page + 1)">下一页</button>
+      </div>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.public-conferences { margin-top: 28px; padding: 28px; background: white; border: 1px solid #dce3dc; border-radius: 16px; }
+a { color: #285945; overflow-wrap: anywhere; }
+h3 { font-size: 20px; line-height: 1.5; overflow-wrap: anywhere; }
+h4 { margin-bottom: 10px; }
+.public-list { list-style: none; padding: 0; }
+.public-list li { border-bottom: 1px solid #edf1ec; padding: 10px 0; }
+.summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
+.dates { font-size: 14px; }
+.dates > div { display: grid; grid-template-columns: 140px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid #edf1ec; }
+.dates dt { color: #65746d; }
+.dates dd { margin: 0; }
+.organizations { padding-left: 20px; line-height: 2; }
+.unit-logo { width: 96px; height: 72px; object-fit: contain; vertical-align: middle; margin: 8px 12px 8px 0; }
+@media(max-width:540px) { .public-conferences { padding: 20px; } .dates > div { grid-template-columns: 1fr; gap: 4px; } }
+</style>

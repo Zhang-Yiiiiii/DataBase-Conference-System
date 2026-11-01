@@ -1,0 +1,94 @@
+<script setup>
+import { onMounted, ref } from 'vue'
+import { getConferenceTimeline, updateConferenceTimeline } from '../../api/conferences'
+import { timelineGroups, toBeijingInput, fromBeijingInput } from './timeline.js'
+
+const props = defineProps({ conferenceId: { type: String, required: true } })
+const emit = defineEmits(['close', 'session-expired', 'busy'])
+const keys = timelineGroups.flatMap(group => group.fields.map(([key]) => key))
+const form = ref({})
+const original = ref({})
+const name = ref('')
+const etag = ref('')
+const busy = ref(false)
+const readOnly = ref(false)
+const published = ref(false)
+const conflict = ref(false)
+const error = ref('')
+const notice = ref('')
+
+/**
+ * reload为true时加载服务器时间，否则提交完整表单。
+ * 冲突时保留用户输入，重新加载后才替换表单。请求期间通知父组件禁用切换。
+ */
+async function submit(reload = false) {
+  if (busy.value || (!reload && (readOnly.value || !etag.value || conflict.value))) return
+  busy.value = true
+  emit('busy', true)
+  error.value = notice.value = ''
+  try {
+    const data = Object.fromEntries(keys.map(key => [key, fromBeijingInput(form.value[key], original.value[key])]))
+    const result = reload
+      ? await getConferenceTimeline(props.conferenceId)
+      : await updateConferenceTimeline(props.conferenceId, data, etag.value)
+    if (!result.etag) throw new Error('读取版本失败，请重新加载时间线。')
+    // 统一按北京时间显示，与浏览器所在时区无关
+    form.value = Object.fromEntries(keys.map(key => [key, toBeijingInput(result.data[key])]))
+    original.value = result.data
+    name.value = result.data.name
+    published.value = result.data.is_published || result.data.published_at !== null
+    readOnly.value = result.data.assignment_published
+    etag.value = result.etag
+    conflict.value = false
+    notice.value = reload ? '已加载最新时间配置。' : '时间配置已保存。'
+  } catch (failure) {
+    if (failure.status === 401) emit('session-expired')
+    if (failure.code === 'ASSIGNMENT_ALREADY_PUBLISHED') readOnly.value = true
+    conflict.value = failure.code === 'CONFERENCE_CONFLICT'
+    error.value = conflict.value
+      ? '会议资料已被修改，本次输入尚未保存。加载最新时间线会替换当前输入，请先保留需要的内容。'
+      : failure.message || '操作失败，请稍后重试。'
+  } finally {
+    busy.value = false
+    emit('busy', false)
+  }
+}
+
+onMounted(() => submit(true))
+</script>
+
+<template>
+  <form class="timeline-editor" aria-label="会议时间线配置" :aria-busy="busy" @submit.prevent="submit()">
+    <h3>时间线配置<span v-if="name"> · {{ name }}</span></h3>
+    <p class="form-hint">所有时间按北京时间（UTC+8）填写。尚未发布的会议可逐步填写，留空的时间会保存为空。</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
+    <p v-if="readOnly" class="form-hint">评审分配已发布，当前可查看时间配置。</p>
+    <p v-else-if="published" class="form-hint">当前支持延长摘要和正文截止时间。摘要延期对应作者信息编辑期，正文延期对应论文内容修改期；新时间仍须符合阶段顺序。其他时间暂时只读。</p>
+    <template v-if="etag">
+      <fieldset v-for="group in timelineGroups" :key="group.title" :disabled="busy || readOnly">
+        <legend>{{ group.title }}</legend>
+        <div v-for="[key, label] in group.fields" :key="key">
+          <label :for="`timeline-${key}`">{{ label }}</label>
+          <input :id="`timeline-${key}`" v-model="form[key]" type="datetime-local" step="1"
+            :disabled="published && !['abstract_due_at', 'paper_due_at'].includes(key)"
+            :required="published && ['abstract_due_at', 'paper_due_at'].includes(key)" />
+        </div>
+      </fieldset>
+      <p class="form-hint">初审截止可与 rebuttal 开始相同，复评截止可与结果发布时间相同；其余相邻评审阶段按顺序递增。报名和会议举办分别检查起止时间。</p>
+    </template>
+    <div class="actions">
+      <button v-if="etag && !readOnly" :disabled="busy || conflict">保存时间配置</button>
+      <button v-if="conflict || !etag" type="button" class="secondary" :disabled="busy" @click="submit(true)">加载最新时间线</button>
+      <button type="button" class="secondary" :disabled="busy" @click="emit('close')">关闭配置</button>
+    </div>
+  </form>
+</template>
+
+<style scoped>
+.timeline-editor { margin-top: 24px; padding-top: 16px; border-top: 1px solid #dce3dc; }
+h3 { font-size: 17px; overflow-wrap: anywhere; }
+fieldset { margin: 20px 0; padding: 0 16px 16px; border: 1px solid #dce3dc; border-radius: 8px; min-width: 0; }
+legend { padding: 0 6px; font-size: 15px; font-weight: 600; }
+input { min-width: 0; }
+</style>

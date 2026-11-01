@@ -1,0 +1,55 @@
+from datetime import datetime
+from psycopg2.extensions import connection as DatabaseConnection
+from psycopg2.extras import RealDictCursor
+from app.modules.reviews.initial_schemas import InitialReviewContext, InitialReviewForm, InitialReviewRecord
+
+
+class InitialReviewRepository:
+    def context(self, connection: DatabaseConnection, task_id: int, user_id: int) -> InitialReviewContext | None:
+        """读取本人任务，并按会议、论文、任务顺序加锁。
+
+        与撤稿和修改会议时间共用锁顺序，保存前取得最新状态。
+        """
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute('SELECT conference_id,paper_id FROM review_tasks WHERE id=%s AND reviewer_id=%s', (task_id,user_id))
+            row = cursor.fetchone()
+            if row is None:
+                return None
+            cursor.execute('SELECT id FROM conferences WHERE id=%s FOR UPDATE', (row['conference_id'],))
+            cursor.execute('SELECT id FROM papers WHERE id=%s FOR UPDATE', (row['paper_id'],))
+            cursor.execute('SELECT id FROM review_tasks WHERE id=%s FOR UPDATE', (task_id,))
+            cursor.execute('''SELECT t.id AS task_id,t.conference_id,t.paper_id,t.reviewer_id,
+                t.published_at AS task_published_at,c.review_starts_at AS starts_at,
+                COALESCE(t.initial_review_due_at,c.initial_review_due_at) AS due_at,
+                (p.deleted_at IS NOT NULL OR p.withdrawn_at IS NOT NULL OR p.exited_at IS NOT NULL) AS stopped
+                FROM review_tasks t JOIN conferences c ON c.id=t.conference_id JOIN papers p ON p.id=t.paper_id
+                WHERE t.id=%s AND t.reviewer_id=%s''', (task_id,user_id))
+            result = cursor.fetchone()
+            return InitialReviewContext.model_validate(result) if result else None
+
+    def find(self, connection: DatabaseConnection, task_id: int) -> InitialReviewRecord | None:
+        """读取该任务唯一的初审记录。"""
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute('SELECT * FROM initial_reviews WHERE task_id=%s', (task_id,))
+            row = cursor.fetchone()
+            return InitialReviewRecord.model_validate(row) if row else None
+
+    def save(self, connection: DatabaseConnection, task_id: int, form: InitialReviewForm,
+             submitted_at: datetime | None, now: datetime, exists: bool) -> None:
+        """保存整份表单，调用方已锁任务并检查版本；保留首次提交时间。
+
+        SQL字段来自固定模型，所有输入值通过参数绑定传入。
+        """
+        fields = list(InitialReviewForm.model_fields)
+        values = [getattr(form, field) for field in fields]
+        with connection.cursor() as cursor:
+            if exists:
+                assignments = ','.join(f'{field}=%s' for field in fields)
+                cursor.execute(f'''UPDATE initial_reviews SET {assignments}, submitted_at=%s,
+                    updated_at=GREATEST(%s,updated_at+INTERVAL '1 microsecond') WHERE task_id=%s''',
+                    (*values,submitted_at,now,task_id))
+            else:
+                columns = ','.join(fields)
+                placeholders = ','.join(['%s'] * len(fields))
+                cursor.execute(f'''INSERT INTO initial_reviews(task_id,{columns},submitted_at,updated_at)
+                    VALUES (%s,{placeholders},%s,%s)''', (task_id,*values,submitted_at,now))

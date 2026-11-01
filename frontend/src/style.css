@@ -1,0 +1,55 @@
+:root {
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #233b3a;
+  background: #f4f6f2;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.page { max-width: 1120px; margin: auto; padding: 0 36px; }
+.header { height: 96px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #dce3dc; }
+.brand { color: inherit; text-decoration: none; font-size: 20px; font-weight: 700; }
+.tag { font-size: 13px; padding: 6px 12px; border: 1px solid #cad6cc; border-radius: 20px; }
+main { padding: 76px 0 72px; max-width: 760px; }
+.eyebrow { color: #537963; font-size: 12px; letter-spacing: .18em; font-weight: 700; }
+h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1.35; letter-spacing: -.04em; margin: 24px 0; }
+.intro { color: #65746d; font-size: 18px; line-height: 1.8; }
+.status-card { margin-top: 46px; padding: 28px; border: 1px solid #dce3dc; background: white; border-radius: 16px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+h2 { margin: 0 0 12px; font-size: 18px; }
+.status { margin: 0; color: #6b746f; font-size: 14px; line-height: 1.6; }
+.success { color: #25724e; }
+.dot { display: inline-block; background: currentColor; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+button { flex-shrink: 0; border: 0; border-radius: 8px; padding: 12px 18px; color: white; background: #285945; font: inherit; cursor: pointer; }
+button:hover { background: #1b4232; }
+button:disabled { opacity: .6; cursor: wait; }
+button:focus-visible, a:focus-visible { outline: 3px solid #b28a36; outline-offset: 4px; }
+.note, footer { color: #6b746f; font-size: 13px; line-height: 1.8; }
+.note { margin-top: 18px; }
+footer { border-top: 1px solid #dce3dc; padding: 24px 0; }
+@media (max-width: 540px) {
+  .page { padding: 0 22px; }
+  .header { height: 76px; }
+  main { padding: 40px 0; }
+  .status-card { align-items: flex-start; flex-direction: column; padding: 22px; }
+}
+.account-panel { margin-top: 28px; padding: 28px; background: #fff; border: 1px solid #dce3dc; border-radius: 16px; }
+.account-panel form { max-width: 480px; }
+.account-panel label { display: block; margin: 20px 0 8px; font-size: 14px; }
+.account-panel input, .account-panel select, .account-panel textarea { width: 100%; border: 1px solid #acbdb1; padding: 12px; border-radius: 6px; font: inherit; background: #fcfdfb; }
+.account-panel input:focus-visible, .account-panel select:focus-visible, .account-panel textarea:focus-visible { outline: 2px solid #285945; outline-offset: 2px; }
+.account-panel form > button, .actions { margin-top: 24px; }
+.form-hint { color: #65746d; font-size: 14px; line-height: 1.7; }
+.form-error { color: #9c3030; background: #fff0ee; padding: 12px; border-radius: 6px; }
+.form-notice { color: #25724e; background: #edf7ef; padding: 12px; border-radius: 6px; }
+.secondary { background: #edf2ee; color: #285945; }
+.secondary:hover { background: #dce8df; }
+.actions, .profile-heading { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.profile-heading { justify-content: space-between; }
+.profile-heading h2 { margin: 0; }
+.profile-fields { margin: 24px 0; }
+.profile-fields > div { display: grid; grid-template-columns: 100px 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px solid #edf1ec; }
+.profile-fields dt { color: #65746d; }
+.profile-fields dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.profile-editor h3 { margin: 0; font-size: 17px; }
+
+.account-panel textarea { resize: vertical; min-height: 120px; }

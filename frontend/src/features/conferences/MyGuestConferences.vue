@@ -1,0 +1,43 @@
+<script setup>
+import { onMounted, ref } from 'vue'
+import { myGuestConferences, joinReviewer } from '../../api/program.js'
+const props = defineProps({ disabled: Boolean })
+const emit = defineEmits(['busy', 'session-expired'])
+const items = ref([]), selected = ref(''), busy = ref(false), error = ref(''), message = ref(''), capacity = ref(3)
+const keywords = ref([{ keyword_zh: '', keyword_en: '' }])
+async function run(action) {
+  if (busy.value || props.disabled) return
+  busy.value = true; emit('busy', true); error.value = ''; message.value = ''
+  try { await action() } catch (failure) { error.value = failure.message; if (failure.status === 401) emit('session-expired') }
+  finally { busy.value = false; emit('busy', false) }
+}
+function load() { return run(async () => { items.value = await myGuestConferences() }) }
+function join() {
+  return run(async () => {
+    await joinReviewer(selected.value, { review_capacity: capacity.value, keywords: keywords.value })
+    message.value = '已加入审稿身份。已有身份会保留原资料，请在“我参与审稿的会议”刷新查看。'
+    selected.value = ''
+  })
+}
+onMounted(load)
+</script>
+<template>
+  <section class="guest-conferences">
+    <h2>我的嘉宾会议</h2><button class="secondary" :disabled="busy || disabled" @click="load">刷新嘉宾会议</button>
+    <p v-if="error" role="alert" class="form-error">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
+    <p class="form-hint">嘉宾照片、简介及联系方式在个人资料中修改。你可以选择加入本会议的审稿人名单。</p>
+    <p v-if="!items.length">暂无嘉宾会议。</p>
+    <p v-for="item in items" :key="item.conference_id">{{ item.conference_name }} <button class="secondary" :disabled="busy || disabled" @click="selected = item.conference_id">申请成为审稿人</button></p>
+    <form v-if="selected" @submit.prevent="join">
+      <fieldset :disabled="busy || disabled"><legend>填写审稿资料</legend>
+        <label>可评审篇数<input v-model.number="capacity" type="number" required min="0" max="2147483647"></label>
+        <div v-for="(keyword, index) in keywords" :key="index" class="keywords"><label>中文关键词<input v-model="keyword.keyword_zh" required maxlength="100"></label><label>英文关键词<input v-model="keyword.keyword_en" required maxlength="100"></label><button type="button" class="secondary" @click="keywords.splice(index, 1)">移除</button></div>
+        <button type="button" class="secondary" :disabled="keywords.length >= 100" @click="keywords.push({ keyword_zh: '', keyword_en: '' })">增加关键词</button>
+        <button type="submit">确认加入</button><button type="button" class="secondary" @click="selected = ''">取消</button>
+      </fieldset>
+    </form>
+  </section>
+</template>
+<style scoped>
+.guest-conferences { margin-top:28px; border-top:1px solid #dce3dc; padding-top:20px; } label { display:grid; gap:6px; } fieldset { border:0; padding:12px 0; } button { margin:6px; } .keywords { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:12px 0; }
+</style>

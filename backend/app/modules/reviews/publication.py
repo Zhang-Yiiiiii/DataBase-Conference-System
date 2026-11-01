@@ -1,0 +1,95 @@
+from datetime import datetime, timedelta
+from psycopg2.extensions import connection as DatabaseConnection
+from app.core.database import Database
+from app.modules.reviews.discussion_repository import DiscussionRepository
+from app.modules.reviews.discussion_schemas import DiscussionPaper
+from app.modules.notifications.service import NotificationService
+from app.modules.reviews.deadline_rules import MIN_REPLY_TIME
+
+
+class ReviewPublicationRepository:
+    def due_papers(self, connection: DatabaseConnection) -> list[int]:
+        """找出已到回复开始时间且存在未发布正式初审的论文。"""
+        with connection.cursor() as cursor:
+            cursor.execute('''SELECT DISTINCT p.id FROM papers p JOIN conferences c ON c.id=p.conference_id
+                JOIN review_tasks t ON t.paper_id=p.id JOIN initial_reviews r ON r.task_id=t.id
+                WHERE c.rebuttal_starts_at<=clock_timestamp() AND t.published_at IS NOT NULL
+                AND r.submitted_at IS NOT NULL AND r.published_at IS NULL
+                AND p.deleted_at IS NULL AND p.withdrawn_at IS NULL AND p.exited_at IS NULL ORDER BY p.id''')
+            return [row[0] for row in cursor.fetchall()]
+
+    def publish(self, connection: DatabaseConnection, task_id: int, now: datetime) -> None:
+        """记录意见发布事实，保留原初审内容。"""
+        with connection.cursor() as cursor:
+            cursor.execute('''UPDATE initial_reviews SET published_at=GREATEST(%s,submitted_at),
+                updated_at=GREATEST(%s,updated_at+INTERVAL '1 microsecond') WHERE task_id=%s AND published_at IS NULL''',
+                (now,now,task_id))
+
+    def message(self, connection: DatabaseConnection, paper: DiscussionPaper, user_id: int,
+                event_key: str, title: str, content: str, kind: str) -> int | None:
+        """在已锁定论文的事务内按事件去重，返回新增消息编号。"""
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1 FROM notifications WHERE recipient_id=%s AND event_key=%s',(user_id,event_key))
+            if cursor.fetchone():
+                return None
+            cursor.execute('''INSERT INTO notifications(conference_id,recipient_id,event_key,message_type,title,content,paper_id)
+                VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id''',
+                (paper.conference_id,user_id,event_key,kind,title,content,paper.id))
+            row = cursor.fetchone()
+            assert row is not None
+            return int(row[0])
+
+    def remind_admins(self, connection: DatabaseConnection, paper: DiscussionPaper, task_id: int) -> None:
+        """剩余回复时间不足时，各会议管理员收到一次站内提醒。"""
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT user_id FROM conference_admins WHERE conference_id=%s',(paper.conference_id,))
+            users = [row[0] for row in cursor.fetchall()]
+        for user_id in users:
+            self.message(connection,paper,user_id,f'review-release-blocked:{task_id}',
+                         '初审发布待调整期限',f'论文 {paper.paper_number} 有初审尚未发布，剩余回复时间不足48小时，请调整该论文后续期限。','admin_reminder')
+
+
+class ReviewPublicationService:
+    def __init__(self, database: Database, repository: ReviewPublicationRepository,
+                 discussions: DiscussionRepository, notifications: NotificationService) -> None:
+        self.database = database
+        self.repository = repository
+        self.discussions = discussions
+        self.notifications = notifications
+
+    def publish_paper(self, connection: DatabaseConnection, paper: DiscussionPaper, now: datetime) -> int:
+        """发布已提交意见并生成作者通知，与调用方共用会议、论文锁和事务。
+
+        不等待所有审稿人完成；剩余回复时间不足48小时的意见先保留未发布。
+        """
+        if paper.stopped or now < paper.starts_at:
+            return 0
+        published = 0
+        for review in self.discussions.reviews(connection,paper.id,False):
+            if review.published_at is not None:
+                continue
+            if paper.due_at - now < MIN_REPLY_TIME:
+                self.repository.remind_admins(connection,paper,int(review.task_id))
+                continue
+            self.repository.publish(connection,int(review.task_id),now)
+            published += 1
+        if published:
+            key = f'rebuttal-open:{paper.id}'
+            content = f'论文 {paper.paper_number} 的初审意见已开放，请在“我的论文”中查看并回复。回复截止时间（UTC）：{paper.due_at.isoformat()}。'
+            message_id = self.repository.message(connection,paper,paper.submitter_id,key,'初审意见已开放',content,'rebuttal_open')
+            if message_id is not None:
+                self.notifications.enqueue_notice(connection,key,message_id,paper.email,'学术会议系统：初审意见已开放',
+                                                   content,min(paper.due_at,now+timedelta(days=7)))
+        return published
+
+    def check_due(self) -> int:
+        """后台逐论文补查发布，重复检查不会改写发布时间或重复生成消息。"""
+        with self.database.transaction() as connection:
+            papers = self.repository.due_papers(connection)
+        count = 0
+        for paper_id in papers:
+            with self.database.transaction() as connection:
+                paper = self.discussions.paper(connection,paper_id)
+                if paper is not None:
+                    count += self.publish_paper(connection,paper,self.database.now(connection))
+        return count

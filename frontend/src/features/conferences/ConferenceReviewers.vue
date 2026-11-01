@@ -1,0 +1,107 @@
+<script setup>
+import { onMounted, ref } from 'vue'
+import { addReviewer, listReviewers, getManagedReviewerProfile } from '../../api/reviewers.js'
+import ReviewerImport from './ReviewerImport.vue'
+
+const props = defineProps({ conferenceId: { type: String, required: true } })
+const emit = defineEmits(['close', 'busy', 'session-expired'])
+const form = ref({ email: '', name: '', institution: '', department: '' })
+const result = ref({ items: [], total: 0, page: 1 })
+const busy = ref(false)
+const error = ref('')
+const notice = ref('')
+const detail = ref(null)
+const detailName = ref('')
+
+// 读取该专家在本会议的领域和占用情况，接口继续检查管理员权限。
+async function viewProfile(reviewer) {
+  if (busy.value) return
+  setBusy(true)
+  error.value = ''
+  try {
+    detail.value = await getManagedReviewerProfile(props.conferenceId, reviewer.user_id)
+    detailName.value = reviewer.name || reviewer.email
+  } catch (failure) { report(failure) }
+  finally { setBusy(false) }
+}
+
+// 请求期间同步父组件状态，阻止同时退出登录或关闭表单。
+function setBusy(value) { busy.value = value; emit('busy', value) }
+function report(failure) {
+  if (failure.status === 401) emit('session-expired')
+  error.value = failure.message || '请求失败，请重试。'
+}
+
+async function load(page = 1) {
+  if (busy.value) return
+  setBusy(true)
+  error.value = ''
+  try { result.value = await listReviewers(props.conferenceId, page) }
+  catch (failure) { report(failure) }
+  finally { setBusy(false) }
+}
+
+/** 添加成功后更新列表；列表刷新失败仍明确保留添加成功的结果。 */
+async function submit() {
+  if (busy.value) return
+  setBusy(true)
+  error.value = notice.value = ''
+  try {
+    const saved = await addReviewer(props.conferenceId, form.value)
+    notice.value = !saved.membership_created ? '该用户已是本会议审稿人。'
+      : saved.account_created ? '审稿人已添加，新账号的初始密码邮件已加入发送队列。'
+      : '审稿人已添加，沿用已有账号的密码和个人资料。'
+    form.value = { email: '', name: '', institution: '', department: '' }
+    try { result.value = await listReviewers(props.conferenceId) }
+    catch { error.value = '添加已完成，列表刷新失败，请点击刷新。' }
+  } catch (failure) { report(failure) }
+  finally { setBusy(false) }
+}
+
+onMounted(() => load())
+</script>
+
+<template>
+  <section class="reviewers" aria-label="会议审稿人管理" :aria-busy="busy">
+    <h3>会议审稿人</h3>
+    <p class="form-hint">新邮箱将创建账号并发送初始密码；已有邮箱沿用原密码和资料。审稿容量初始为0，后续由会议资料设置。</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
+    <ReviewerImport :conference-id="conferenceId" :disabled="busy" @busy="setBusy" @session-expired="emit('session-expired')" @imported="notice = '导入处理完成，可刷新审稿人列表查看。'" />
+    <form @submit.prevent="submit">
+      <fieldset :disabled="busy">
+        <legend>添加审稿人</legend>
+        <label for="reviewer-email">邮箱</label><input id="reviewer-email" v-model="form.email" type="email" maxlength="254" required />
+        <label for="reviewer-name">姓名</label><input id="reviewer-name" v-model="form.name" maxlength="100" required />
+        <label for="reviewer-institution">工作单位</label><input id="reviewer-institution" v-model="form.institution" maxlength="200" required />
+        <label for="reviewer-department">二级单位</label><input id="reviewer-department" v-model="form.department" maxlength="200" required />
+        <button>添加审稿人</button>
+      </fieldset>
+    </form>
+    <ul><li v-for="reviewer in result.items" :key="reviewer.user_id">
+      <strong>{{ reviewer.name || '待补充姓名' }}</strong> · {{ reviewer.email }}
+      <p>{{ reviewer.institution || '待补充单位' }} · {{ reviewer.department || '待补充二级单位' }} · 审稿容量 {{ reviewer.review_capacity }}</p>
+      <button class="secondary" :disabled="busy" @click="viewProfile(reviewer)">查看评审资料</button>
+    </li></ul>
+    <p v-if="!result.total && !busy">尚未添加审稿人。</p>
+    <div v-if="detail"><h4>{{ detailName }}的评审资料</h4>
+      <p>总容量 {{ detail.review_capacity }} · 已占用 {{ detail.assigned_count }} · 剩余 {{ detail.remaining_capacity }}</p>
+      <ul><li v-for="keyword in detail.keywords" :key="keyword.keyword_en">{{ keyword.keyword_zh }} / {{ keyword.keyword_en }}</li></ul>
+      <p v-if="!detail.keywords.length">尚未填写领域关键词。</p>
+    </div>
+    <div class="actions">
+      <span>共 {{ result.total }} 人 · 第 {{ result.page }} 页</span>
+      <button class="secondary" :disabled="busy || result.page <= 1" @click="load(result.page - 1)">上一页</button>
+      <button class="secondary" :disabled="busy || result.page * 10 >= result.total" @click="load(result.page + 1)">下一页</button>
+      <button class="secondary" :disabled="busy" @click="load(result.page)">刷新</button>
+      <button class="secondary" :disabled="busy" @click="emit('close')">关闭</button>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.reviewers { margin-top: 24px; overflow-wrap: anywhere; }
+fieldset { border: 1px solid #dce3dc; border-radius: 8px; padding: 16px; min-width: 0; }
+ul { padding-left: 20px; }
+li { margin: 14px 0; }
+</style>

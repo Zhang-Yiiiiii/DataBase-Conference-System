@@ -1,0 +1,40 @@
+# Local agent instructions and plans
+/.agent/
+/AGENTS.md
+
+# Dependencies and generated output
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage/
+.coverage
+htmlcov/
+dist/
+*.tsbuildinfo
+
+# Local credentials and runtime files
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.log
+*.sqlite
+*.sqlite3
+database/connection.local.json
+backend/config/*.key
+backend/config/smtp.local.json
+
+# Final submission packages generated at project completion
+/delivery/
+/storage/
+
+# Operating-system temporary files
+.DS_Store
+Thumbs.db
+~$*
+

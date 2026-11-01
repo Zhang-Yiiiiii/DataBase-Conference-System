@@ -1,0 +1,987 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device">
+  <diagram name="账号与会议身份" id="er-1">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="u" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;用户&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="656.5" width="300" height="327" as="geometry" />
+        </mxCell>
+        <mxCell id="u-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;&lt;br&gt;登录邮箱&lt;br&gt;密码哈希&lt;br&gt;姓名、性别、学历、职称&lt;br&gt;电话、工作单位、二级单位&lt;br&gt;邮编、通讯地址&lt;br&gt;个人网址、简介、照片关联&lt;br&gt;邮箱验证时间、首次改密标记&lt;br&gt;创建时间&lt;/div&gt;" vertex="1" parent="u" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="277" as="geometry" />
+        </mxCell>
+        <mxCell id="c" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;会议&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="671.0" width="300" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="c-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;会议编号&lt;/u&gt;、名称&lt;br&gt;会议介绍、征文主题&lt;br&gt;论文写作要求&lt;br&gt;举办地点、住宿交通说明&lt;br&gt;各阶段起止时间、时区&lt;br&gt;目标评审人数&lt;br&gt;发布状态、发布时间&lt;br&gt;创建时间、更新时间&lt;/div&gt;" vertex="1" parent="c" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="248" as="geometry" />
+        </mxCell>
+        <mxCell id="r" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;审稿人会议资料&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="216.5" width="300" height="153" as="geometry" />
+        </mxCell>
+        <mxCell id="r-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;、&lt;u&gt;会议编号&lt;/u&gt;&lt;br&gt;评审容量&lt;br&gt;加入时间&lt;/div&gt;" vertex="1" parent="r" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="103" as="geometry" />
+        </mxCell>
+        <mxCell id="g" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;会议嘉宾&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="1285.0" width="300" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="g-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;、&lt;u&gt;会议编号&lt;/u&gt;&lt;br&gt;加入时间&lt;/div&gt;" vertex="1" parent="g" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0" value="管理" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="772.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-a" source="rel0" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-b" source="rel0" target="c" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" value="拥有" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="275" y="493.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-a" source="rel1" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-b" source="rel1" target="r" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" value="设置" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="493.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-a" source="rel2" target="c" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-b" source="rel2" target="r" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3" value="担任" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="275" y="1051.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-a" source="rel3" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-b" source="rel3" target="g" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4" value="邀请" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="1051.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4-a" source="rel4" target="c" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4-b" source="rel4" target="g" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="投稿与署名" id="er-2">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="u" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;用户&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="129.5" width="300" height="327" as="geometry" />
+        </mxCell>
+        <mxCell id="u-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;&lt;br&gt;登录邮箱&lt;br&gt;密码哈希&lt;br&gt;姓名、性别、学历、职称&lt;br&gt;电话、工作单位、二级单位&lt;br&gt;邮编、通讯地址&lt;br&gt;个人网址、简介、照片关联&lt;br&gt;邮箱验证时间、首次改密标记&lt;br&gt;创建时间&lt;/div&gt;" vertex="1" parent="u" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="277" as="geometry" />
+        </mxCell>
+        <mxCell id="c" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;会议&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="144.0" width="300" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="c-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;会议编号&lt;/u&gt;、名称&lt;br&gt;会议介绍、征文主题&lt;br&gt;论文写作要求&lt;br&gt;举办地点、住宿交通说明&lt;br&gt;各阶段起止时间、时区&lt;br&gt;目标评审人数&lt;br&gt;发布状态、发布时间&lt;br&gt;创建时间、更新时间&lt;/div&gt;" vertex="1" parent="c" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="248" as="geometry" />
+        </mxCell>
+        <mxCell id="p" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;论文&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="671.0" width="300" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="p-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;论文编号&lt;/u&gt;、论文类型&lt;br&gt;中文标题、英文标题&lt;br&gt;中文摘要、英文摘要&lt;br&gt;登记时间、更新时间&lt;br&gt;截止时送审资格&lt;br&gt;撤稿时间、原因&lt;br&gt;录用后退出时间、原因&lt;br&gt;删除标记、例外期限&lt;/div&gt;" vertex="1" parent="p" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="248" as="geometry" />
+        </mxCell>
+        <mxCell id="a" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;署名作者&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="1227.0" width="300" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="a-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;署名记录编号&lt;/u&gt;&lt;br&gt;姓名、拼音&lt;br&gt;作者邮箱&lt;br&gt;署名顺序&lt;br&gt;共同第一标记&lt;br&gt;通讯次序&lt;/div&gt;" vertex="1" parent="a" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="o" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;署名单位&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="1256.0" width="300" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="o-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;单位记录编号&lt;/u&gt;&lt;br&gt;单位名称&lt;br&gt;二级单位名称&lt;br&gt;所在地邮编&lt;/div&gt;" vertex="1" parent="o" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0" value="提交" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="275" y="493.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-a" source="rel0" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-b" source="rel0" target="p" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" value="接收" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="493.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-a" source="rel1" target="c" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-b" source="rel1" target="p" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" value="署名" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="275" y="1051.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-a" source="rel2" target="p" value="1..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-b" source="rel2" target="a" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3" value="列出" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="1051.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-a" source="rel3" target="p" value="1..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-b" source="rel3" target="o" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4" value="隶属" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="1299.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4-a" source="rel4" target="a" value="1..*" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4-b" source="rel4" target="o" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel5" value="身份关联" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="105" y="772.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel5-a" source="rel5" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel5-b" source="rel5" target="a" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="关键词与回避" id="er-3">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="r" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;审稿人会议资料&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="356.0" width="300" height="153" as="geometry" />
+        </mxCell>
+        <mxCell id="r-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;、&lt;u&gt;会议编号&lt;/u&gt;&lt;br&gt;评审容量&lt;br&gt;加入时间&lt;/div&gt;" vertex="1" parent="r" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="103" as="geometry" />
+        </mxCell>
+        <mxCell id="p" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;论文&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="283.5" width="300" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="p-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;论文编号&lt;/u&gt;、论文类型&lt;br&gt;中文标题、英文标题&lt;br&gt;中文摘要、英文摘要&lt;br&gt;登记时间、更新时间&lt;br&gt;截止时送审资格&lt;br&gt;撤稿时间、原因&lt;br&gt;录用后退出时间、原因&lt;br&gt;删除标记、例外期限&lt;/div&gt;" vertex="1" parent="p" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="248" as="geometry" />
+        </mxCell>
+        <mxCell id="rk" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;评审关键词&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="1192.0" width="300" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="rk-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;fillColor=none;pointerEvents=0;">
+          <mxGeometry x="35" y="1197.0" width="290" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="rk-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;中文词&lt;br&gt;&lt;span style=&quot;border-bottom:1px dashed black&quot;&gt;英文词&lt;/span&gt;&lt;/div&gt;" vertex="1" parent="rk" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="pk" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;论文关键词&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="1192.0" width="300" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="pk-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;fillColor=none;pointerEvents=0;">
+          <mxGeometry x="875" y="1197.0" width="290" height="114" as="geometry" />
+        </mxCell>
+        <mxCell id="pk-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;中文词&lt;br&gt;&lt;span style=&quot;border-bottom:1px dashed black&quot;&gt;英文词&lt;/span&gt;&lt;/div&gt;" vertex="1" parent="pk" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0" value="额外回避" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="385.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-a" source="rel0" target="r" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-b" source="rel0" target="p" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" value="维护" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="105" y="788.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;fillColor=none;">
+          <mxGeometry x="111" y="794.0" width="138" height="83" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-a" source="rel1" target="r" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-b" source="rel1" target="rk" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" value="填写" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="945" y="788.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;fillColor=none;">
+          <mxGeometry x="951" y="794.0" width="138" height="83" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-a" source="rel2" target="p" value="3..5" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-b" source="rel2" target="pk" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="conflict-attrs" value="回避原因&lt;br&gt;登记账号&lt;br&gt;登记时间" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;html=1;align=left;spacingLeft=12;whiteSpace=wrap;">
+          <mxGeometry x="450" y="70" width="300" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="conflict-attr-link" source="rel0" target="conflict-attrs" edge="1" parent="1" style="endArrow=none;dashed=1;strokeColor=#000000;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="评审方案与任务" id="er-4">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;会议&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="175.0" width="300" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="c-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;会议编号&lt;/u&gt;、名称&lt;br&gt;会议介绍、征文主题&lt;br&gt;论文写作要求&lt;br&gt;举办地点、住宿交通说明&lt;br&gt;各阶段起止时间、时区&lt;br&gt;目标评审人数&lt;br&gt;发布状态、发布时间&lt;br&gt;创建时间、更新时间&lt;/div&gt;" vertex="1" parent="c" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="248" as="geometry" />
+        </mxCell>
+        <mxCell id="s" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;分配方案&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="247.5" width="300" height="153" as="geometry" />
+        </mxCell>
+        <mxCell id="s-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;fillColor=none;pointerEvents=0;">
+          <mxGeometry x="875" y="252.5" width="290" height="143" as="geometry" />
+        </mxCell>
+        <mxCell id="s-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;创建时间&lt;br&gt;首次发布状态&lt;br&gt;发布账号、发布时间&lt;/div&gt;" vertex="1" parent="s" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="103" as="geometry" />
+        </mxCell>
+        <mxCell id="p" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;论文&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="671.0" width="300" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="p-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;论文编号&lt;/u&gt;、论文类型&lt;br&gt;中文标题、英文标题&lt;br&gt;中文摘要、英文摘要&lt;br&gt;登记时间、更新时间&lt;br&gt;截止时送审资格&lt;br&gt;撤稿时间、原因&lt;br&gt;录用后退出时间、原因&lt;br&gt;删除标记、例外期限&lt;/div&gt;" vertex="1" parent="p" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="248" as="geometry" />
+        </mxCell>
+        <mxCell id="r" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;审稿人会议资料&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="1239.5" width="300" height="153" as="geometry" />
+        </mxCell>
+        <mxCell id="r-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;、&lt;u&gt;会议编号&lt;/u&gt;&lt;br&gt;评审容量&lt;br&gt;加入时间&lt;/div&gt;" vertex="1" parent="r" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="103" as="geometry" />
+        </mxCell>
+        <mxCell id="t" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;评审任务&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="1210.5" width="300" height="211" as="geometry" />
+        </mxCell>
+        <mxCell id="t-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;任务编号&lt;/u&gt;&lt;br&gt;论文内匿名代号&lt;br&gt;分配来源、人工选择说明&lt;br&gt;创建时间、实际发布时间&lt;br&gt;初审补交期限&lt;/div&gt;" vertex="1" parent="t" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="161" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0" value="组织" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="276.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;fillColor=none;">
+          <mxGeometry x="531" y="282.5" width="138" height="83" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-a" source="rel0" target="c" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-b" source="rel0" target="s" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" value="包含" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="945" y="772.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-a" source="rel1" target="s" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-b" source="rel1" target="t" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" value="接受评审" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="896.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-a" source="rel2" target="p" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-b" source="rel2" target="t" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3" value="承担" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="1268.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-a" source="rel3" target="r" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-b" source="rel3" target="t" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="初审讨论与复评" id="er-5">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;评审任务&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="172.0" width="300" height="211" as="geometry" />
+        </mxCell>
+        <mxCell id="t-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;任务编号&lt;/u&gt;&lt;br&gt;论文内匿名代号&lt;br&gt;分配来源、人工选择说明&lt;br&gt;创建时间、实际发布时间&lt;br&gt;初审补交期限&lt;/div&gt;" vertex="1" parent="t" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="161" as="geometry" />
+        </mxCell>
+        <mxCell id="i" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;初审记录&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="700.0" width="300" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="i-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;fillColor=none;pointerEvents=0;">
+          <mxGeometry x="35" y="705.0" width="290" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="i-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;八项评价维度&lt;br&gt;六档录用建议&lt;br&gt;详细意见、拒绝原因&lt;br&gt;暂存或提交状态&lt;br&gt;提交时间、更新时间&lt;br&gt;向作者发布信息&lt;/div&gt;" vertex="1" parent="i" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="v" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;复评记录&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="743.5" width="300" height="153" as="geometry" />
+        </mxCell>
+        <mxCell id="v-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;fillColor=none;pointerEvents=0;">
+          <mxGeometry x="875" y="748.5" width="290" height="143" as="geometry" />
+        </mxCell>
+        <mxCell id="v-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;六档最终建议&lt;br&gt;维持或调整理由&lt;br&gt;提交时间、更新时间&lt;/div&gt;" vertex="1" parent="v" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="103" as="geometry" />
+        </mxCell>
+        <mxCell id="d" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;讨论回复&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="1286.0" width="300" height="153" as="geometry" />
+        </mxCell>
+        <mxCell id="d-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;回复编号&lt;/u&gt;&lt;br&gt;回复正文&lt;br&gt;发布时间&lt;/div&gt;" vertex="1" parent="d" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="103" as="geometry" />
+        </mxCell>
+        <mxCell id="u" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;用户&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="1199.0" width="300" height="327" as="geometry" />
+        </mxCell>
+        <mxCell id="u-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;&lt;br&gt;登录邮箱&lt;br&gt;密码哈希&lt;br&gt;姓名、性别、学历、职称&lt;br&gt;电话、工作单位、二级单位&lt;br&gt;邮编、通讯地址&lt;br&gt;个人网址、简介、照片关联&lt;br&gt;邮箱验证时间、首次改密标记&lt;br&gt;创建时间&lt;/div&gt;" vertex="1" parent="u" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="277" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0" value="初审" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="275" y="493.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;fillColor=none;">
+          <mxGeometry x="281" y="499.5" width="138" height="83" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-a" source="rel0" target="t" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-b" source="rel0" target="i" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" value="复评" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="493.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;fillColor=none;">
+          <mxGeometry x="781" y="499.5" width="138" height="83" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-a" source="rel1" target="t" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-b" source="rel1" target="v" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" value="讨论" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="105" y="1051.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-a" source="rel2" target="i" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-b" source="rel2" target="d" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3" value="发表" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="1315.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-a" source="rel3" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-b" source="rel3" target="d" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="录用定稿与检查" id="er-6">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;论文&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="175.0" width="300" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="p-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;论文编号&lt;/u&gt;、论文类型&lt;br&gt;中文标题、英文标题&lt;br&gt;中文摘要、英文摘要&lt;br&gt;登记时间、更新时间&lt;br&gt;截止时送审资格&lt;br&gt;撤稿时间、原因&lt;br&gt;录用后退出时间、原因&lt;br&gt;删除标记、例外期限&lt;/div&gt;" vertex="1" parent="p" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="248" as="geometry" />
+        </mxCell>
+        <mxCell id="j" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;录用决定&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="247.5" width="300" height="153" as="geometry" />
+        </mxCell>
+        <mxCell id="j-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;fillColor=none;pointerEvents=0;">
+          <mxGeometry x="875" y="252.5" width="290" height="143" as="geometry" />
+        </mxCell>
+        <mxCell id="j-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;录用结果、决定理由&lt;br&gt;确认时间&lt;br&gt;实际发布时间、更新时间&lt;/div&gt;" vertex="1" parent="j" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="103" as="geometry" />
+        </mxCell>
+        <mxCell id="f" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;定稿&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="1210.5" width="300" height="211" as="geometry" />
+        </mxCell>
+        <mxCell id="f-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;fillColor=none;pointerEvents=0;">
+          <mxGeometry x="35" y="1215.5" width="290" height="201" as="geometry" />
+        </mxCell>
+        <mxCell id="f-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;中文标题、英文标题&lt;br&gt;中文摘要、英文摘要&lt;br&gt;首次提交时间、更新时间&lt;br&gt;当前内容版本&lt;br&gt;特殊修改期限&lt;/div&gt;" vertex="1" parent="f" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="161" as="geometry" />
+        </mxCell>
+        <mxCell id="k" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;定稿检查记录&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="1225.0" width="300" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="k-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;检查记录编号&lt;/u&gt;&lt;br&gt;被检查内容版本&lt;br&gt;检查结论、说明&lt;br&gt;检查时间&lt;/div&gt;" vertex="1" parent="k" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="u" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;用户&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="656.5" width="300" height="327" as="geometry" />
+        </mxCell>
+        <mxCell id="u-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;&lt;br&gt;登录邮箱&lt;br&gt;密码哈希&lt;br&gt;姓名、性别、学历、职称&lt;br&gt;电话、工作单位、二级单位&lt;br&gt;邮编、通讯地址&lt;br&gt;个人网址、简介、照片关联&lt;br&gt;邮箱验证时间、首次改密标记&lt;br&gt;创建时间&lt;/div&gt;" vertex="1" parent="u" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="277" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0" value="决定" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="276.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;fillColor=none;">
+          <mxGeometry x="531" y="282.5" width="138" height="83" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-a" source="rel0" target="p" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-b" source="rel0" target="j" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" value="定稿" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="105" y="772.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;fillColor=none;">
+          <mxGeometry x="111" y="778.5" width="138" height="83" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-a" source="rel1" target="p" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-b" source="rel1" target="f" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" value="接受检查" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="1268.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-a" source="rel2" target="f" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-b" source="rel2" target="k" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3" value="确认" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="540.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-a" source="rel3" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-b" source="rel3" target="j" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4" value="检查" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="1005.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4-a" source="rel4" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4-b" source="rel4" target="k" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="专题报告与日程" id="er-7">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;会议&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="175.0" width="300" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="c-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;会议编号&lt;/u&gt;、名称&lt;br&gt;会议介绍、征文主题&lt;br&gt;论文写作要求&lt;br&gt;举办地点、住宿交通说明&lt;br&gt;各阶段起止时间、时区&lt;br&gt;目标评审人数&lt;br&gt;发布状态、发布时间&lt;br&gt;创建时间、更新时间&lt;/div&gt;" vertex="1" parent="c" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="248" as="geometry" />
+        </mxCell>
+        <mxCell id="s" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;专题&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="233.0" width="300" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="s-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;专题编号&lt;/u&gt;、名称&lt;br&gt;专题简介&lt;br&gt;计划报告数量&lt;br&gt;发布状态&lt;/div&gt;" vertex="1" parent="s" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="d" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;日程活动&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="745.5" width="300" height="211" as="geometry" />
+        </mxCell>
+        <mxCell id="d-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;活动编号&lt;/u&gt;、活动类型&lt;br&gt;普通活动名称&lt;br&gt;开始时间、结束时间&lt;br&gt;活动地点&lt;br&gt;发布状态&lt;/div&gt;" vertex="1" parent="d" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="161" as="geometry" />
+        </mxCell>
+        <mxCell id="r" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;主题报告&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="760.0" width="300" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="r-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;报告编号&lt;/u&gt;、名称&lt;br&gt;报告简介&lt;br&gt;发布状态&lt;br&gt;讲稿是否公开&lt;/div&gt;" vertex="1" parent="r" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="u" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;用户&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="1214.5" width="300" height="327" as="geometry" />
+        </mxCell>
+        <mxCell id="u-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;&lt;br&gt;登录邮箱&lt;br&gt;密码哈希&lt;br&gt;姓名、性别、学历、职称&lt;br&gt;电话、工作单位、二级单位&lt;br&gt;邮编、通讯地址&lt;br&gt;个人网址、简介、照片关联&lt;br&gt;邮箱验证时间、首次改密标记&lt;br&gt;创建时间&lt;/div&gt;" vertex="1" parent="u" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="277" as="geometry" />
+        </mxCell>
+        <mxCell id="g" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;会议嘉宾&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="1316.0" width="300" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="g-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;、&lt;u&gt;会议编号&lt;/u&gt;&lt;br&gt;加入时间&lt;/div&gt;" vertex="1" parent="g" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0" value="设置" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="276.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-a" source="rel0" target="c" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-b" source="rel0" target="s" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" value="包含" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="945" y="540.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-a" source="rel1" target="s" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-b" source="rel1" target="r" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" value="安排" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="105" y="540.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-a" source="rel2" target="c" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-b" source="rel2" target="d" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3" value="报告安排" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="803.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-a" source="rel3" target="d" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-b" source="rel3" target="r" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4" value="主讲" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="945" y="1067.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4-a" source="rel4" target="g" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4-b" source="rel4" target="r" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel5" value="担任" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="1330.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel5-a" source="rel5" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel5-b" source="rel5" target="g" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="公告资料与报名" id="er-8">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;会议&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="144.0" width="300" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="c-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;会议编号&lt;/u&gt;、名称&lt;br&gt;会议介绍、征文主题&lt;br&gt;论文写作要求&lt;br&gt;举办地点、住宿交通说明&lt;br&gt;各阶段起止时间、时区&lt;br&gt;目标评审人数&lt;br&gt;发布状态、发布时间&lt;br&gt;创建时间、更新时间&lt;/div&gt;" vertex="1" parent="c" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="248" as="geometry" />
+        </mxCell>
+        <mxCell id="a" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;会议公告&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="700.0" width="300" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="a-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;公告编号&lt;/u&gt;、标题&lt;br&gt;公告正文、发布单位&lt;br&gt;有效起止时间&lt;br&gt;紧急标记、发布状态&lt;br&gt;创建时间、更新时间&lt;br&gt;发布时间&lt;/div&gt;" vertex="1" parent="a" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="m" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;公开下载资料&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="714.5" width="300" height="211" as="geometry" />
+        </mxCell>
+        <mxCell id="m-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;资料编号&lt;/u&gt;、标题&lt;br&gt;说明、显示顺序&lt;br&gt;发布状态&lt;br&gt;创建时间、更新时间&lt;br&gt;发布时间&lt;/div&gt;" vertex="1" parent="m" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="161" as="geometry" />
+        </mxCell>
+        <mxCell id="e" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;参会报名&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="700.0" width="300" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="e-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;、&lt;u&gt;会议编号&lt;/u&gt;&lt;br&gt;本次姓名、邮箱、电话&lt;br&gt;本次单位、参会日期、备注&lt;br&gt;有效或取消状态&lt;br&gt;登记时间、更新时间&lt;br&gt;取消时间&lt;/div&gt;" vertex="1" parent="e" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="u" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;用户&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="1214.5" width="300" height="327" as="geometry" />
+        </mxCell>
+        <mxCell id="u-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;&lt;br&gt;登录邮箱&lt;br&gt;密码哈希&lt;br&gt;姓名、性别、学历、职称&lt;br&gt;电话、工作单位、二级单位&lt;br&gt;邮编、通讯地址&lt;br&gt;个人网址、简介、照片关联&lt;br&gt;邮箱验证时间、首次改密标记&lt;br&gt;创建时间&lt;/div&gt;" vertex="1" parent="u" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="277" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0" value="发布" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="275" y="478.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-a" source="rel0" target="c" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-b" source="rel0" target="a" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" value="提供" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="478.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-a" source="rel1" target="c" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-b" source="rel1" target="m" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" value="接收报名" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="478.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-a" source="rel2" target="c" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-b" source="rel2" target="e" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3" value="创建" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="275" y="1067.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-a" source="rel3" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-b" source="rel3" target="a" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4" value="创建" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="1067.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4-a" source="rel4" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4-b" source="rel4" target="m" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel5" value="报名" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="1067.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel5-a" source="rel5" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel5-b" source="rel5" target="e" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="站内消息与邮件" id="er-9">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;会议&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="175.0" width="300" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="c-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;会议编号&lt;/u&gt;、名称&lt;br&gt;会议介绍、征文主题&lt;br&gt;论文写作要求&lt;br&gt;举办地点、住宿交通说明&lt;br&gt;各阶段起止时间、时区&lt;br&gt;目标评审人数&lt;br&gt;发布状态、发布时间&lt;br&gt;创建时间、更新时间&lt;/div&gt;" vertex="1" parent="c" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="248" as="geometry" />
+        </mxCell>
+        <mxCell id="u" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;用户&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="160.5" width="300" height="327" as="geometry" />
+        </mxCell>
+        <mxCell id="u-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;&lt;br&gt;登录邮箱&lt;br&gt;密码哈希&lt;br&gt;姓名、性别、学历、职称&lt;br&gt;电话、工作单位、二级单位&lt;br&gt;邮编、通讯地址&lt;br&gt;个人网址、简介、照片关联&lt;br&gt;邮箱验证时间、首次改密标记&lt;br&gt;创建时间&lt;/div&gt;" vertex="1" parent="u" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="277" as="geometry" />
+        </mxCell>
+        <mxCell id="n" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;站内消息&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="760.0" width="300" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="n-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;消息编号&lt;/u&gt;、类型&lt;br&gt;标题、正文&lt;br&gt;创建时间、已读时间&lt;br&gt;业务目标关联&lt;/div&gt;" vertex="1" parent="n" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="e" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;邮件发送任务&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="1287.0" width="300" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="e-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;任务编号&lt;/u&gt;、收件地址&lt;br&gt;主题、投递内容&lt;br&gt;投递状态、失败原因&lt;br&gt;创建时间、发送时间&lt;/div&gt;" vertex="1" parent="e" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0" value="产生" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="275" y="540.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-a" source="rel0" target="c" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-b" source="rel0" target="n" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" value="接收" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="540.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-a" source="rel1" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-b" source="rel1" target="n" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" value="同步邮件" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="1067.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-a" source="rel2" target="n" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-b" source="rel2" target="e" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="会议组织展示" id="er-10">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;会议&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="175.0" width="300" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="c-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;会议编号&lt;/u&gt;、名称&lt;br&gt;会议介绍、征文主题&lt;br&gt;论文写作要求&lt;br&gt;举办地点、住宿交通说明&lt;br&gt;各阶段起止时间、时区&lt;br&gt;目标评审人数&lt;br&gt;发布状态、发布时间&lt;br&gt;创建时间、更新时间&lt;/div&gt;" vertex="1" parent="c" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="248" as="geometry" />
+        </mxCell>
+        <mxCell id="o" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;组织单位展示&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="791.0" width="300" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="o-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;展示记录编号&lt;/u&gt;、单位名称&lt;br&gt;主办或协办类别&lt;br&gt;官网链接、显示顺序&lt;br&gt;Logo 文件关联&lt;/div&gt;" vertex="1" parent="o" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="m" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;组织成员展示&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="791.0" width="300" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="m-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;展示记录编号&lt;/u&gt;、姓名&lt;br&gt;个人主页&lt;br&gt;显示顺序&lt;br&gt;{展示职务}&lt;/div&gt;" vertex="1" parent="m" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="f" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;文件&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="1318.0" width="300" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="f-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;文件编号&lt;/u&gt;、原始名称&lt;br&gt;服务器存储标识&lt;br&gt;经校验的类型&lt;br&gt;字节大小、上传时间&lt;/div&gt;" vertex="1" parent="f" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="u" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;用户&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="1245.5" width="300" height="327" as="geometry" />
+        </mxCell>
+        <mxCell id="u-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;&lt;br&gt;登录邮箱&lt;br&gt;密码哈希&lt;br&gt;姓名、性别、学历、职称&lt;br&gt;电话、工作单位、二级单位&lt;br&gt;邮编、通讯地址&lt;br&gt;个人网址、简介、照片关联&lt;br&gt;邮箱验证时间、首次改密标记&lt;br&gt;创建时间&lt;/div&gt;" vertex="1" parent="u" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="277" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0" value="组织单位" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="275" y="540.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-a" source="rel0" target="c" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-b" source="rel0" target="o" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" value="展示成员" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="540.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-a" source="rel1" target="c" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-b" source="rel1" target="m" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" value="使用标志" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="105" y="1098.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-a" source="rel2" target="o" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-b" source="rel2" target="f" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3" value="账号关联" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="945" y="1098.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-a" source="rel3" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-b" source="rel3" target="m" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="投稿及定稿文件" id="er-11">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;论文&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="175.0" width="300" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="p-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;论文编号&lt;/u&gt;、论文类型&lt;br&gt;中文标题、英文标题&lt;br&gt;中文摘要、英文摘要&lt;br&gt;登记时间、更新时间&lt;br&gt;截止时送审资格&lt;br&gt;撤稿时间、原因&lt;br&gt;录用后退出时间、原因&lt;br&gt;删除标记、例外期限&lt;/div&gt;" vertex="1" parent="p" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="248" as="geometry" />
+        </mxCell>
+        <mxCell id="v" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;定稿&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="218.5" width="300" height="211" as="geometry" />
+        </mxCell>
+        <mxCell id="v-inner" value="" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;fillColor=none;pointerEvents=0;">
+          <mxGeometry x="875" y="223.5" width="290" height="201" as="geometry" />
+        </mxCell>
+        <mxCell id="v-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;中文标题、英文标题&lt;br&gt;中文摘要、英文摘要&lt;br&gt;首次提交时间、更新时间&lt;br&gt;当前内容版本&lt;br&gt;特殊修改期限&lt;/div&gt;" vertex="1" parent="v" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="161" as="geometry" />
+        </mxCell>
+        <mxCell id="f" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;文件&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="884.0" width="300" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="f-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;文件编号&lt;/u&gt;、原始名称&lt;br&gt;服务器存储标识&lt;br&gt;经校验的类型&lt;br&gt;字节大小、上传时间&lt;/div&gt;" vertex="1" parent="f" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="u" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;用户&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="1338.5" width="300" height="327" as="geometry" />
+        </mxCell>
+        <mxCell id="u-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;&lt;br&gt;登录邮箱&lt;br&gt;密码哈希&lt;br&gt;姓名、性别、学历、职称&lt;br&gt;电话、工作单位、二级单位&lt;br&gt;邮编、通讯地址&lt;br&gt;个人网址、简介、照片关联&lt;br&gt;邮箱验证时间、首次改密标记&lt;br&gt;创建时间&lt;/div&gt;" vertex="1" parent="u" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="277" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0" value="原稿正文" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="115" y="679.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-a" source="rel0" target="p" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-b" source="rel0" target="f" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" value="原稿附件" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="405" y="509.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-a" source="rel1" target="p" value="0..5" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-b" source="rel1" target="f" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" value="定稿正文" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="935" y="679.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-a" source="rel2" target="v" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-b" source="rel2" target="f" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3" value="定稿附件" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="645" y="509.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-a" source="rel3" target="v" value="0..5" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-b" source="rel3" target="f" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4" value="上传" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="525" y="1206.5" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4-a" source="rel4" target="u" value="0..*" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel4-b" source="rel4" target="f" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="门户文件归属" id="er-12">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="u" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;用户&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="160.5" width="300" height="327" as="geometry" />
+        </mxCell>
+        <mxCell id="u-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;用户编号&lt;/u&gt;&lt;br&gt;登录邮箱&lt;br&gt;密码哈希&lt;br&gt;姓名、性别、学历、职称&lt;br&gt;电话、工作单位、二级单位&lt;br&gt;邮编、通讯地址&lt;br&gt;个人网址、简介、照片关联&lt;br&gt;邮箱验证时间、首次改密标记&lt;br&gt;创建时间&lt;/div&gt;" vertex="1" parent="u" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="277" as="geometry" />
+        </mxCell>
+        <mxCell id="r" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;主题报告&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="233.0" width="300" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="r-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;报告编号&lt;/u&gt;、名称&lt;br&gt;报告简介&lt;br&gt;发布状态&lt;br&gt;讲稿是否公开&lt;/div&gt;" vertex="1" parent="r" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="f" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;文件&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="450" y="760.0" width="300" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="f-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;文件编号&lt;/u&gt;、原始名称&lt;br&gt;服务器存储标识&lt;br&gt;经校验的类型&lt;br&gt;字节大小、上传时间&lt;/div&gt;" vertex="1" parent="f" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="m" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;公开下载资料&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="30" y="1272.5" width="300" height="211" as="geometry" />
+        </mxCell>
+        <mxCell id="m-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;资料编号&lt;/u&gt;、标题&lt;br&gt;说明、显示顺序&lt;br&gt;发布状态&lt;br&gt;创建时间、更新时间&lt;br&gt;发布时间&lt;/div&gt;" vertex="1" parent="m" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="161" as="geometry" />
+        </mxCell>
+        <mxCell id="a" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;会议公告&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
+          <mxGeometry x="870" y="1258.0" width="300" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="a-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;公告编号&lt;/u&gt;、标题&lt;br&gt;公告正文、发布单位&lt;br&gt;有效起止时间&lt;br&gt;紧急标记、发布状态&lt;br&gt;创建时间、更新时间&lt;br&gt;发布时间&lt;/div&gt;" vertex="1" parent="a" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
+          <mxGeometry x="0" y="50" width="300" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0" value="个人照片" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="275" y="540.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-a" source="rel0" target="u" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel0-b" source="rel0" target="f" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" value="讲稿" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="540.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-a" source="rel1" target="r" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1-b" source="rel1" target="f" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" value="下载文件" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="275" y="1067.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-a" source="rel2" target="m" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2-b" source="rel2" target="f" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3" value="公告附件" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
+          <mxGeometry x="775" y="1067.0" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-a" source="rel3" target="a" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3-b" source="rel3" target="f" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

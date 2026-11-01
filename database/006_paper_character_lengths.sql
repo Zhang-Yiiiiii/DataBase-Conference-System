@@ -1,0 +1,16 @@
+-- 在应用schema下执行，保留数据，将论文登记字段长度统一为字符数。
+ALTER TABLE papers
+    ALTER COLUMN title_zh TYPE VARCHAR(500 CHAR),
+    ALTER COLUMN title_en TYPE VARCHAR(500 CHAR);
+ALTER TABLE paper_authors
+    ALTER COLUMN name TYPE VARCHAR(100 CHAR),
+    ALTER COLUMN pinyin TYPE VARCHAR(200 CHAR),
+    ALTER COLUMN email TYPE VARCHAR(254 CHAR);
+ALTER TABLE paper_affiliations
+    ALTER COLUMN institution TYPE VARCHAR(200 CHAR),
+    ALTER COLUMN department TYPE VARCHAR(200 CHAR),
+    ALTER COLUMN postal_code TYPE VARCHAR(20 CHAR);
+ALTER TABLE paper_keywords
+    ALTER COLUMN keyword_zh TYPE VARCHAR(100 CHAR),
+    ALTER COLUMN keyword_en TYPE VARCHAR(100 CHAR),
+    ALTER COLUMN normalized_en TYPE VARCHAR(100 CHAR);

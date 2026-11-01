@@ -1,0 +1,42 @@
+<script setup>
+import { ref, watch } from 'vue'
+import { getPaperReviews } from '../../api/reviews.js'
+import DiscussionPanel from './DiscussionPanel.vue'
+const props = defineProps({ paperId: { type: String, required: true }, conferenceId: { type: String, default: '' }, disabled: Boolean })
+const emit = defineEmits(['busy','session-expired'])
+const result = ref(null)
+const selected = ref(null)
+const error = ref('')
+const busy = ref(false)
+let started = false
+
+// 按作者或会议管理员入口读取意见，失败保留当前列表。
+async function load() {
+  if (busy.value || props.disabled) return
+  busy.value = true
+  emit('busy',true)
+  error.value = ''
+  try { result.value = await getPaperReviews(props.paperId,props.conferenceId) }
+  catch (failure) {
+    if (failure.status === 401) emit('session-expired')
+    error.value = failure.message || '读取意见失败'
+  } finally { busy.value = false; emit('busy',false) }
+}
+watch(() => props.disabled, disabled => {
+  if (!disabled && !started) { started = true; load() }
+}, { immediate: true })
+</script>
+<template>
+  <section aria-label="论文评审意见">
+    <h4>论文评审意见</h4>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <button class="secondary" :disabled="busy || disabled" @click="load">刷新意见</button>
+    <template v-if="result">
+      <p>{{ result.paper_number }} · {{ conferenceId ? '已提交' : '已开放' }} {{ result.received_count }} / 应收 {{ result.expected_count }} 份意见</p>
+      <p>回复开始：{{ new Date(result.starts_at).toLocaleString() }} · 截止：{{ new Date(result.due_at).toLocaleString() }}</p>
+      <p v-if="!result.items.length">暂无可查看的初审意见。</p>
+      <ul><li v-for="review in result.items" :key="review.task_id">审稿人 {{ review.anonymous_code }} · {{ review.published_at ? '已发布' : '尚未发布' }} <button class="secondary" :disabled="busy || disabled || !!selected" @click="selected = review.task_id">查看意见与讨论</button></li></ul>
+    </template>
+    <DiscussionPanel v-if="selected" :key="selected" :task-id="selected" :disabled="busy || disabled" @busy="emit('busy',$event)" @session-expired="emit('session-expired')" @close="selected = null" />
+  </section>
+</template>

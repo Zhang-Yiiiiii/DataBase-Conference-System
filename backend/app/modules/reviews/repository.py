@@ -1,0 +1,59 @@
+from psycopg2.extensions import connection as DatabaseConnection
+from psycopg2.extras import RealDictCursor
+from app.modules.reviews.schemas import ReviewTaskItem, ReviewTaskPage, ReviewPaper, ReviewFile, ReviewKeyword
+
+
+# 列表和详情使用同一开放条件，未发布或未开始的任务不返回给审稿人。
+TASK_QUERY = """
+    SELECT t.id::text, c.id::text AS conference_id, c.name AS conference_name,
+           p.paper_number, p.title_zh, p.title_en, t.anonymous_code,
+           COALESCE(t.initial_review_due_at,c.initial_review_due_at) AS due_at,
+           CASE WHEN r.submitted_at IS NOT NULL THEN 'submitted' WHEN r.task_id IS NOT NULL THEN 'draft' ELSE 'not_started' END AS review_status,
+           (rr.task_id IS NOT NULL) AS reassessment_submitted,
+           (p.deleted_at IS NOT NULL OR p.withdrawn_at IS NOT NULL OR p.exited_at IS NOT NULL) AS stopped
+    FROM review_tasks t JOIN conferences c ON c.id=t.conference_id
+    JOIN papers p ON p.id=t.paper_id
+    LEFT JOIN initial_reviews r ON r.task_id=t.id
+    LEFT JOIN review_reassessments rr ON rr.task_id=t.id
+    WHERE t.reviewer_id=%s AND t.published_at<=clock_timestamp()
+      AND c.review_starts_at<=clock_timestamp()
+"""
+
+
+class ReviewTaskRepository:
+    def list_tasks(self, connection: DatabaseConnection, user_id: int, page: int, page_size: int) -> ReviewTaskPage:
+        """分页读取当前用户已开放的任务，停止的任务保留在列表中。"""
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute('SELECT count(*) AS total FROM (' + TASK_QUERY + ') opened', (user_id,))
+            count = cursor.fetchone()
+            assert count is not None
+            cursor.execute(TASK_QUERY + ' ORDER BY t.id DESC LIMIT %s OFFSET %s', (user_id, page_size, (page-1)*page_size))
+            return ReviewTaskPage(items=[ReviewTaskItem.model_validate(row) for row in cursor.fetchall()],
+                                  total=count['total'], page=page, page_size=page_size)
+
+    def paper(self, connection: DatabaseConnection, user_id: int, task_id: int) -> ReviewPaper | None:
+        """读取本人任务的匿名论文资料；未开放、已停止或其他人的任务返回None。
+
+        文件名按论文编号重新生成，接口不读取作者资料及上传时的文件名。
+        """
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute(TASK_QUERY + ' AND t.id=%s', (user_id, task_id))
+            row = cursor.fetchone()
+            if row is None or row['stopped']:
+                return None
+            task = ReviewTaskItem.model_validate(row)
+            cursor.execute('SELECT p.id, p.paper_type,p.abstract_zh,p.abstract_en,p.body_file_id FROM papers p JOIN review_tasks t ON t.paper_id=p.id WHERE t.id=%s', (task_id,))
+            paper = cursor.fetchone()
+            assert paper is not None
+            cursor.execute('SELECT keyword_zh,keyword_en FROM paper_keywords WHERE paper_id=%s ORDER BY keyword_en', (paper['id'],))
+            keywords = [ReviewKeyword.model_validate(item) for item in cursor.fetchall()]
+            cursor.execute('SELECT id::text,file_type,size_bytes FROM files WHERE id=%s', (paper['body_file_id'],))
+            body = cursor.fetchone()
+            if body is None:
+                return None
+            cursor.execute('SELECT f.id::text,f.file_type,f.size_bytes FROM files f JOIN paper_attachments a ON a.file_id=f.id WHERE a.paper_id=%s ORDER BY f.id', (paper['id'],))
+            attachments = [ReviewFile(**item, name=f"supplement-{index}.{item['file_type']}")
+                           for index, item in enumerate(cursor.fetchall(), 1)]
+            return ReviewPaper(task=task, paper_type=paper['paper_type'], abstract_zh=paper['abstract_zh'],
+                               abstract_en=paper['abstract_en'], keywords=keywords,
+                               body=ReviewFile(**body, name=f'{task.paper_number}.pdf'), attachments=attachments)

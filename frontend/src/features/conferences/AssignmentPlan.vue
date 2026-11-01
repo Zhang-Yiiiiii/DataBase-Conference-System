@@ -1,0 +1,110 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { getAssignmentPlan, generateAssignmentPlan, addAssignmentTask, removeAssignmentTask, publishAssignmentPlan } from '../../api/assignments.js'
+import PaperReviews from '../reviews/PaperReviews.vue'
+import DecisionPanel from '../reviews/DecisionPanel.vue'
+import PaperDeadlineEditor from '../reviews/PaperDeadlineEditor.vue'
+
+const props = defineProps({ conferenceId: { type: String, required: true } })
+const emit = defineEmits(['busy', 'session-expired', 'close'])
+const plan = ref(null)
+const reviewPaper = ref('')
+const readingReviews = ref(false)
+const reviewRefresh = ref(0)
+
+function reviewsBusy(value) { readingReviews.value = value; emit('busy',value) }
+const etag = ref('')
+const busy = ref(false)
+const error = ref('')
+const notice = ref('')
+const confirming = ref('')
+const removing = ref(null)
+const manual = ref({ paper_id: '', reviewer_id: '', assignment_note: '' })
+const pending = computed(() => plan.value?.tasks.filter(task => !task.published_at && !task.historical).length || 0)
+const stale = ref(false)
+const missing = computed(() => plan.value?.shortages.reduce((total, item) => total + item.missing, 0) || 0)
+
+/** 生成和刷新共用状态，失败保留旧方案；版本冲突后必须主动刷新。 */
+async function run(action = 'load') {
+  if (busy.value || readingReviews.value) return
+  busy.value = true
+  emit('busy', true)
+  error.value = notice.value = ''
+  try {
+    let result
+    if (action === 'generate') result = await generateAssignmentPlan(props.conferenceId, etag.value)
+    else if (action === 'add') result = await addAssignmentTask(props.conferenceId, manual.value, etag.value)
+    else if (action === 'remove') result = await removeAssignmentTask(props.conferenceId, removing.value.id, etag.value)
+    else if (action === 'publish') result = await publishAssignmentPlan(props.conferenceId, etag.value)
+    else result = await getAssignmentPlan(props.conferenceId)
+    plan.value = result.data
+    etag.value = result.etag
+    stale.value = false
+    confirming.value = ''
+    removing.value = null
+    if (action === 'add') manual.value = { paper_id: '', reviewer_id: '', assignment_note: '' }
+    notice.value = { generate: '待确认方案已保存。', add: '人工任务已保存，等待发布。', remove: '未发布任务已移除。', publish: '任务已发布，到会议审稿开始时间后开放。' }[action] || ''
+  } catch (failure) {
+    if (failure.status === 401) emit('session-expired')
+    if (action !== 'load') {
+      if (failure.code === 'ASSIGNMENT_CONFLICT' || !failure.status) stale.value = true
+      confirming.value = ''
+    }
+    error.value = failure.message || '请求结果暂未确认，请刷新查看已保存方案。'
+  } finally { busy.value = false; emit('busy', false) }
+}
+
+onMounted(() => run())
+</script>
+
+<template>
+  <section class="assignment-plan" aria-label="评审分配方案" :aria-busy="busy">
+    <h3>评审分配方案</h3>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <div class="actions"><button class="secondary" :disabled="busy" @click="run()">刷新方案</button><button class="secondary" :disabled="busy" @click="emit('close')">关闭</button></div>
+    <template v-if="plan">
+      <p>符合送审条件 {{ plan.eligible_paper_count }} 篇 · 每篇需要 {{ plan.target_review_count }} 位审稿人 · 缺额合计 {{ missing }} 人次</p>
+      <p v-if="!plan.can_generate" class="form-hint">正文截止后可以生成方案，请届时刷新。</p>
+      <p v-else-if="!plan.eligible_paper_count" class="form-hint">当前没有符合送审条件的论文。</p>
+      <button :disabled="busy || stale || !plan.can_generate" @click="confirming = 'generate'">{{ plan.plan_exists ? '重新生成待确认方案' : '生成待确认方案' }}</button>
+      <button :disabled="busy || stale || !plan.can_generate || !pending" @click="confirming = 'publish'">发布 {{ pending }} 项待确认任务</button>
+      <div v-if="confirming">
+        <p v-if="confirming === 'generate'">生成会重建全部未发布任务（包括人工任务），保留已发布固定任务和历史记录。确认继续？</p>
+        <template v-else-if="confirming === 'publish'"><p>确认发布全部有效草案？发布后不能移除或替换审稿人。</p><p v-if="missing">当前仍缺 {{ missing }} 人次，可以先发布已有任务，再补齐缺额。</p></template>
+        <p v-else>确认移除 {{ removing.paper_title }} 分配给 {{ removing.reviewer_email }} 的未发布任务？</p>
+        <button :disabled="busy || stale" @click="run(confirming)">确认{{ confirming === 'publish' ? '发布' : confirming === 'remove' ? '移除' : '生成并保存' }}</button><button class="secondary" :disabled="busy" @click="confirming = ''">取消</button>
+      </div>
+      <form @submit.prevent="run('add')">
+        <fieldset :disabled="busy || stale || !plan.can_generate">
+          <legend>人工添加任务</legend>
+          <label for="assignment-paper">论文</label><select id="assignment-paper" v-model="manual.paper_id" required><option disabled value="">请选择论文</option><option v-for="paper in plan.papers" :key="paper.id" :value="paper.id">{{ paper.title }} · {{ paper.paper_number }}</option></select>
+          <label for="assignment-reviewer">审稿人</label><select id="assignment-reviewer" v-model="manual.reviewer_id" required><option disabled value="">请选择审稿人</option><option v-for="reviewer in plan.reviewers" :key="reviewer.id" :value="reviewer.id">{{ reviewer.email }} · 已占用{{ reviewer.assigned_count }}/{{ reviewer.capacity }} · {{ reviewer.keywords.join('、') || '未填领域' }}</option></select>
+          <label for="assignment-note">选择原因（必填，最多500字）</label><textarea id="assignment-note" v-model="manual.assignment_note" required maxlength="500" />
+          <p class="form-hint">可以选择无关键词交集的专家，保存时仍检查本人回避、登记回避、容量和人数。</p>
+          <button :disabled="!manual.assignment_note.trim()">保存人工任务</button>
+        </fieldset>
+      </form>
+      <h4>已保存任务</h4>
+      <label>查看论文评审意见<select v-model="reviewPaper" :disabled="busy || readingReviews"><option value="">请选择论文</option><option v-for="paper in plan.papers" :key="paper.id" :value="paper.id">{{ paper.paper_number }} · {{ paper.title }}</option></select></label>
+      <PaperDeadlineEditor v-if="reviewPaper" :key="reviewPaper" :paper-id="reviewPaper" :conference-id="conferenceId" :disabled="busy || readingReviews" @busy="reviewsBusy" @session-expired="emit('session-expired')" @updated="reviewRefresh++" />
+      <PaperReviews v-if="reviewPaper" :key="`${reviewPaper}-${reviewRefresh}`" :paper-id="reviewPaper" :conference-id="conferenceId" :disabled="busy || readingReviews" @busy="reviewsBusy" @session-expired="emit('session-expired')" />
+      <DecisionPanel v-if="reviewPaper" :key="`${reviewPaper}-${reviewRefresh}`" :paper-id="reviewPaper" :conference-id="conferenceId" :disabled="busy || readingReviews" @busy="reviewsBusy" @session-expired="emit('session-expired')" />
+      <p v-if="!plan.tasks.length">暂无已保存任务。</p>
+      <div v-else class="table-scroll"><table><thead><tr><th>论文</th><th>审稿人</th><th>匿名代号</th><th>来源</th><th>状态</th></tr></thead><tbody>
+        <tr v-for="task in plan.tasks" :key="task.id"><td>{{ task.paper_title }}<small>{{ task.paper_number }}</small></td><td>{{ task.reviewer_name || '未填写姓名' }}<small>{{ task.reviewer_email }}</small></td><td>{{ task.anonymous_code }}</td><td>{{ task.assignment_source === 'auto' ? '自动分配' : '人工选择' }}<small v-if="task.assignment_note">{{ task.assignment_note }}</small></td><td>{{ task.historical ? '历史记录（不占容量）' : task.published_at ? '已发布（固定）' : '待确认' }}<button v-if="!task.published_at && !task.historical" class="secondary" :disabled="busy || stale" @click="removing = task; confirming = 'remove'">移除</button></td></tr>
+      </tbody></table></div>
+      <h4>论文缺额</h4>
+      <p v-if="!plan.shortages.length">{{ plan.eligible_paper_count ? '当前符合送审条件的论文均无缺额。' : '当前无待分配论文。' }}</p>
+      <ul><li v-for="item in plan.shortages" :key="item.paper_id"><strong>{{ item.paper_title }}</strong> · {{ item.paper_number }}<p>缺少 {{ item.missing }} 位 · 自动匹配候选 {{ item.candidate_count }} 位 · {{ item.reason }}</p></li></ul>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.assignment-plan { margin-top: 24px; overflow-wrap: anywhere; }
+.table-scroll { overflow-x: auto; margin-top: 12px; }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 10px; border: 1px solid #dce3dc; text-align: left; min-width: 80px; }
+small { display: block; color: #65746d; margin-top: 6px; }
+fieldset { min-width: 0; border: 1px solid #dce3dc; padding: 16px; margin: 18px 0; border-radius: 8px; }
+</style>

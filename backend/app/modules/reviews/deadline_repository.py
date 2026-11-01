@@ -1,0 +1,65 @@
+from datetime import datetime
+from psycopg2.extensions import connection as DatabaseConnection
+from psycopg2.extras import RealDictCursor
+from app.modules.reviews.deadline_schemas import PaperDeadlineState, PaperDeadlineUpdate, EffectiveDeadlines, DeadlineTask
+
+# 字段固定来自程序，SQL值仍使用参数绑定。
+DEADLINE_FIELDS = ('rebuttal_due_at','reassessment_due_at','decision_publish_at','final_due_at')
+
+
+class PaperDeadlineRepository:
+    def task_paper(self, connection: DatabaseConnection, conference_id: int, task_id: int) -> int | None:
+        """查找本会议任务所属论文，后续统一走论文锁和管理员校验。"""
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT paper_id FROM review_tasks WHERE id=%s AND conference_id=%s',(task_id,conference_id))
+            row=cursor.fetchone()
+            return int(row[0]) if row else None
+
+    def load(self, connection: DatabaseConnection, conference_id: int, paper_id: int, user_id: int) -> PaperDeadlineState | None:
+        """按会议、论文、任务加锁，读取时间和提交状态；无本会议管理权限返回None。
+
+        保存和读取使用同一快照结构，版本包括默认期限及所有任务的提交状态。
+        """
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute('''SELECT id FROM conferences WHERE id=%s AND EXISTS (
+                SELECT 1 FROM conference_admins WHERE conference_id=%s AND user_id=%s) FOR UPDATE''',
+                (conference_id,conference_id,user_id))
+            if cursor.fetchone() is None:
+                return None
+            cursor.execute('SELECT id FROM papers WHERE id=%s AND conference_id=%s FOR UPDATE',(paper_id,conference_id))
+            if cursor.fetchone() is None:
+                return None
+            cursor.execute('SELECT id FROM review_tasks WHERE paper_id=%s ORDER BY id FOR UPDATE',(paper_id,))
+            cursor.fetchall()
+            columns=','.join(f'c.{field},p.special_{field}' for field in DEADLINE_FIELDS)
+            cursor.execute(f'''SELECT p.id::text AS paper_id,p.conference_id::text,p.paper_number,
+                (p.deleted_at IS NOT NULL OR p.withdrawn_at IS NOT NULL OR p.exited_at IS NOT NULL) AS stopped,
+                d.published_at AS decision_published_at,c.review_starts_at,c.initial_review_due_at,c.rebuttal_starts_at,{columns}
+                FROM papers p JOIN conferences c ON c.id=p.conference_id LEFT JOIN paper_decisions d ON d.paper_id=p.id
+                WHERE p.id=%s''',(paper_id,))
+            row=cursor.fetchone()
+            assert row is not None
+            defaults=EffectiveDeadlines.model_validate({field:row[field] for field in DEADLINE_FIELDS})
+            overrides=PaperDeadlineUpdate.model_validate({f'special_{field}':row[f'special_{field}'] for field in DEADLINE_FIELDS})
+            effective=EffectiveDeadlines.model_validate({field:row[f'special_{field}'] or row[field] for field in DEADLINE_FIELDS})
+            cursor.execute('''SELECT t.id::text,t.anonymous_code,u.name AS reviewer_name,t.initial_review_due_at,
+                COALESCE(t.initial_review_due_at,%s) AS effective_due_at,t.published_at,r.submitted_at,r.published_at AS review_published_at
+                FROM review_tasks t JOIN users u ON u.id=t.reviewer_id LEFT JOIN initial_reviews r ON r.task_id=t.id
+                WHERE t.paper_id=%s ORDER BY t.id''',(row['initial_review_due_at'],paper_id))
+            tasks=[DeadlineTask.model_validate(task) for task in cursor.fetchall()]
+            return PaperDeadlineState(paper_id=row['paper_id'],conference_id=row['conference_id'],paper_number=row['paper_number'],
+                stopped=row['stopped'],decision_published_at=row['decision_published_at'],review_starts_at=row['review_starts_at'],
+                initial_review_due_at=row['initial_review_due_at'],rebuttal_starts_at=row['rebuttal_starts_at'],
+                defaults=defaults,overrides=overrides,effective=effective,tasks=tasks)
+
+    def save_paper(self, connection: DatabaseConnection, paper_id: int, data: PaperDeadlineUpdate) -> None:
+        """保存单篇例外时间，不修改会议默认值或已有评审意见。"""
+        assignments=','.join(f'special_{field}=%s' for field in DEADLINE_FIELDS)
+        values=[getattr(data,f'special_{field}') for field in DEADLINE_FIELDS]
+        with connection.cursor() as cursor:
+            cursor.execute(f'''UPDATE papers SET {assignments},updated_at=GREATEST(clock_timestamp(),updated_at+INTERVAL '1 microsecond') WHERE id=%s''',(*values,paper_id))
+
+    def save_extension(self, connection: DatabaseConnection, task_id: int, due_at: datetime) -> None:
+        """只更新原任务的补交期限，保留审稿人和任务编号。"""
+        with connection.cursor() as cursor:
+            cursor.execute('UPDATE review_tasks SET initial_review_due_at=%s WHERE id=%s',(due_at,task_id))

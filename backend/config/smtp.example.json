@@ -1,0 +1,8 @@
+{
+  "host": "smtp.qq.com",
+  "port": 465,
+  "username": "your-qq-number@qq.com",
+  "password": "填写QQ邮箱SMTP授权码",
+  "sender": "your-qq-number@qq.com",
+  "timeout": 15
+}
