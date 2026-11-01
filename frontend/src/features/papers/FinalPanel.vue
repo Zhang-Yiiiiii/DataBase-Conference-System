@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction } from '../../components/confirmation.js'
 import { ref, watch, computed } from 'vue'
 import { getFinal, submitFinal, checkFinal } from '../../api/finals.js'
 import { fromBeijingInput } from '../conferences/timeline.js'
@@ -25,8 +26,8 @@ function apply(data) {
 /** action为read、submit或check；成功后同步锁定状态，失败保留当前输入。 */
 async function run(action = 'read') {
   if (blocked.value) return
-  if (action === 'submit' && !window.confirm('正式提交后内容将锁定，只有管理员退回后才能修改。确认提交？')) return
-  if (action === 'check' && !window.confirm(`确认${checkForm.value.result === 'pass' ? '通过' : '退回'}当前定稿？`)) return
+  if (action === 'submit' && !await confirmAction('正式提交后内容将锁定，只有管理员退回后才能修改。确认提交？')) return
+  if (action === 'check' && !await confirmAction(`确认${checkForm.value.result === 'pass' ? '通过' : '退回'}当前定稿？`)) return
   busy.value = true
   emit('busy', true)
   error.value = notice.value = ''
@@ -54,8 +55,8 @@ async function run(action = 'read') {
   }
 }
 
-function reload() {
-  if (window.confirm('刷新会重新读取已提交内容，未提交的输入将被覆盖。是否继续？')) run()
+async function reload() {
+  if (await confirmAction('刷新会重新读取已提交内容，未提交的输入将被覆盖。是否继续？')) run()
 }
 function setUploading(value) { uploading.value = value; emit('busy', value) }
 function units(author) {

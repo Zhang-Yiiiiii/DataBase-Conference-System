@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction } from '../../components/confirmation.js'
 import { ref, watch } from 'vue'
 import { getDecision, confirmDecision, exitAcceptedPaper } from '../../api/reviews.js'
 import { recommendations } from './initialForm.js'
@@ -13,8 +14,8 @@ let started = false
 // action为read、confirm或exit，分别表示读取、确认决定和办理退出。
 async function run(action = 'read') {
   if (busy.value || props.disabled) return
-  if (action === 'confirm' && !window.confirm(`确认${form.value.decision === 'accept' ? '录用' : '不录用'}这篇论文？`)) return
-  if (action === 'exit' && !window.confirm('确认记录录用后退出？原录用结果仍会保留。')) return
+  if (action === 'confirm' && !await confirmAction(`确认${form.value.decision === 'accept' ? '录用' : '不录用'}这篇论文？`)) return
+  if (action === 'exit' && !await confirmAction('确认记录录用后退出？原录用结果仍会保留。')) return
   busy.value = true; emit('busy',true); error.value = notice.value = ''
   try {
     const result = action === 'confirm' ? await confirmDecision(props.conferenceId,props.paperId,form.value,etag.value)
@@ -30,8 +31,8 @@ async function run(action = 'read') {
     else error.value = failure.message || '请求失败，请刷新核对。'
   } finally { busy.value = false; emit('busy',false) }
 }
-function reload() {
-  if (props.conferenceId && !window.confirm('刷新会覆盖未保存的决定内容，是否继续？')) return
+async function reload() {
+  if (props.conferenceId && !await confirmAction('刷新会覆盖未保存的决定内容，是否继续？')) return
   run()
 }
 watch(() => props.disabled,disabled => { if (!disabled && !started) { started = true; run() } },{ immediate:true })

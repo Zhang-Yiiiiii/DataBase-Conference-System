@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { getHealth } from './api/health'
 import AccountPanel from './features/auth/AccountPanel.vue'
 import PublicConferences from './features/conferences/PublicConferences.vue'
+import ConfirmationDialog from './components/ConfirmationDialog.vue'
 
 const loading = ref(false)
 const available = ref(false)
@@ -27,6 +28,7 @@ onMounted(checkConnection)
 </script>
 
 <template>
+  <ConfirmationDialog />
   <div class="page">
     <header class="header">
       <a class="brand" href="/">学术会议系统</a>

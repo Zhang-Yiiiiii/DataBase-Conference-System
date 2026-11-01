@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction } from '../../components/confirmation.js'
 import { computed, ref, watch } from 'vue'
 import { getInitialReview, saveInitialReview } from '../../api/reviews.js'
 import { reviewDimensions, recommendations, rejectionReasons, reviewStatusLabels } from './initialForm.js'
@@ -33,14 +34,14 @@ function apply(result) {
   etag.value = result.etag
 }
 
-function load(confirm = false) {
-  if (confirm && !window.confirm('重新加载会覆盖尚未保存的内容，是否继续？')) return
+async function load(confirm = false) {
+  if (confirm && !await confirmAction('重新加载会覆盖尚未保存的内容，是否继续？')) return
   return run(async () => { apply(await getInitialReview(props.taskId)) })
 }
 
 // 正式提交发送完整表单；后端再次检查必填项、截止时间和版本。
-function save(submit = false) {
-  if (submit && !window.confirm('确认正式提交初审？初审截止前仍可修改完整意见。')) return
+async function save(submit = false) {
+  if (submit && !await confirmAction('确认正式提交初审？初审截止前仍可修改完整意见。')) return
   return run(async () => {
     apply(await saveInitialReview(props.taskId, form.value, etag.value, submit))
     notice.value = state.value.status === 'submitted' ? '初审意见已提交。' : '初审已暂存。'
@@ -52,9 +53,9 @@ function changeRecommendation() {
   if (!rejected.value) for (const [key] of rejectionReasons) form.value[key] = false
 }
 
-function close() {
+async function close() {
   if (form.value && JSON.stringify(form.value) !== JSON.stringify(state.value.form)
-      && !window.confirm('初审内容尚未保存，确认关闭？')) return
+      && !await confirmAction('初审内容尚未保存，确认关闭？')) return
   emit('close')
 }
 
