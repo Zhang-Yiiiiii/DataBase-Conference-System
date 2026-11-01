@@ -10,14 +10,22 @@ from test_schedule import ready
 from test_paper_files import pdf
 
 
-def test_program_crud_visibility_and_files(environment: TestEnvironment) -> None:
+@pytest.mark.parametrize('file_type', ['pdf', 'pptx'])
+def test_program_crud_visibility_and_files(environment: TestEnvironment, file_type: str) -> None:
     app, client, _, operator = environment
     cid, _, _, _ = ready(environment)
     service = app.state.program_service
     headers = {**ORIGIN, 'X-CSRF-Token': client.get('/api/auth/session').json()['csrf_token']}
     base = f'/api/manage/conferences/{cid}'
     topic = client.post(base+'/topics', headers=headers, json={'name':'新专题','is_published':True}).json()
-    uploaded = client.post(base+'/files/slides', headers=headers, files={'file':('slides.pdf', pdf(), 'application/pdf')})
+    content = pdf()
+    if file_type == 'pptx':
+        stream = BytesIO()
+        with ZipFile(stream, 'w') as archive:
+            archive.writestr('[Content_Types].xml', '<Types/>')
+            archive.writestr('ppt/presentation.xml', '<presentation/>')
+        content = stream.getvalue()
+    uploaded = client.post(base+'/files/slides', headers=headers, files={'file':('slides.'+file_type, content)})
     assert uploaded.status_code == 201, uploaded.text
     file_id = uploaded.json()['id']
     data = {'topic_id':topic['id'],'speaker_id':str(operator),'title':'新报告','slides_file_id':file_id,'slides_public':True,'is_published':True}
@@ -33,7 +41,12 @@ def test_program_crud_visibility_and_files(environment: TestEnvironment) -> None
     public = service.public(cid)[1][-1]
     assert public.slides_file_id == file_id and 'email' not in public.model_dump()
     client.cookies.clear()
-    assert client.get('/api/files/'+file_id+'/content').status_code == 200
+    download = client.get('/api/files/'+file_id+'/content')
+    assert download.status_code == 200
+    assert download.content == content
+    if file_type == 'pptx':
+        assert download.headers['content-type'] == 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+        assert download.headers['content-disposition'].startswith('attachment;')
     service.save_topic(cid,operator,TopicForm(name='新专题',is_published=False),int(topic['id']),topic['etag'])
     assert all(item.id != talk['id'] for item in service.public(cid)[1])
     assert client.get('/api/files/'+file_id+'/content').status_code in (401,403,404)

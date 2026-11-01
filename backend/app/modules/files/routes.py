@@ -65,8 +65,9 @@ def get_file_content(
     record, path = service.get_content(file_id, user['id'] if user else None)
     media_types = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'pdf': 'application/pdf',
                    'doc': 'application/msword', 'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                   'zip': 'application/zip'}
-    # Word和ZIP统一下载，PDF及图片允许浏览器预览
+                   'zip': 'application/zip', 'ppt': 'application/vnd.ms-powerpoint',
+                   'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation'}
+    # Word、PowerPoint和ZIP统一下载，PDF及图片允许浏览器预览
     display = disposition if record.file_type in {'pdf', 'png', 'jpg', 'jpeg'} else 'attachment'
     return FileResponse(path, media_type=media_types[record.file_type],
                         filename=record.original_name, content_disposition_type=display,

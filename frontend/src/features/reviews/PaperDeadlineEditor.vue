@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { confirmAction } from '../../components/confirmation.js'
 import { getPaperDeadlines, savePaperDeadlines, extendReviewTask } from '../../api/reviews.js'
 import { toBeijingInput, fromBeijingInput } from '../conferences/timeline.js'
 
@@ -47,15 +48,15 @@ function apply(result) {
   stale.value = false
 }
 
-function load(confirm = false) {
-  if (confirm && !window.confirm('重新加载会覆盖尚未保存的期限，是否继续？')) return
+async function load(confirm = false) {
+  if (confirm && !await confirmAction('重新加载会覆盖尚未保存的期限，是否继续？')) return
   return run(async () => apply(await getPaperDeadlines(props.conferenceId, props.paperId)))
 }
 
 // 四项单篇例外值和所选任务的补交截止一起提交，由后端完成整条时间线校验。
-function save() {
+async function save() {
   const summary = fields.map(([field, label]) => `${label}：${formatTime(proposed.value[field])}`).join('\n')
-  if (!window.confirm(`确认保存${taskId.value ? '补交及后续' : '单篇'}期限？\n${taskId.value ? `补交截止：${extension.value.replace('T', ' ')}（北京时间）\n` : ''}${summary}`)) return
+  if (!await confirmAction(`确认保存${taskId.value ? '补交及后续' : '单篇'}期限？\n${taskId.value ? `补交截止：${extension.value.replace('T', ' ')}（北京时间）\n` : ''}${summary}`)) return
   return run(async () => {
     const data = Object.fromEntries(fields.map(([field]) => [`special_${field}`, fromBeijingInput(form.value[`special_${field}`], state.value.overrides[`special_${field}`])]))
     const result = taskId.value

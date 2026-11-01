@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { confirmAction } from '../../components/confirmation.js'
 import { getRegistration, saveRegistration, cancelRegistration } from '../../api/registrations.js'
 
 const props = defineProps({ conferenceId: { type: String, required: true }, userId: { type: String, default: '' }, profile: { type: Object, default: () => ({}) } })
@@ -22,7 +23,7 @@ function apply(result) {
 /** action表示读取、保存或取消；管理员编辑使用userId，本人编号由后端会话确定。 */
 async function run(action = 'read') {
   if (busy.value) return
-  if (action === 'cancel' && !window.confirm('确认取消本次参会报名？')) return
+  if (action === 'cancel' && !await confirmAction('确认取消本次参会报名？')) return
   busy.value = true; emit('busy', true); error.value = notice.value = ''
   try {
     if (action === 'cancel') await cancelRegistration(props.conferenceId, etag.value)
@@ -36,8 +37,8 @@ async function run(action = 'read') {
     error.value = failure.message || '请求失败，请刷新核对结果。'
   } finally { busy.value = false; emit('busy', false) }
 }
-function reload() { if (window.confirm('重新加载会覆盖未保存内容，是否继续？')) run() }
-function close() { if (window.confirm('关闭报名表？请确认需要的内容已经保存。')) emit('close') }
+async function reload() { if (await confirmAction('重新加载会覆盖未保存内容，是否继续？')) await run() }
+async function close() { if (await confirmAction('关闭报名表？请确认需要的内容已经保存。')) emit('close') }
 onMounted(() => run())
 </script>
 

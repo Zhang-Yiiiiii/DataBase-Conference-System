@@ -65,18 +65,21 @@ def test_upload_save_replace_and_cleanup(environment: TestEnvironment) -> None:
     assert client.head(url).status_code == 200
     with TestClient(app) as visitor:
         assert visitor.get(url).status_code == 403
-    extra = client.post(upload + '?purpose=attachment', headers=headers, files={'file': ('extra.docx', archive(True))})
+    # ZIP容器包含生成时间，下载应与上传的同一份字节比较。
+    word_content = archive(True)
+    extra = client.post(upload + '?purpose=attachment', headers=headers, files={'file': ('extra.docx', word_content)})
     assert extra.status_code == 201, extra.text
     extra_id = extra.json()['id']
     downloaded = client.get(f'/api/files/{extra_id}/content')
     assert downloaded.headers['content-disposition'].startswith('attachment')
-    assert downloaded.content == archive(True)
-    zipped = client.post(upload + '?purpose=attachment', headers=headers, files={'file': ('extra.zip', archive())})
+    assert downloaded.content == word_content
+    zip_content = archive()
+    zipped = client.post(upload + '?purpose=attachment', headers=headers, files={'file': ('extra.zip', zip_content)})
     assert zipped.status_code == 201, zipped.text
     zip_id = zipped.json()['id']
     zip_download = client.get(f'/api/files/{zip_id}/content')
     assert zip_download.headers['content-disposition'].startswith('attachment')
-    assert zip_download.content == archive()
+    assert zip_download.content == zip_content
     data.body_file_id = file_id
     data.attachment_file_ids = [extra_id, zip_id]
     saved = client.post(f'/api/conferences/{conference_id}/papers', headers=headers, json=data.model_dump())
