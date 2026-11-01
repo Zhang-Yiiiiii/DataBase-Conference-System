@@ -2,6 +2,12 @@ from datetime import datetime
 from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.modules.papers.schemas import FileId
+from app.modules.reviewers.schemas import ReviewerImportData
+
+
+class GuestCreate(ReviewerImportData):
+    """新嘉宾可关联管理员上传的照片，已有账号通过资料编辑入口修改。"""
+    photo_file_id: FileId | None = None
 
 
 class TopicForm(BaseModel):

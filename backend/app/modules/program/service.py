@@ -9,7 +9,7 @@ from app.modules.auth.service import AuthService
 from app.modules.files.service import FileService
 from app.modules.files.schemas import FileUploaded
 from app.modules.program.repository import ProgramRepository
-from app.modules.program.schemas import Topic, TopicForm, Talk, TalkForm, Guest, GuestPage, GuestAdded, PublicTalk, PublicTopic, GuestConference
+from app.modules.program.schemas import GuestCreate, Topic, TopicForm, Talk, TalkForm, Guest, GuestPage, GuestAdded, PublicTalk, PublicTopic, GuestConference
 from app.modules.reviewers.repository import ReviewerRepository
 from app.modules.reviewers.schemas import ReviewerImportData, ReviewerProfileUpdate, ReviewerProfile
 from app.modules.schedule.service import ScheduleService
@@ -188,12 +188,19 @@ class ProgramService:
                     self.schedule.lock_conference(connection,conference_id,user_id)
                     user = self.auth.repository.find_by_email(connection,str(form.email))
                     created = user is None
+                    photo_id = form.photo_file_id if isinstance(form, GuestCreate) else None
+                    if user is not None and photo_id:
+                        raise BusinessError('EXISTING_EXPERT_PHOTO', '该邮箱已有账号，请先添加嘉宾身份，再在个人资料编辑中更换照片', 409)
                     if user is None:
                         password = self.auth.passwords.generate_initial_password()
                         now = self.database.now(connection)
                         expires = now+timedelta(hours=24)
                         account_id = self.auth.repository.create_user(connection,str(form.email),self.auth.passwords.hash(password),expires)
                         ReviewerRepository().initialize_profile(connection,account_id,form)
+                        if photo_id:
+                            self.files.prepare_photo_link(connection, int(photo_id), user_id)
+                            with connection.cursor() as cursor:
+                                cursor.execute('UPDATE users SET photo_file_id=%s WHERE id=%s', (photo_id, account_id))
                         self.auth.notifications.enqueue_initial_password(connection,account_id,str(form.email),password,now,expires)
                     else:
                         account_id = user['id']

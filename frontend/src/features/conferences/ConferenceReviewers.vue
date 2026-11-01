@@ -3,6 +3,12 @@ import { onMounted, ref } from 'vue'
 import { addReviewer, listReviewers } from '../../api/reviewers.js'
 import { requestWithMetadata } from '../../api/client.js'
 import ReviewerImport from './ReviewerImport.vue'
+import ExpertPersonalEditor from './ExpertPersonalEditor.vue'
+const expertId = ref('')
+function expertUpdated(profile) {
+  const item = result.value.items.find(item => item.user_id === profile.id)
+  if (item) Object.assign(item, profile)
+}
 
 const props = defineProps({ conferenceId: { type: String, required: true } })
 const emit = defineEmits(['close', 'busy', 'session-expired'])
@@ -82,7 +88,7 @@ async function saveDetail() {
     <p class="form-hint">新邮箱将创建账号并发送初始密码；已有邮箱沿用原密码和资料。审稿容量初始为0，后续由会议资料设置。</p>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
-    <ReviewerImport :conference-id="conferenceId" :disabled="busy" @busy="setBusy" @session-expired="emit('session-expired')" @imported="notice = '导入处理完成，可刷新审稿人列表查看。'" />
+    <ReviewerImport :conference-id="conferenceId" :disabled="busy" @busy="setBusy" @session-expired="emit('session-expired')" @imported="notice = '导入处理完成，可刷新列表并编辑专家照片。'" />
     <form @submit.prevent="submit">
       <fieldset :disabled="busy">
         <legend>添加审稿人</legend>
@@ -93,10 +99,11 @@ async function saveDetail() {
         <button>添加审稿人</button>
       </fieldset>
     </form>
+    <ExpertPersonalEditor v-if="expertId" :key="expertId" :conference-id="conferenceId" :expert-id="expertId" @busy="setBusy" @updated="expertUpdated" @close="expertId = ''" @session-expired="emit('session-expired')" />
     <ul><li v-for="reviewer in result.items" :key="reviewer.user_id">
       <strong>{{ reviewer.name || '待补充姓名' }}</strong> · {{ reviewer.email }}
       <p>{{ reviewer.institution || '待补充单位' }} · {{ reviewer.department || '待补充二级单位' }} · 审稿容量 {{ reviewer.review_capacity }}</p>
-      <button class="secondary" :disabled="busy" @click="viewProfile(reviewer)">查看评审资料</button>
+      <button class="secondary" :disabled="busy" @click="viewProfile(reviewer)">查看评审资料</button><button class="secondary" :disabled="busy" @click="expertId = reviewer.user_id">编辑个人资料与照片</button>
     </li></ul>
     <p v-if="!result.total && !busy">尚未添加审稿人。</p>
     <div v-if="detail"><h4>{{ detailName }}的评审资料</h4>

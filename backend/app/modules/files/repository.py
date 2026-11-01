@@ -6,9 +6,13 @@ from app.modules.files.schemas import FileRecord
 
 class FileRepository:
     def can_read_photo(self, connection: DatabaseConnection, file_id: int, user_id: int | None) -> bool:
-        """个人照片当前仅向关联该照片的本人开放。"""
+        """本人及所属会议管理员可查看专家照片，公开展示仍由报告发布条件控制。"""
         with connection.cursor() as cursor:
-            cursor.execute('SELECT 1 FROM users WHERE id=%s AND photo_file_id=%s', (user_id, file_id))
+            cursor.execute('''SELECT 1 FROM users u WHERE u.photo_file_id=%s AND (u.id=%s OR EXISTS (
+                SELECT 1 FROM conference_admins a WHERE a.user_id=%s AND (
+                    EXISTS (SELECT 1 FROM conference_guests g WHERE g.conference_id=a.conference_id AND g.user_id=u.id)
+                    OR EXISTS (SELECT 1 FROM conference_reviewers r WHERE r.conference_id=a.conference_id AND r.user_id=u.id))))''',
+                (file_id, user_id, user_id))
             return cursor.fetchone() is not None
 
     def create(self, connection: DatabaseConnection, name: str, key: str, file_type: str, size: int, user_id: int) -> int:

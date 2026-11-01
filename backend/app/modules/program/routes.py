@@ -5,7 +5,7 @@ from app.modules.auth.types import SessionUser
 from app.modules.files.routes import require_upload_origin
 from app.modules.files.schemas import FileUploaded
 from app.modules.reviewers.schemas import ReviewerImportData, ReviewerProfileUpdate, ReviewerProfile
-from app.modules.program.schemas import Topic, TopicForm, Talk, TalkForm, Guest, GuestPage, GuestAdded, PublicTopic, PublicTalk, GuestConference
+from app.modules.program.schemas import GuestCreate, Topic, TopicForm, Talk, TalkForm, Guest, GuestPage, GuestAdded, PublicTopic, PublicTalk, GuestConference
 from app.modules.program.service import ProgramService
 
 router = APIRouter(prefix='/api',tags=['专题与主题报告'])
@@ -48,7 +48,7 @@ def guest_detail(conference_id: int = Path(ge=1,le=9223372036854775807), guest_i
 
 @router.post('/manage/conferences/{conference_id}/guests',response_model=GuestAdded,status_code=201,
              dependencies=[Depends(require_json_origin),Depends(require_csrf)])
-def add_guest(data: ReviewerImportData, conference_id: int = Path(ge=1,le=9223372036854775807),
+def add_guest(data: GuestCreate, conference_id: int = Path(ge=1,le=9223372036854775807),
               user: SessionUser = Depends(get_current_user), service: ProgramService = Depends(get_service)) -> GuestAdded:
     """复用专家基本资料表单增加嘉宾；新邮箱创建账号并入队初始密码邮件。"""
     return service.add_guest(conference_id,user['id'],data)

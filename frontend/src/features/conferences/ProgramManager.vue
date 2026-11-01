@@ -1,4 +1,22 @@
 <script setup>
+import ExpertPersonalEditor from './ExpertPersonalEditor.vue'
+import { request } from '../../api/client.js'
+import { confirmAction } from '../../components/confirmation.js'
+const expertId = ref('')
+function expertUpdated(profile) {
+  const item = guests.value.find(item => item.user_id === profile.id)
+  if (item) Object.assign(item, profile)
+}
+function expertBusy(value) { busy.value = value; emit('busy', value) }
+async function uploadGuestPhoto(file) {
+  if (!file) return
+  await run(async () => {
+    const data = new FormData(); data.append('file', file)
+    guest.photo_file_id = (await request('/me/files/photo', { method: 'POST', data })).id
+    message.value = '照片已上传，保存新嘉宾后关联。'
+  })
+}
+
 import { computed, onMounted, reactive, ref } from 'vue'
 import { listProgram, saveProgram, deleteProgram, getGuests, uploadSlides } from '../../api/program.js'
 import ReviewerImport from './ReviewerImport.vue'
@@ -10,7 +28,7 @@ const busy = ref(false), error = ref(''), message = ref(''), tab = ref('topics')
 const editing = ref(null), filename = ref(''), uploadKey = ref(0)
 const topic = reactive({ name: '', description: '', planned_talk_count: 0, is_published: false })
 const talk = reactive({ topic_id: '', speaker_id: '', title: '', description: '', slides_file_id: null, slides_public: false, is_published: false })
-const guest = reactive({ email: '', name: '', institution: '', department: '', gender: '', address: '', postal_code: '', homepage: '', biography: '' })
+const guest = reactive({ email: '', name: '', institution: '', department: '', gender: '', address: '', postal_code: '', homepage: '', biography: '', photo_file_id: null })
 const visibleGuests = computed(() => guests.value.filter(item => `${item.name || ''} ${item.email} ${item.institution || ''}`.toLowerCase().includes(search.value.trim().toLowerCase())))
 const guestFields = [['name', '姓名', 100], ['institution', '单位', 200], ['department', '二级单位', 200], ['address', '通讯地址', 500], ['postal_code', '邮编', 20], ['homepage', '个人主页', 2048]]
 
@@ -35,7 +53,7 @@ async function run(action) {
   finally { busy.value = false; emit('busy', false) }
 }
 function reset() {
-  editing.value = null; filename.value = ''; uploadKey.value++
+  editing.value = null; filename.value = ''; uploadKey.value++; expertId.value = ''; guest.photo_file_id = null
   Object.assign(topic, { name: '', description: '', planned_talk_count: 0, is_published: false })
   Object.assign(talk, { topic_id: '', speaker_id: '', title: '', description: '', slides_file_id: null, slides_public: false, is_published: false })
 }
@@ -62,7 +80,7 @@ async function save() {
   })
 }
 async function remove(item) {
-  if (!window.confirm('确认移除此项？有关联资料时系统会提示先处理关联。')) return
+  if (!await confirmAction('确认移除此项？有关联资料时系统会提示先处理关联。')) return
   await run(async () => {
     await deleteProgram(props.conferenceId, tab.value, item.id || item.user_id, item.etag)
     reset(); await reload(); window.dispatchEvent(new Event('conference-publication-changed'))
@@ -112,11 +130,13 @@ onMounted(() => run(reload))
           <p v-if="editing?.schedule_id" class="form-hint">已有日程；更换嘉宾时会检查该时段是否冲突。</p>
         </template>
         <template v-else>
-          <p class="form-hint">新邮箱创建账号并发送初始密码。已有邮箱保留个人资料；嘉宾登录后在个人资料中修改信息和照片。</p>
+          <p class="form-hint">新邮箱创建账号并发送初始密码。已有邮箱保留个人资料，添加身份后可在下方编辑。新账号可同时上传照片。</p>
           <label>邮箱<input v-model="guest.email" type="email" required maxlength="254"></label>
           <label v-for="[key, label, maximum] in guestFields" :key="key">{{ label }}<input v-model="guest[key]" :required="key === 'name'" :type="key === 'homepage' ? 'url' : 'text'" :maxlength="maximum"></label>
           <label>性别<select v-model="guest.gender"><option value="">未填写</option><option value="male">男</option><option value="female">女</option><option value="other">其他</option></select></label>
           <label>个人简介<textarea v-model="guest.biography" maxlength="5000" /></label>
+          <label>新账号照片（JPEG、PNG，最多2MB）<input :key="uploadKey" type="file" accept=".jpg,.jpeg,.png" @change="uploadGuestPhoto($event.target.files[0])"></label>
+          <div v-if="guest.photo_file_id"><img :src="`/api/files/${guest.photo_file_id}/content`" alt="待保存的嘉宾照片" width="80" height="80"><button type="button" class="secondary" @click="guest.photo_file_id = null">移除照片</button></div>
         </template>
         <div class="actions"><button type="submit">保存</button><button type="button" class="secondary" @click="reset">取消编辑</button></div>
       </fieldset>
@@ -132,7 +152,8 @@ onMounted(() => run(reload))
     <template v-else>
       <ReviewerImport :conference-id="conferenceId" kind="guest" :disabled="busy" @busy="value => { busy = value; emit('busy', value) }" @imported="reload().catch(failure => { error = failure.message })" @session-expired="emit('session-expired')" />
       <label>搜索嘉宾<input v-model="search" type="search" placeholder="姓名、邮箱或单位"></label>
-      <article v-for="item in visibleGuests" :key="item.user_id"><strong>{{ item.name || '未填写姓名' }}</strong><p>{{ item.email }} · {{ item.institution }} {{ item.department }} · {{ item.talk_count }} 场报告</p><details><summary>个人资料</summary><p>通讯地址：{{ item.address || '未填写' }}；邮编：{{ item.postal_code || '未填写' }}</p><p class="content">{{ item.biography || '暂无简介' }}</p><a v-if="item.homepage" :href="item.homepage" target="_blank" rel="noopener noreferrer">个人主页</a></details><button class="secondary" :disabled="busy" @click="remove(item)">移除嘉宾身份</button></article>
+      <ExpertPersonalEditor v-if="expertId" :key="expertId" :conference-id="conferenceId" :expert-id="expertId" @busy="expertBusy" @updated="expertUpdated" @close="expertId = ''" @session-expired="emit('session-expired')" />
+      <article v-for="item in visibleGuests" :key="item.user_id"><img v-if="item.photo_file_id" :src="`/api/files/${item.photo_file_id}/content`" alt="嘉宾照片" width="60" height="60"><strong>{{ item.name || '未填写姓名' }}</strong><p>{{ item.email }} · {{ item.institution }} {{ item.department }} · {{ item.talk_count }} 场报告</p><details><summary>个人资料</summary><p>通讯地址：{{ item.address || '未填写' }}；邮编：{{ item.postal_code || '未填写' }}</p><p class="content">{{ item.biography || '暂无简介' }}</p><a v-if="item.homepage" :href="item.homepage" target="_blank" rel="noopener noreferrer">个人主页</a></details><button class="secondary" :disabled="busy" @click="expertId = item.user_id">编辑个人资料与照片</button><button class="secondary" :disabled="busy" @click="remove(item)">移除嘉宾身份</button></article>
       <p v-if="!visibleGuests.length">没有符合条件的嘉宾。</p>
     </template>
   </section>

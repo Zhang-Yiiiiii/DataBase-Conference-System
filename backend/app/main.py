@@ -1,3 +1,4 @@
+from app.modules.reviewers.expert_profiles import router as expert_profiles_router
 from app.modules.conferences.overview import OverviewService, router as overview_router
 from app.modules.notifications.management import MailManagementRepository, MailManagementService
 from app.modules.notifications.management_routes import router as mail_management_router
@@ -158,6 +159,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(registrations_router)
     app.include_router(schedule_router)
     app.include_router(program_router)
+    app.include_router(expert_profiles_router)
     app.include_router(notifications_router)
     app.include_router(mail_management_router)
     return app
