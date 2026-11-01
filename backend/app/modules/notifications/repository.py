@@ -128,7 +128,7 @@ class EmailTaskRepository:
                   f"initial-password:{user_id}:%"))
             return cursor.fetchone() is not None
 
-    def is_open_task_current(self, connection: DatabaseConnection, task: ClaimedEmail, task_id: int) -> bool:
+    def is_open_task_current(self, connection: DatabaseConnection, task: ClaimedEmail, task_id: int, check_claim: bool = True) -> bool:
         """投递前核对任务仍开放、收件人及领取期限，撤稿后的提醒取消发送。"""
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -136,30 +136,28 @@ class EmailTaskRepository:
                 JOIN review_tasks t ON t.id=n.task_id JOIN conferences c ON c.id=t.conference_id
                 JOIN papers p ON p.id=t.paper_id JOIN users u ON u.id=t.reviewer_id
                 WHERE e.id=%s AND t.id=%s AND n.recipient_id=t.reviewer_id AND u.email=e.recipient_email
-                  AND e.status='sending' AND e.attempt_count=%s AND e.locked_until=%s
-                  AND e.locked_until>clock_timestamp() AND e.payload_expires_at>clock_timestamp()
+                  AND (%s OR (e.status='sending' AND e.attempt_count=%s AND e.locked_until=%s AND e.locked_until>clock_timestamp())) AND e.payload_expires_at>clock_timestamp()
                   AND t.published_at<=clock_timestamp() AND c.review_starts_at<=clock_timestamp()
                   AND p.deleted_at IS NULL AND p.withdrawn_at IS NULL AND p.exited_at IS NULL
-            """, (task['id'],task_id,task['attempt_count'],task['locked_until']))
+            """, (task['id'],task_id,not check_claim,task['attempt_count'],task['locked_until']))
             return cursor.fetchone() is not None
 
-    def is_rebuttal_current(self, connection: DatabaseConnection, task: ClaimedEmail, paper_id: int) -> bool:
+    def is_rebuttal_current(self, connection: DatabaseConnection, task: ClaimedEmail, paper_id: int, check_claim: bool = True) -> bool:
         """投递前检查论文仍有效、回复窗口和收件人，过期提醒取消发送。"""
         with connection.cursor() as cursor:
             cursor.execute('''SELECT 1 FROM email_tasks e JOIN notifications n ON n.id=e.notification_id
                 JOIN papers p ON p.id=n.paper_id JOIN users u ON u.id=p.submitter_id JOIN conferences c ON c.id=p.conference_id
                 WHERE e.id=%s AND p.id=%s AND n.message_type='rebuttal_open' AND n.recipient_id=u.id
-                AND e.recipient_email=u.email AND e.status='sending' AND e.attempt_count=%s AND e.locked_until=%s
-                AND e.locked_until>clock_timestamp() AND e.payload_expires_at>clock_timestamp()
+                AND e.recipient_email=u.email AND (%s OR (e.status='sending' AND e.attempt_count=%s AND e.locked_until=%s AND e.locked_until>clock_timestamp())) AND e.payload_expires_at>clock_timestamp()
                 AND p.deleted_at IS NULL AND p.withdrawn_at IS NULL AND p.exited_at IS NULL
                 AND c.rebuttal_starts_at<=clock_timestamp()
                 AND clock_timestamp()<COALESCE(p.special_rebuttal_due_at,c.rebuttal_due_at)
                 AND EXISTS(SELECT 1 FROM review_tasks t JOIN initial_reviews r ON r.task_id=t.id
                            WHERE t.paper_id=p.id AND r.published_at IS NOT NULL)''',
-                (task['id'],paper_id,task['attempt_count'],task['locked_until']))
+                (task['id'],paper_id,not check_claim,task['attempt_count'],task['locked_until']))
             return cursor.fetchone() is not None
 
-    def is_decision_current(self, connection: DatabaseConnection, task: ClaimedEmail, paper_id: int) -> bool:
+    def is_decision_current(self, connection: DatabaseConnection, task: ClaimedEmail, paper_id: int, check_claim: bool = True) -> bool:
         """结果邮件仅发给提交人，核对已发布结果及本次领取权。"""
         with connection.cursor() as cursor:
             cursor.execute('''SELECT 1 FROM email_tasks e JOIN notifications n ON n.id=e.notification_id
@@ -167,12 +165,11 @@ class EmailTaskRepository:
                 JOIN users u ON u.id=p.submitter_id WHERE e.id=%s AND p.id=%s AND n.message_type='decision_published'
                 AND d.published_at IS NOT NULL AND n.recipient_id=u.id AND e.recipient_email=u.email
                 AND p.deleted_at IS NULL AND p.withdrawn_at IS NULL AND p.exited_at IS NULL
-                AND e.status='sending' AND e.attempt_count=%s AND e.locked_until=%s
-                AND e.locked_until>clock_timestamp() AND e.payload_expires_at>clock_timestamp()''',
-                (task['id'],paper_id,task['attempt_count'],task['locked_until']))
+                AND (%s OR (e.status='sending' AND e.attempt_count=%s AND e.locked_until=%s AND e.locked_until>clock_timestamp())) AND e.payload_expires_at>clock_timestamp()''',
+                (task['id'],paper_id,not check_claim,task['attempt_count'],task['locked_until']))
             return cursor.fetchone() is not None
 
-    def is_final_return_current(self, connection: DatabaseConnection, task: ClaimedEmail, check_id: int) -> bool:
+    def is_final_return_current(self, connection: DatabaseConnection, task: ClaimedEmail, check_id: int, check_claim: bool = True) -> bool:
         """只发送仍待修改的本轮退回提醒，重交、退出或期限已过后取消旧邮件。"""
         with connection.cursor() as cursor:
             cursor.execute('''SELECT 1 FROM email_tasks e JOIN notifications n ON n.id=e.notification_id
@@ -184,9 +181,8 @@ class EmailTaskRepository:
                 AND p.deleted_at IS NULL AND p.withdrawn_at IS NULL AND p.exited_at IS NULL
                 AND GREATEST(COALESCE(p.special_final_due_at,c.final_due_at),
                     COALESCE(f.special_revision_due_at,p.special_final_due_at,c.final_due_at))>clock_timestamp()
-                AND e.status='sending' AND e.attempt_count=%s AND e.locked_until=%s
-                AND e.locked_until>clock_timestamp() AND e.payload_expires_at>clock_timestamp()''',
-                (task['id'],check_id,task['attempt_count'],task['locked_until']))
+                AND (%s OR (e.status='sending' AND e.attempt_count=%s AND e.locked_until=%s AND e.locked_until>clock_timestamp())) AND e.payload_expires_at>clock_timestamp()''',
+                (task['id'],check_id,not check_claim,task['attempt_count'],task['locked_until']))
             return cursor.fetchone() is not None
 
     def finish(

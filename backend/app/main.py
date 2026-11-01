@@ -1,3 +1,5 @@
+from app.modules.notifications.management import MailManagementRepository, MailManagementService
+from app.modules.notifications.management_routes import router as mail_management_router
 from app.modules.conferences.platform import PlatformService, PlatformRepository
 from app.modules.conferences.platform_routes import router as platform_router
 from app.modules.auth.recovery import RecoveryService, RecoveryRepository
@@ -118,6 +120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.final_service = FinalService(database, FinalRepository(), app.state.file_service, app.state.auth_service.notifications)
     app.state.registration_service = RegistrationService(database, RegistrationRepository())
     app.state.schedule_service = ScheduleService(database, ScheduleRepository())
+    app.state.mail_management_service = MailManagementService(app.state.schedule_service, MailManagementRepository(), EmailTaskRepository())
     app.state.program_service = ProgramService(database, ProgramRepository(), app.state.schedule_service, app.state.file_service, app.state.auth_service)
     app.state.content_service = ContentService(app.state.program_service, ContentRepository())
     app.state.expert_import_service = ExpertImportService(app.state.reviewer_service, app.state.program_service)
@@ -153,6 +156,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(schedule_router)
     app.include_router(program_router)
     app.include_router(notifications_router)
+    app.include_router(mail_management_router)
     return app
 
 
