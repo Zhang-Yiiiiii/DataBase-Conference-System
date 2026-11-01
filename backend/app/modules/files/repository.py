@@ -42,6 +42,7 @@ class FileRepository:
         exclude_organization_id用于单位保持原Logo时排除自身，其他引用仍算占用。
         exclude_paper_id用于修改论文时排除本论文正文及原稿附件引用。
         exclude_final_id用于重新提交定稿，原送审稿引用仍算占用。
+        exclude_talk_id、exclude_announcement_id、exclude_resource_id排除当前讲稿、公告或资料自身。
         SQL中的表名与字段固定，file_id始终通过参数绑定。
         """
         with connection.cursor() as cursor:

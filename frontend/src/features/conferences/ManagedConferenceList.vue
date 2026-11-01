@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { request } from '../../api/client.js'
 import { listMyConferences } from '../../api/conferences'
 import ConferenceEditor from './ConferenceEditor.vue'
 import ConferenceTimelineEditor from './ConferenceTimelineEditor.vue'
@@ -42,6 +43,7 @@ function updatePublication(data) {
   window.dispatchEvent(new Event('conference-publication-changed'))
 }
 const items = ref([])
+const overview = ref(null), overviewId = ref('')
 const page = ref(1)
 const total = ref(0)
 const loading = ref(false)
@@ -73,6 +75,16 @@ async function load(targetPage = 1) {
   }
 }
 
+// 统计按需读取，使用已有会议管理权限；失败保留列表供重试。
+async function showOverview(conferenceId) {
+  loading.value = true; error.value = ''
+  try {
+    overview.value = await request(`/manage/conferences/${conferenceId}/overview`)
+    overviewId.value = conferenceId
+  } catch (failure) { error.value = failure.message; if (failure.status === 401) emit('session-expired') }
+  finally { loading.value = false }
+}
+
 // 初次显示及创建会议成功后，重新读取第一页
 watch(() => props.refreshKey, () => load(), { immediate: true })
 </script>
@@ -89,6 +101,7 @@ watch(() => props.refreshKey, () => load(), { immediate: true })
       <li v-for="conference in items" :key="conference.id">
         <div><strong>{{ conference.name }}</strong><small>会议编号：{{ conference.id }}</small></div>
         <div class="conference-actions">
+          <button class="secondary" :disabled="disabled || loading" @click="showOverview(conference.id)">阶段与待办</button>
           <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="programId = conference.id">专题与报告</button>
           <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="contentId = conference.id">公告与资料</button>
           <button class="secondary" :disabled="disabled || loading || !!editingId || !!timelineId || !!publicationId || !!reviewersId || !!assignmentId || !!registrationsId || !!scheduleId || !!programId || !!contentId || !!mailId" @click="mailId = conference.id">邮件状态</button>
@@ -110,6 +123,12 @@ watch(() => props.refreshKey, () => load(), { immediate: true })
       <button class="secondary" :disabled="disabled || loading || page <= 1" @click="load(page - 1)">上一页</button>
       <button class="secondary" :disabled="disabled || loading || page >= pages" @click="load(page + 1)">下一页</button>
     </div>
+    <section v-if="overview" class="overview" aria-label="会议阶段与待办">
+      <h3>{{ items.find(item => item.id === overviewId)?.name }} · {{ overview.phase }}</h3>
+      <p>论文 {{ overview.paper_count }} 篇 · 审稿分配缺额 {{ overview.assignment_shortage }} 个 · 待提交初审 {{ overview.initial_reviews_pending }} 份</p>
+      <p>待检查定稿 {{ overview.finals_pending }} 份 · 有效报名 {{ overview.registration_count }} 人 · 待关注邮件 {{ overview.mail_attention }} 封</p>
+      <button class="secondary" :disabled="loading || disabled" @click="showOverview(overviewId)">刷新统计</button>
+    </section>
     <AssignmentPlan v-if="assignmentId" :key="assignmentId" :conference-id="assignmentId"
       @close="assignmentId = ''" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
     <PortalContentManager v-if="contentId" :key="contentId" :conference-id="contentId" @close="contentId = ''" @busy="setEditorBusy" @session-expired="emit('session-expired')" />

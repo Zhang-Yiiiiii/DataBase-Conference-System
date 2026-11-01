@@ -7,7 +7,6 @@ from psycopg2.extras import RealDictCursor
 from app.core.database import Database
 from app.core.errors import BusinessError
 from app.modules.papers.schemas import FileId
-from app.modules.conferences.repository import ConferenceRepository
 
 
 class AdminForm(BaseModel):

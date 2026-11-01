@@ -1,6 +1,5 @@
 import hashlib
 from typing import BinaryIO, Literal
-from psycopg2.errors import UniqueViolation
 from psycopg2.extensions import connection as DatabaseConnection
 from app.core.errors import BusinessError
 from app.modules.program.service import ProgramService

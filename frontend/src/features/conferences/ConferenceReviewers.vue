@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
-import { addReviewer, listReviewers, getManagedReviewerProfile } from '../../api/reviewers.js'
+import { addReviewer, listReviewers } from '../../api/reviewers.js'
 import { requestWithMetadata } from '../../api/client.js'
 import ReviewerImport from './ReviewerImport.vue'
 
