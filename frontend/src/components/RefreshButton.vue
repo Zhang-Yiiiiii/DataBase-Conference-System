@@ -1,13 +1,26 @@
 <script setup>
+import { onBeforeUnmount, ref } from 'vue'
 import refreshIcon from '../assets/icons/refresh.svg'
 
 // 刷新图标共用提示和忙碌状态，点击事件沿用各页面原来的处理函数。
 defineProps({ label: { type: String, required: true }, busy: Boolean, disabled: Boolean })
+
+const clicked = ref(false)
+let rotationTimer
+
+// 点击后至少转一圈，让很快完成的刷新也能看到反馈。
+function startRotation() {
+  clicked.value = true
+  clearTimeout(rotationTimer)
+  rotationTimer = setTimeout(() => { clicked.value = false }, 650)
+}
+
+onBeforeUnmount(() => clearTimeout(rotationTimer))
 </script>
 
 <template>
-  <button type="button" class="refresh-button" :title="label" :aria-label="label" :aria-busy="busy" :disabled="disabled || busy">
-    <img :src="refreshIcon" class="refresh-icon" alt="" aria-hidden="true" :class="{ spinning: busy }" />
+  <button type="button" class="refresh-button" :title="label" :aria-label="label" :aria-busy="busy" :disabled="disabled || busy" @click="startRotation">
+    <img :src="refreshIcon" class="refresh-icon" alt="" aria-hidden="true" :class="{ spinning: busy || clicked }" />
   </button>
 </template>
 
@@ -16,7 +29,7 @@ defineProps({ label: { type: String, required: true }, busy: Boolean, disabled: 
 .refresh-button:hover { color: var(--accent); background: #f0f1f1; }
 .refresh-icon { display: block; width: 18px; height: 18px; opacity: .65; }
 .refresh-button:hover .refresh-icon { opacity: 1; }
-.spinning { animation: refresh-spin 1s linear infinite; }
+.spinning { animation: refresh-spin .65s linear infinite; }
 @keyframes refresh-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinning { animation: none; } }
 </style>
