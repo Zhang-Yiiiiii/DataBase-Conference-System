@@ -7,9 +7,16 @@ const props = defineProps({ paperId: { type: String, required: true }, conferenc
 const emit = defineEmits(['busy','session-expired'])
 const result = ref(null)
 const selected = ref(null)
+const discussionPanel = ref(null)
 const error = ref('')
 const busy = ref(false)
 let started = false
+
+// 同一个按钮展开或收起讨论，收起前检查未发表的回复。
+function toggleDiscussion(taskId) {
+  if (selected.value === taskId) discussionPanel.value?.close()
+  else selected.value = taskId
+}
 
 // 按作者或会议管理员入口读取意见，失败保留当前列表。
 async function load() {
@@ -36,8 +43,8 @@ watch(() => props.disabled, disabled => {
       <p>{{ result.paper_number }} · {{ conferenceId ? '已提交' : '已开放' }} {{ result.received_count }} / 应收 {{ result.expected_count }} 份意见</p>
       <p>回复开始：{{ new Date(result.starts_at).toLocaleString() }} · 截止：{{ new Date(result.due_at).toLocaleString() }}</p>
       <p v-if="!result.items.length">暂无可查看的初审意见。</p>
-      <ul><li v-for="review in result.items" :key="review.task_id">审稿人 {{ review.anonymous_code }} · {{ review.published_at ? '已发布' : '尚未发布' }} <button class="secondary" :disabled="busy || disabled || !!selected" @click="selected = review.task_id">查看意见与讨论</button></li></ul>
+      <ul><li v-for="review in result.items" :key="review.task_id">审稿人 {{ review.anonymous_code }} · {{ review.published_at ? '已发布' : '尚未发布' }} <button class="secondary" :aria-expanded="selected === review.task_id" :disabled="busy || disabled || (!!selected && selected !== review.task_id)" @click="toggleDiscussion(review.task_id)">{{ selected === review.task_id ? '收起意见与讨论' : '展开意见与讨论' }}</button></li></ul>
     </template>
-    <DiscussionPanel v-if="selected" :key="selected" :task-id="selected" :disabled="busy || disabled" @busy="emit('busy',$event)" @session-expired="emit('session-expired')" @close="selected = null" />
+    <DiscussionPanel v-if="selected" ref="discussionPanel" :key="selected" :task-id="selected" :show-close="false" :disabled="busy || disabled" @busy="emit('busy',$event)" @session-expired="emit('session-expired')" @close="selected = null" />
   </section>
 </template>
