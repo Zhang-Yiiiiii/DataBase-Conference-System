@@ -2,6 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { request, requestWithMetadata, setCsrfToken } from '../../api/client'
 import PasswordPanel from './PasswordPanel.vue'
+import eyeIcon from '../../assets/icons/eye.svg'
+import eyeOffIcon from '../../assets/icons/eye-off.svg'
 import ProfileEditor from '../users/ProfileEditor.vue'
 import MyPapers from '../papers/MyPapers.vue'
 import MyRegistrations from '../registrations/MyRegistrations.vue'
@@ -29,6 +31,9 @@ const error = ref('')
 const notice = ref('')
 const email = ref('')
 const password = ref('')
+const showPassword = ref(false)
+// 密码被清空时恢复隐藏，下一次输入默认不显示。
+watch(password, value => { if (!value) showPassword.value = false })
 const currentPassword = ref('')
 const newPassword = ref('')
 const confirmation = ref('')
@@ -217,7 +222,12 @@ onUnmounted(() => clearInterval(clockTimer))
       <input id="email" v-model="email" type="email" autocomplete="username" required maxlength="254" :disabled="loading" />
       <template v-if="mode === 'login'">
       <label for="password">密码</label>
-      <input id="password" v-model="password" type="password" autocomplete="current-password" required minlength="6" maxlength="32" />
+      <div class="password-field">
+        <input id="password" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" required minlength="6" maxlength="32" :disabled="loading" />
+        <button type="button" class="password-toggle" :aria-label="showPassword ? '隐藏密码' : '显示密码'" :title="showPassword ? '隐藏密码' : '显示密码'" :aria-pressed="showPassword" aria-controls="password" :disabled="loading" @click="showPassword = !showPassword">
+          <img :src="showPassword ? eyeOffIcon : eyeIcon" alt="" aria-hidden="true" width="20" height="20" />
+        </button>
+      </div>
       <button :disabled="loading">{{ loading ? '请稍候…' : '登录' }}</button>
       </template>
       <template v-else>
@@ -283,3 +293,12 @@ onUnmounted(() => clearInterval(clockTimer))
     </div>
   </section>
 </template>
+
+<style scoped>
+.password-field { position: relative; }
+.password-field input { padding-right: 48px; }
+.password-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 34px; padding: 7px; border: 0; background: transparent; }
+.password-toggle:hover { background: #f3f4f4; }
+.password-toggle img { opacity: .65; }
+.password-toggle:hover img { opacity: 1; }
+</style>
