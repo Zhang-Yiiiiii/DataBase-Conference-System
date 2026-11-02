@@ -66,7 +66,7 @@ onMounted(() => submit(true))
     <p v-if="readOnly" class="form-hint">评审分配已发布，时间配置只读。</p>
     <p v-else-if="published" class="form-hint">已发布会议仅可延长摘要和正文截止时间。</p>
     <template v-if="etag">
-      <fieldset v-for="group in timelineGroups" :key="group.title" :disabled="busy || readOnly">
+      <fieldset class="timeline-group" v-for="group in timelineGroups" :key="group.title" :disabled="busy || readOnly">
         <legend>{{ group.title }}</legend>
         <div v-for="[key, label] in group.fields" :key="key">
           <label :for="`timeline-${key}`">{{ label }}</label>
@@ -77,7 +77,7 @@ onMounted(() => submit(true))
       </fieldset>
       <details class="inline-help"><summary>时间设置规则</summary><p>摘要截止控制作者信息编辑期，正文截止控制论文内容修改期。初审截止可与 rebuttal 开始相同，复评截止可与结果发布时间相同；其余相邻评审阶段按顺序递增。报名和会议结束时间须晚于各自开始时间。</p></details>
     </template>
-    <div class="actions">
+    <div class="actions form-actions">
       <button v-if="etag && !readOnly" :disabled="busy || conflict">保存时间配置</button>
       <button v-if="conflict || !etag" type="button" class="secondary" :disabled="busy" @click="submit(true)">加载最新时间线</button>
       <button type="button" class="secondary" :disabled="busy" @click="emit('close')">关闭配置</button>

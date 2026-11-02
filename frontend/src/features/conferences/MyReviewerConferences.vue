@@ -60,7 +60,7 @@ watch(() => props.disabled, disabled => {
 <template>
   <section class="reviewer-profile" aria-label="我的审稿会议" :aria-busy="busy">
     <div class="refresh-heading"><h3>我的审稿会议</h3><RefreshButton label="刷新会议" :busy="busy" :disabled="busy || disabled" @click="load(result.page)" /></div>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
 
     <ul><li v-for="conference in result.items" :key="conference.conference_id"><button class="secondary" :disabled="busy || disabled || !!selected" @click="select(conference)">{{ conference.conference_name }}</button></li></ul>
     <p v-if="!result.total">你尚未加入会议审稿人名单。</p>

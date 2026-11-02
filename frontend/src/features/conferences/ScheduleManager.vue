@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction } from '../../components/confirmation.js'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, onMounted } from 'vue'
 import { getSchedule, saveEvent, deleteEvent } from '../../api/schedule.js'
@@ -9,8 +10,8 @@ const emit = defineEmits(['busy', 'close', 'session-expired'])
 const state = ref({ items: [], talks: [] }), form = ref(null), original = ref(null)
 const busy = ref(false), error = ref(''), notice = ref('')
 
-function edit(event = null) {
-  if (form.value && !window.confirm('切换活动会丢弃未保存输入，是否继续？')) return
+async function edit(event = null) {
+  if (form.value && !await confirmAction('切换活动会丢弃未保存输入，是否继续？')) return
   original.value = event
   form.value = event ? { event_type: event.event_type, name: event.name || '', talk_id: event.talk_id || '',
     starts_at: toBeijingInput(event.starts_at), ends_at: toBeijingInput(event.ends_at), location: event.location, is_published: event.is_published }
@@ -21,8 +22,8 @@ function edit(event = null) {
 /** action决定刷新、保存或删除；保存失败保留输入，时间转换保留未修改值的精度。 */
 async function run(action = 'load', event = null) {
   if (busy.value) return
-  if (action === 'load' && form.value && !window.confirm('重新加载会丢弃未保存输入，是否继续？')) return
-  if (action === 'delete' && !window.confirm(`删除“${event.title}”的日程安排？`)) return
+  if (action === 'load' && form.value && !await confirmAction('重新加载会丢弃未保存输入，是否继续？')) return
+  if (action === 'delete' && !await confirmAction(`删除“${event.title}”的日程安排？`)) return
   busy.value = true; emit('busy', true); error.value = notice.value = ''
   try {
     if (action === 'save') {
@@ -45,8 +46,8 @@ async function run(action = 'load', event = null) {
     error.value = failure.message || '请求失败，请刷新核对当前安排。'
   } finally { busy.value = false; emit('busy', false) }
 }
-function close() {
-  if (!form.value || window.confirm('关闭日程管理？未保存输入将被丢弃。')) emit('close')
+async function close() {
+  if (!form.value || await confirmAction('关闭日程管理？未保存输入将被丢弃。')) emit('close')
 }
 onMounted(() => run())
 </script>
@@ -55,7 +56,7 @@ onMounted(() => run())
   <section class="schedule-manager" aria-label="日程管理">
     <div class="refresh-heading"><h3>日程安排</h3><RefreshButton label="重新加载" :busy="busy" :disabled="busy" @click="run()" /></div>
     <p>按北京时间填写。地点名称请保持一致，同一地点或嘉宾的时段不能重叠。</p>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <button :disabled="busy" @click="edit()">新增活动</button><button class="secondary" :disabled="busy" @click="close">关闭</button>
     <p>会议范围：{{ toBeijingInput(state.conference_starts_at).replace('T', ' ') }} 至 {{ toBeijingInput(state.conference_ends_at).replace('T', ' ') }}</p>
     <form v-if="form" @submit.prevent="run('save')"><fieldset :disabled="busy"><legend>{{ original ? '编辑日程' : '新增日程' }}</legend>

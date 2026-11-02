@@ -46,17 +46,17 @@ onMounted(() => run())
 <template>
   <section class="registration-editor" aria-label="参会报名表">
     <div class="refresh-heading"><h3>{{ state?.conference_name || '参会报名' }}</h3><RefreshButton label="重新加载" :busy="busy" :disabled="busy" @click="reload" /></div>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <div class="actions"><button class="secondary" :disabled="busy" @click="close">关闭</button></div>
     <template v-if="state">
       <p>状态：{{ { not_registered: '尚未报名', active: '报名有效', cancelled: '已取消' }[state.state] }}</p>
       <p>会议日期：{{ state.conference_start_date }} 至 {{ state.conference_end_date }}</p>
       <p v-if="state.lock_reason">{{ state.lock_reason }}<span v-if="userId">；当前为管理员代改入口。</span></p>
       <form @submit.prevent="run('save')"><fieldset :disabled="busy || (!userId && !state.can_edit)"><legend>参会资料</legend>
-        <label v-for="[key, label, limit] in fields" :key="key">{{ label }}<input v-model="form[key]" :type="key === 'email' ? 'email' : 'text'" required :maxlength="limit" /></label>
+        <div class="field-grid"><label v-for="[key, label, limit] in fields" :key="key">{{ label }}<input v-model="form[key]" :type="key === 'email' ? 'email' : 'text'" required :maxlength="limit" /></label>
         <label>参会开始日期<input v-model="form.attendance_start_date" type="date" required :min="state.conference_start_date" :max="state.conference_end_date" /></label>
         <label>参会结束日期<input v-model="form.attendance_end_date" type="date" required :min="form.attendance_start_date || state.conference_start_date" :max="state.conference_end_date" /></label>
-        <label>备注<textarea v-model="form.remarks" maxlength="2000" rows="3" /></label>
+        </div><label>备注<textarea v-model="form.remarks" maxlength="2000" rows="3" /></label>
         <label v-if="userId">报名状态<select v-model="status"><option value="active">有效</option><option value="cancelled">已取消</option></select></label>
         <button>{{ userId ? '保存代改资料' : state.state === 'cancelled' ? '恢复报名' : state.state === 'active' ? '保存修改' : '确认报名' }}</button>
         <button v-if="!userId && state.state === 'active'" type="button" class="secondary" @click="run('cancel')">取消报名</button>

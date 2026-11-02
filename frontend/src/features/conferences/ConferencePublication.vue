@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { getPublication, setPublication, getOrganizations, saveOrganization, deleteOrganization, uploadOrganizationLogo } from '../../api/portal'
 
 const props = defineProps({ conferenceId: { type: String, required: true } })
-const emit = defineEmits(['close', 'updated', 'session-expired', 'busy'])
+const emit = defineEmits(['close', 'updated', 'session-expired', 'busy', 'navigate'])
 const status = ref(null)
 const organizations = ref([])
 const publicationEtag = ref('')
@@ -112,7 +112,7 @@ onMounted(() => run('load'))
       <p>{{ status.name }} · {{ status.is_published ? '已发布' : '未公开' }}</p>
       <div v-if="status.missing_fields.length" class="requirements">
         <p>发布前请补充：</p>
-        <ul><li v-for="field in status.missing_fields" :key="field">{{ field }}</li></ul>
+        <ul><li v-for="field in status.missing_fields" :key="field"><button v-if="field !== '主办单位'" class="text-button" @click="emit('navigate', ['会议介绍','征文说明','论文写作要求','会议地点'].includes(field) ? 'editing' : 'timeline')">{{ field }} →</button><span v-else>{{ field }}（下方添加）</span></li></ul>
       </div>
       <p v-else class="form-hint">基本资料、时间配置和主办单位已填写。</p>
       <div class="actions">

@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction } from '../../components/confirmation.js'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
 import { getReassessment, saveReassessment } from '../../api/reviews.js'
@@ -24,16 +25,16 @@ async function run(save = false) {
     error.value = failure.message || '请求失败，请重试。'
   } finally { busy.value = false; emit('busy',false) }
 }
-function reload() { if (window.confirm('重新加载会覆盖未保存内容，是否继续？')) run() }
-function close() {
-  if (JSON.stringify(form.value) !== JSON.stringify(state.value?.form || { recommendation:'',reason:'' }) && !window.confirm('复评尚未保存，确认关闭？')) return
+async function reload() { if (await confirmAction('重新加载会覆盖未保存内容，是否继续？')) run() }
+async function close() {
+  if (JSON.stringify(form.value) !== JSON.stringify(state.value?.form || { recommendation:'',reason:'' }) && !await confirmAction('复评尚未保存，确认关闭？')) return
   emit('close')
 }
 watch(() => props.disabled, disabled => { if (!disabled && !started) { started = true; run() } },{ immediate:true })
 </script>
 <template>
   <section class="reassessment" aria-label="复评表">
-    <div class="refresh-heading"><h4>复评建议</h4><RefreshButton label="重新加载" :busy="busy" :disabled="busy || disabled" @click="reload" /></div><p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <div class="refresh-heading"><h4>复评建议</h4><RefreshButton label="重新加载" :busy="busy" :disabled="busy || disabled" @click="reload" /></div><p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <div class="actions"><button class="secondary" :disabled="busy || disabled" @click="close">关闭复评</button></div>
     <template v-if="state">
       <p>{{ state.submitted_at ? '已提交' : '尚未提交' }} · 开始：{{ new Date(state.starts_at).toLocaleString() }} · 截止：{{ new Date(state.due_at).toLocaleString() }}</p>

@@ -73,7 +73,7 @@ watch(() => props.disabled, disabled => {
   <section class="final-panel" aria-label="定稿提交与检查">
     <div class="refresh-heading"><h4>定稿提交与检查</h4><RefreshButton label="刷新定稿" :busy="busy" :disabled="blocked" @click="reload" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-    <p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
 
     <template v-if="state">
       <p><strong>{{ labels[state.status] }}</strong><span v-if="state.content_version"> · 第 {{ state.content_version }} 次提交</span></p>

@@ -30,7 +30,7 @@ watch(() => props.disabled, disabled => {
 <template>
   <section class="guest-conferences">
     <div class="refresh-heading"><h2>我的嘉宾会议</h2><RefreshButton label="刷新嘉宾会议" :busy="busy" :disabled="busy || disabled" @click="load" /></div>
-    <p v-if="error" role="alert" class="form-error">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
+    <p v-if="error" role="alert" class="form-error">{{ error }}</p><p v-if="message" class="form-notice" role="status">{{ message }}</p>
     <p class="form-hint">嘉宾照片、简介及联系方式可在个人资料中修改。</p>
     <p v-if="!items.length">暂无嘉宾会议。</p>
     <p v-for="item in items" :key="item.conference_id">{{ item.conference_name }} <span v-if="item.is_reviewer"> · 已是审稿人 · <a href="#reviewer-profile">修改审稿资料</a></span><button v-else class="secondary" :disabled="busy || disabled" @click="selected = item.conference_id">申请成为审稿人</button></p>

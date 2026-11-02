@@ -5,12 +5,14 @@ import AccountPanel from './features/auth/AccountPanel.vue'
 import HomePage from './features/conferences/HomePage.vue'
 import PublicConferences from './features/conferences/PublicConferences.vue'
 import ConfirmationDialog from './components/ConfirmationDialog.vue'
+const mainContent = ref(null)
 const session = ref(null), search = ref(''), busy = ref(false)
 const publicPage = computed(() => ['home', 'conferences', 'conference'].includes(route.value.page))
 const links = [['home', '首页'], ['papers', '我的投稿'], ['reviews', '我的审稿'], ['registrations', '参会报名']]
 function searchConferences() { navigate(`conferences?q=${encodeURIComponent(search.value.trim())}`) }
 </script>
 <template>
+  <a class="skip-link" href="#main-content" @click.prevent="mainContent?.focus()">跳到主要内容</a>
   <ConfirmationDialog />
   <header class="site-header"><div class="header-inner">
     <a class="brand" href="#home">学术会议系统</a>
@@ -25,7 +27,7 @@ function searchConferences() { navigate(`conferences?q=${encodeURIComponent(sear
     <a v-if="session" href="#manage" :aria-current="route.page === 'manage' ? 'page' : undefined">会议管理</a>
     <a v-if="session?.is_platform_admin" href="#platform" :aria-current="route.page === 'platform' ? 'page' : undefined">平台管理</a>
   </div></nav>
-  <main class="page-content">
+  <main id="main-content" ref="mainContent" class="page-content" tabindex="-1">
     <HomePage v-if="['home', 'conferences'].includes(route.page)" :key="session?.user_id || 'visitor'" :session="session" :directory="route.page === 'conferences'" :query="route.query.get('q') || ''" />
     <PublicConferences v-if="route.page === 'conference'" :key="route.id" />
     <AccountPanel :page="route.page" :conference-id="route.id" :public-page="publicPage" @session="session = $event" @busy="busy = $event" />

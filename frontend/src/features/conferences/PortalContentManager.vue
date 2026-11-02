@@ -54,7 +54,7 @@ onMounted(() => run())
   <section class="content-manager">
     <div class="refresh-heading"><h3>公告、资料与会议成员</h3><RefreshButton label="刷新" :busy="busy" :disabled="busy" @click="run()" /></div>
     <div class="actions"><button v-for="[key,label] in [['announcements','会议公告'],['resources','下载资料'],['members','主席与委员会']]" :key="key" :disabled="busy" :class="{secondary: kind !== key}" @click="kind = key; run()">{{ label }}</button><button class="secondary" :disabled="busy" @click="emit('close')">关闭</button></div>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="message" class="form-notice" role="status">{{ message }}</p>
     <button :disabled="busy" @click="edit()">新增</button>
     <form v-if="form" @submit.prevent="run('save')"><fieldset :disabled="busy">
       <legend>{{ original ? '编辑资料' : '新增资料' }}</legend>

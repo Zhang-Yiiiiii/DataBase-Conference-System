@@ -165,37 +165,40 @@ async function submit(reload = false) {
         <img class="profile-photo" :src="`/api/files/${photoFileId}/content`" alt="个人照片预览" />
         <button type="button" class="secondary" :disabled="busy || disabled" @click="photoFileId = null; photoNotice = '保存资料后移除照片。'">移除照片</button>
       </div>
-      <label for="profile-name">姓名</label>
-      <input id="profile-name" v-model="name" autocomplete="name" required maxlength="100" :disabled="busy" />
-      <label for="profile-phone">联系电话</label>
-      <input id="profile-phone" v-model="phone" type="tel" autocomplete="tel" required maxlength="32" :disabled="busy" />
-      <label for="profile-gender">性别</label>
+      <fieldset class="form-section"><legend>基本信息</legend><div class="field-grid profile-grid">
+      <div>      <label for="profile-name">姓名</label>
+      <input id="profile-name" v-model="name" autocomplete="name" required maxlength="100" :disabled="busy" /></div>
+      <div>      <label for="profile-phone">联系电话</label>
+      <input id="profile-phone" v-model="phone" type="tel" autocomplete="tel" required maxlength="32" :disabled="busy" /></div>
+      <div>      <label for="profile-gender">性别</label>
       <select id="profile-gender" v-model="gender" :disabled="busy">
         <option value="">未填写</option>
         <option value="male">男</option>
         <option value="female">女</option>
         <option value="other">其他</option>
         <option value="undisclosed">不愿透露</option>
-      </select>
-      <label for="profile-education">学历</label>
-      <input id="profile-education" v-model="education" maxlength="100" placeholder="例如：本科、硕士、博士" :disabled="busy" />
-      <label for="profile-title">职称</label>
-      <input id="profile-title" v-model="professionalTitle" maxlength="100" placeholder="例如：讲师；没有职称可填写无" :disabled="busy" />
-      <label for="profile-institution">工作单位</label>
-      <input id="profile-institution" v-model="institution" maxlength="200" autocomplete="organization" placeholder="例如：华南理工大学" :disabled="busy" />
-      <label for="profile-department">二级单位</label>
-      <input id="profile-department" v-model="department" maxlength="200" placeholder="例如：计算机科学与工程学院" :disabled="busy" />
-      <label for="profile-postal-code">邮编</label>
-      <input id="profile-postal-code" v-model="postalCode" maxlength="20" autocomplete="postal-code" :disabled="busy" />
-      <label for="profile-address">通讯地址</label>
-      <input id="profile-address" v-model="address" maxlength="500" autocomplete="street-address" :disabled="busy" />
+      </select></div>
+      <div>      <label for="profile-education">学历</label>
+      <input id="profile-education" v-model="education" maxlength="100" placeholder="例如：本科、硕士、博士" :disabled="busy" /></div>
+      <div>      <label for="profile-title">职称</label>
+      <input id="profile-title" v-model="professionalTitle" maxlength="100" placeholder="例如：讲师；没有职称可填写无" :disabled="busy" /></div>
+      </div></fieldset><fieldset class="form-section"><legend>单位与联系方式</legend><div class="field-grid profile-grid">
+      <div>      <label for="profile-institution">工作单位</label>
+      <input id="profile-institution" v-model="institution" maxlength="200" autocomplete="organization" placeholder="例如：华南理工大学" :disabled="busy" /></div>
+      <div>      <label for="profile-department">二级单位</label>
+      <input id="profile-department" v-model="department" maxlength="200" placeholder="例如：计算机科学与工程学院" :disabled="busy" /></div>
+      <div>      <label for="profile-postal-code">邮编</label>
+      <input id="profile-postal-code" v-model="postalCode" maxlength="20" autocomplete="postal-code" :disabled="busy" /></div>
+      <div>      <label for="profile-address">通讯地址</label>
+      <input id="profile-address" v-model="address" maxlength="500" autocomplete="street-address" :disabled="busy" /></div>
+      </div></fieldset><fieldset class="form-section"><legend>个人介绍（选填）</legend>
       <label for="profile-homepage">个人主页</label>
       <input id="profile-homepage" v-model="homepage" inputmode="url" autocomplete="url" maxlength="2048" placeholder="https://example.com" aria-describedby="homepage-hint" :disabled="busy" />
       <p id="homepage-hint" class="form-hint">填写以 http:// 或 https:// 开头的完整网址。</p>
       <label for="profile-biography">个人简介</label>
       <textarea id="profile-biography" v-model="biography" rows="5" maxlength="5000" aria-describedby="biography-hint" :disabled="busy"></textarea>
       <p id="biography-hint" class="form-hint">最多5000个字符，可分行填写。</p>
-      <div class="actions">
+      </fieldset><div class="actions form-actions">
         <button type="submit" :disabled="busy || disabled || conflict">{{ busy ? '处理中…' : '保存资料' }}</button>
         <button type="button" class="secondary" :disabled="busy" @click="cancelEditing">取消编辑</button>
       </div>

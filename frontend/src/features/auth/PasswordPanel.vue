@@ -29,7 +29,7 @@ async function submit() {
 <template>
   <section class="password-panel">
     <button class="secondary" :disabled="busy || disabled" @click="opened = !opened">{{ token ? '设置新密码' : signedIn ? '修改密码' : '忘记密码' }}</button>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <form v-if="opened" @submit.prevent="submit"><fieldset :disabled="busy || disabled">
       <legend>{{ token ? '通过邮件重置密码' : signedIn ? '修改个人密码' : '申请密码重置邮件' }}</legend>
       <template v-if="token || signedIn">

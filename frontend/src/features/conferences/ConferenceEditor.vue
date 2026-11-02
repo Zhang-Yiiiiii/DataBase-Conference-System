@@ -63,17 +63,16 @@ onMounted(() => submit(true))
 <template>
   <form class="conference-editor" aria-label="编辑会议基本资料" :aria-busy="busy" @submit.prevent="submit()">
     <h3>编辑会议基本资料</h3>
-    <p class="form-hint">会议编号：{{ conferenceId }}</p>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <template v-if="etag">
-      <template v-for="[key, label] in fields" :key="key">
-        <label :for="`conference-edit-${key}`">{{ label }}{{ key === 'name' ? '（必填）' : '' }}</label>
+      <fieldset v-for="group in [{ title: '会议与征文', keys: ['name', 'introduction', 'call_for_papers', 'writing_requirements'] }, { title: '参会指引', keys: ['venue', 'accommodation_info', 'transport_info'] }]" :key="group.title" class="form-section"><legend>{{ group.title }}</legend><template v-for="[key, label] in fields.filter(([key]) => group.keys.includes(key))" :key="key">
+        <label :for="`conference-edit-${key}`">{{ label }}{{ ['name','introduction','call_for_papers','writing_requirements','venue'].includes(key) ? '（发布必填）' : '（选填）' }}</label>
         <input v-if="key === 'name' || key === 'venue'" :id="`conference-edit-${key}`" v-model="form[key]" :required="key === 'name'" :disabled="busy" />
         <textarea v-else :id="`conference-edit-${key}`" v-model="form[key]" :disabled="busy" rows="4"></textarea>
-      </template>
+      </template></fieldset>
     </template>
-    <div class="actions">
+    <div class="actions form-actions">
       <button v-if="etag" :disabled="busy || conflict">保存资料</button>
       <button v-if="conflict || !etag" type="button" class="secondary" :disabled="busy" @click="submit(true)">加载最新资料</button>
       <button type="button" class="secondary" :disabled="busy" @click="emit('close')">关闭编辑</button>

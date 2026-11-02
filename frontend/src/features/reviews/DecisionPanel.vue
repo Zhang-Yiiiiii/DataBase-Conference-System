@@ -40,7 +40,7 @@ watch(() => props.disabled,disabled => { if (!disabled && !started) { started = 
 </script>
 <template>
   <section class="decision" aria-label="录用决定">
-    <div class="refresh-heading"><h4>录用决定</h4><RefreshButton label="刷新结果" :busy="busy" :disabled="busy || disabled" @click="reload" /></div><p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <div class="refresh-heading"><h4>录用决定</h4><RefreshButton label="刷新结果" :busy="busy" :disabled="busy || disabled" @click="reload" /></div><p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
 
     <template v-if="state">
       <p v-if="state.decision"><strong>{{ state.decision.decision === 'accept' ? '录用' : '未录用' }}</strong> · {{ state.decision.published_at ? '已发布' : '已确认，尚未发布' }}</p>

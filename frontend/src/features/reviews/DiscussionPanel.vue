@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction } from '../../components/confirmation.js'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
 import { getDiscussion, postReply } from '../../api/reviews.js'
@@ -32,8 +33,8 @@ async function run(send = false, page = 1) {
   } finally { busy.value = false; emit('busy', false) }
 }
 
-function close() {
-  if (content.value.trim() && !window.confirm('回复尚未发表，确认关闭？')) return
+async function close() {
+  if (content.value.trim() && !await confirmAction('回复尚未发表，确认关闭？')) return
   emit('close')
 }
 
@@ -48,7 +49,7 @@ watch(() => props.disabled, disabled => {
 <template>
   <section class="discussion" aria-label="初审意见与讨论" :aria-busy="busy">
     <div class="refresh-heading"><h4>初审意见与讨论</h4><RefreshButton label="刷新讨论" :busy="busy" :disabled="busy || disabled" @click="run(false, discussion ? Math.max(1, Math.ceil(discussion.total / 20)) : 1)" /></div>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <div v-if="showClose" class="actions"><button class="secondary" :disabled="busy || disabled" @click="close">关闭讨论</button></div>
     <template v-if="discussion">
       <h5>审稿人 {{ discussion.review.anonymous_code }}</h5>

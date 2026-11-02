@@ -39,7 +39,7 @@ onMounted(() => run())
       <label>报名状态<select v-model="status" :disabled="busy"><option value="">全部</option><option value="active">有效</option><option value="cancelled">已取消</option></select></label>
       <button :disabled="busy" @click="run()">查询</button><button class="secondary" :disabled="busy" @click="run(1, true)">导出当前查询名单</button>
       <p>有效报名 {{ result.active_count }} 人 · 当前筛选 {{ result.total }} 条</p>
-      <div class="table-wrap"><table><thead><tr><th>姓名</th><th>邮箱 / 电话</th><th>单位</th><th>参会日期</th><th>状态</th><th>操作</th></tr></thead>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="数据表格"><table><thead><tr><th>姓名</th><th>邮箱 / 电话</th><th>单位</th><th>参会日期</th><th>状态</th><th>操作</th></tr></thead>
         <tbody><tr v-for="item in result.items" :key="item.user_id"><td>{{ item.name }}</td><td>{{ item.email }}<br />{{ item.phone }}</td><td>{{ item.institution }}<br />{{ item.department }}</td><td>{{ item.attendance_start_date }}<br />{{ item.attendance_end_date }}</td><td>{{ item.status === 'active' ? '有效' : '已取消' }}</td><td><button class="secondary" :disabled="busy" @click="editing = item.user_id">查看与代改</button></td></tr></tbody>
       </table></div>
       <p v-if="!result.total">没有符合条件的报名。</p>

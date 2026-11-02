@@ -79,7 +79,7 @@ watch(() => props.disabled, disabled => {
 <template>
   <section class="deadline-editor" aria-label="补交与单篇例外期限" :aria-busy="busy">
     <div class="refresh-heading"><h4>补交与单篇例外期限</h4><RefreshButton label="重新加载期限" :busy="busy" :disabled="busy || disabled" @click="load(true)" /></div>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
 
     <template v-if="state">
       <p>论文 {{ state.paper_number }}。以下输入均为北京时间，例外值留空表示沿用会议默认时间。</p>
@@ -98,7 +98,7 @@ watch(() => props.disabled, disabled => {
             <small>会议默认：{{ formatTime(state.defaults[field]) }}</small>
           </label>
           <p>作者回复至少留48小时，复评至少留24小时；结果发布不早于复评截止，定稿截止晚于结果发布。</p>
-          <div class="table-scroll"><table><thead><tr><th>阶段</th><th>当前生效</th><th>保存后生效</th></tr></thead><tbody><tr v-for="[field,label] in fields" :key="field"><td>{{ label }}</td><td>{{ formatTime(state.effective[field]) }}</td><td>{{ formatTime(proposed[field]) }}</td></tr></tbody></table></div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="数据表格"><table><thead><tr><th>阶段</th><th>当前生效</th><th>保存后生效</th></tr></thead><tbody><tr v-for="[field,label] in fields" :key="field"><td>{{ label }}</td><td>{{ formatTime(state.effective[field]) }}</td><td>{{ formatTime(proposed[field]) }}</td></tr></tbody></table></div>
           <button>{{ taskId ? '保存补交及后续期限' : '保存单篇期限' }}</button>
         </fieldset>
       </form>

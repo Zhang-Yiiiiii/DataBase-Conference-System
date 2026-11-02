@@ -35,7 +35,7 @@ onMounted(() => run())
   <section aria-label="专家个人资料">
     <div class="refresh-heading"><h4>编辑专家个人资料</h4><RefreshButton label="重新加载资料" :busy="busy" :disabled="busy" @click="run()" /></div>
     <p class="form-hint">修改将同步到该专家的个人资料及其他会议。</p>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <div class="actions"><button class="secondary" :disabled="busy" @click="emit('close')">关闭编辑</button></div>
     <form v-if="form" @submit.prevent="run('save')"><fieldset :disabled="busy">
       <p>账号邮箱：{{ profile.email }}</p>

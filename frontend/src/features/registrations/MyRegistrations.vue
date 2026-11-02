@@ -33,17 +33,17 @@ onMounted(async () => { await load(); await load('public'); if (props.conference
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <template v-if="!editing">
       <div class="refresh-heading"><label for="registration-conference">选择公开会议</label><RefreshButton label="刷新会议" :busy="busy" :disabled="busy || disabled" @click="load('public', conferences.page)" /></div><select id="registration-conference" v-model="chosen" :disabled="busy || disabled"><option value="">请选择会议</option><option v-for="item in conferences.items" :key="item.id" :value="item.id">{{ item.name }}</option></select>
-      <button :disabled="busy || disabled || !chosen" @click="editing = chosen">查看报名表</button>
-      <button class="secondary" :disabled="busy || disabled || conferences.page <= 1" @click="load('public', conferences.page - 1)">上一页会议</button>
-      <button class="secondary" :disabled="busy || disabled || conferences.page * 10 >= conferences.total" @click="load('public', conferences.page + 1)">下一页会议</button>
+      <div class="actions"><button :disabled="busy || disabled || !chosen" @click="editing = chosen">查看报名表</button>
+      <button v-if="conferences.total > 10" class="secondary" :disabled="busy || disabled || conferences.page <= 1" @click="load('public', conferences.page - 1)">上一页会议</button>
+      <button v-if="conferences.total > 10" class="secondary" :disabled="busy || disabled || conferences.page * 10 >= conferences.total" @click="load('public', conferences.page + 1)">下一页会议</button></div>
 
       <div class="refresh-heading"><h3>已有报名</h3><RefreshButton label="刷新报名" :busy="busy" :disabled="busy || disabled" @click="load('mine', registrations.page)" /></div>
       <ul><li v-for="item in registrations.items" :key="item.conference_id">{{ item.conference_name }} · {{ item.status === 'active' ? '有效' : '已取消' }} · {{ item.attendance_start_date }} 至 {{ item.attendance_end_date }}
         <button class="secondary" :disabled="busy || disabled" @click="editing = item.conference_id">查看与修改</button>
       </li></ul><p v-if="!registrations.total">暂无参会报名。</p>
-      <p>共 {{ registrations.total }} 条 · 第 {{ registrations.page }} 页</p>
+      <div v-if="registrations.total > 10" class="actions"><span>共 {{ registrations.total }} 条 · 第 {{ registrations.page }} 页</span>
       <button class="secondary" :disabled="busy || disabled || registrations.page <= 1" @click="load('mine', registrations.page - 1)">上一页</button>
-      <button class="secondary" :disabled="busy || disabled || registrations.page * 10 >= registrations.total" @click="load('mine', registrations.page + 1)">下一页</button>
+      <button class="secondary" :disabled="busy || disabled || registrations.page * 10 >= registrations.total" @click="load('mine', registrations.page + 1)">下一页</button></div>
     </template>
     <RegistrationEditor v-if="editing" :key="editing" :conference-id="editing" :profile="profile" @busy="setBusy" @close="close" @session-expired="emit('session-expired')" />
   </section>

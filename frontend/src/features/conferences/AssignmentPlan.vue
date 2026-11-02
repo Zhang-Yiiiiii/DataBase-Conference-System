@@ -61,7 +61,7 @@ onMounted(() => run())
 <template>
   <section class="assignment-plan" aria-label="评审分配方案" :aria-busy="busy">
     <div class="refresh-heading"><h3>评审分配方案</h3><RefreshButton label="刷新方案" :busy="busy" :disabled="busy" @click="run()" /></div>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <div class="actions"><button class="secondary" :disabled="busy" @click="emit('close')">关闭</button></div>
     <template v-if="plan">
       <p>符合送审条件 {{ plan.eligible_paper_count }} 篇 · 每篇需要 {{ plan.target_review_count }} 位审稿人 · 缺额合计 {{ missing }} 人次</p>

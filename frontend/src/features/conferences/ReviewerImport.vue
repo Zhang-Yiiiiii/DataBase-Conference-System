@@ -59,7 +59,7 @@ function confirm() {
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <template v-if="result">
       <p>{{ confirmed ? '导入结果' : '预检结果（尚未保存）' }}：新建 {{ result.created }}，关联 {{ result.linked }}，跳过 {{ result.rows.filter(row => row.action === 'skipped').length }}，失败 {{ result.rows.filter(row => !row.valid).length }}。</p>
-      <div class="table-scroll"><table><thead><tr><th>记录号</th><th>邮箱</th><th>姓名</th><th>处理</th><th>原因</th></tr></thead>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="数据表格"><table><thead><tr><th>记录号</th><th>邮箱</th><th>姓名</th><th>处理</th><th>原因</th></tr></thead>
         <tbody><tr v-for="row in result.rows" :key="row.row_number"><td>{{ row.row_number }}</td><td>{{ row.values.email }}</td><td>{{ row.values.name }}</td><td>{{ labels[row.action] }}</td><td>{{ row.errors.join('；') }}</td></tr></tbody>
       </table></div>
       <button v-if="!confirmed" :disabled="busy || disabled || !validRows.length" @click="confirm">确认导入 {{ validRows.length }} 条有效记录</button>

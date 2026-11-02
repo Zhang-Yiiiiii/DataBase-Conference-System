@@ -1,6 +1,6 @@
 <script setup>
 import RefreshButton from '../../components/RefreshButton.vue'
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { listReviewTasks, getReviewPaper, reviewFileUrl, listNotifications, readNotification } from '../../api/reviews.js'
 import InitialReviewEditor from './InitialReviewEditor.vue'
 import ReassessmentEditor from './ReassessmentEditor.vue'
@@ -23,6 +23,24 @@ function reassessmentUpdated(taskId) {
   if (task) task.reassessment_submitted = true
 }
 const discussionTask = ref(null)
+const workspace = ref(null)
+let pendingScroll = ''
+// 打开评价表或论文后定位到内容，避免在长任务列表下面寻找。
+watch([initialTask, discussionTask, reassessmentTask, selected], async (values, previous) => {
+  const selectors = ['.initial-editor', '.discussion', '.reassessment', '.paper-detail']
+  const changed = values.findIndex((value, index) => value && value !== previous[index])
+  if (changed < 0) return
+  pendingScroll = selectors[changed]
+  await nextTick()
+  workspace.value?.querySelector(pendingScroll)?.scrollIntoView({ block: 'start' })
+})
+// 评价表异步加载后高度才确定，再定位一次，使标题出现在视野顶部。
+watch(() => props.disabled, async disabled => {
+  if (disabled || !pendingScroll) return
+  await nextTick()
+  workspace.value?.querySelector(pendingScroll)?.scrollIntoView({ block: 'start' })
+  pendingScroll = ''
+})
 
 function reviewUpdated(result) {
   const task = tasks.value.items.find(item => item.id === result.taskId)
@@ -84,7 +102,7 @@ watch(() => props.disabled, disabled => {
 </script>
 
 <template>
-  <section class="review-workspace" aria-label="评审工作台" :aria-busy="busy">
+  <section ref="workspace" class="review-workspace" aria-label="评审工作台" :aria-busy="busy">
     <p class="breadcrumb"><a href="#home">首页</a> / {{ messagesOnly ? '站内消息' : '审稿工作台' }}</p>
     <template v-if="!messagesOnly">
     <div class="refresh-heading"><h2>{{ tasks.items[0]?.conference_name && conferenceId ? tasks.items[0].conference_name : '我的评审任务' }}</h2><RefreshButton label="刷新任务" :busy="busy" :disabled="busy || disabled" @click="loadTasks(tasks.page)" /></div>
@@ -96,12 +114,11 @@ watch(() => props.disabled, disabled => {
         <div class="task-top"><strong>{{ task.paper_number }} · {{ task.title_zh }}</strong><span>{{ task.stopped ? '已停止' : '已开放' }}</span></div>
         <p>{{ task.conference_name }} · 审稿代号 {{ task.anonymous_code }}</p>
         <p>初审截止：{{ formatTime(task.due_at) }}</p>
-        <p>初审状态：{{ reviewStatusLabels[task.review_status] }}</p>
-        <p>复评状态：{{ task.reassessment_submitted ? '已提交' : '未提交' }}</p>
-        <button class="secondary" :disabled="busy || disabled || !!reassessmentTask" @click="reassessmentTask = task.id">填写 / 查看复评</button>
+        <p class="form-hint">初审：{{ reviewStatusLabels[task.review_status] }} · 复评：{{ task.reassessment_submitted ? '已提交' : '未提交' }}</p>
         <button class="secondary" :disabled="busy || disabled || task.stopped" @click="openPaper(task.id)">查看论文</button>
         <button class="secondary" :disabled="busy || disabled || !!initialTask" @click="initialTask = task.id">填写 / 查看初审</button>
         <button class="secondary" :disabled="busy || disabled || !!discussionTask || task.review_status !== 'submitted'" @click="discussionTask = task.id">查看讨论</button>
+        <button class="secondary" :disabled="busy || disabled || !!reassessmentTask" @click="reassessmentTask = task.id">填写 / 查看复评</button>
       </li>
     </ul>
     <div v-if="tasks.total" class="actions">

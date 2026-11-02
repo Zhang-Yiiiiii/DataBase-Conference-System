@@ -3,6 +3,7 @@ import RefreshButton from '../../components/RefreshButton.vue'
 import { computed, ref, watch } from 'vue'
 import { confirmAction } from '../../components/confirmation.js'
 import { request } from '../../api/client.js'
+import { getPublication } from '../../api/portal'
 import { listMyConferences, getConferenceDetails } from '../../api/conferences'
 import ConferenceEditor from './ConferenceEditor.vue'
 import ConferenceTimelineEditor from './ConferenceTimelineEditor.vue'
@@ -85,7 +86,11 @@ async function load(targetPage = 1) {
 async function showOverview(conferenceId) {
   loading.value = true; error.value = ''
   try {
-    overview.value = await request(`/manage/conferences/${conferenceId}/overview`)
+    const [stats, status] = await Promise.all([
+      request(`/manage/conferences/${conferenceId}/overview`), getPublication(conferenceId),
+    ])
+    overview.value = stats
+    publication.value = status.data
     overviewId.value = conferenceId
   } catch (failure) { error.value = failure.message; if (failure.status === 401) emit('session-expired') }
   finally { loading.value = false }
@@ -97,10 +102,28 @@ const modules = [
   ['content', '公告与资料'], ['mail', '邮件状态'], ['editing', '会议资料'],
   ['timeline', '时间线'], ['publication', '单位与发布'],
 ]
+const moduleGroups = [
+  { title: '会议概况', names: ['overview'] },
+  { title: '会议设置', names: ['editing', 'timeline', 'publication'] },
+  { title: '投稿与评审', names: ['papers', 'reviewers', 'assignment'] },
+  { title: '会议内容', names: ['program', 'schedule', 'content'] },
+  { title: '参会与通知', names: ['registrations', 'mail'] },
+]
+const publication = ref(null)
 const activeModule = ref('')
+const activeTitle = computed(() => modules.find(([key]) => key === activeModule.value)?.[1] || '')
+
+// 缺失项直接跳到对应栏目；各表单仍使用原来的保存和版本检查。
+function requirementModule(label) {
+  if (['会议介绍', '征文说明', '论文写作要求', '会议地点'].includes(label)) return 'editing'
+  return label === '主办单位' ? 'publication' : 'timeline'
+}
+
+function closeModule() { openModule('overview', false) }
 /** 一次只显示一个管理模块，切换前提醒保存当前表单。 */
-async function openModule(name) {
-  if (activeModule.value && !await confirmAction('切换管理模块？请确认当前修改已经保存。')) return
+async function openModule(name, confirm = true) {
+  if (name === activeModule.value) return
+  if (confirm && activeModule.value && activeModule.value !== 'overview' && !await confirmAction('切换管理模块？请确认当前修改已经保存。')) return
   for (const field of [editingId, timelineId, publicationId, reviewersId, assignmentId, papersId, registrationsId, scheduleId, programId, contentId, mailId]) field.value = ''
   overview.value = null
   activeModule.value = name
@@ -111,7 +134,10 @@ async function openModule(name) {
 }
 
 // 初次显示及创建会议成功后，重新读取第一页
-watch(() => props.refreshKey, () => load(), { immediate: true })
+watch(() => props.refreshKey, async () => {
+  await load()
+  if (props.conferenceId && items.value.length) await openModule('overview', false)
+}, { immediate: true })
 </script>
 
 <template>
@@ -129,36 +155,53 @@ watch(() => props.refreshKey, () => load(), { immediate: true })
       <div v-if="total > 10" class="actions"><button class="secondary" :disabled="disabled || loading || page <= 1" @click="load(page - 1)">上一页</button><span>第 {{ page }} / {{ pages }} 页</span><button class="secondary" :disabled="disabled || loading || page >= pages" @click="load(page + 1)">下一页</button></div>
     </template>
     <template v-else-if="items.length">
-      <p><a :href="`#conference/${conferenceId}`">查看公开门户</a> · {{ items[0].is_published ? '已发布' : '未发布' }}</p>
-      <nav class="module-tabs" aria-label="会议管理模块"><button v-for="[name, label] in modules" :key="name" :class="{ active: activeModule === name }" :disabled="disabled || loading" @click="openModule(name)">{{ label }}</button></nav>
-      <p v-if="!activeModule" class="empty-state">选择上方模块开始管理会议。</p>
-    </template>
+      <p><a v-if="items[0].is_published" :href="`#conference/${conferenceId}`">查看公开门户 · </a> {{ items[0].is_published ? '已发布' : '未发布' }}</p>
+      </template>
+    <div v-if="conferenceId && items.length" class="management-layout">
+      <nav class="management-nav" aria-label="会议管理模块">
+        <div v-for="group in moduleGroups" :key="group.title">
+          <p>{{ group.title }}</p>
+          <template v-for="[name, label] in modules" :key="name"><button v-if="group.names.includes(name)" :class="{ active: activeModule === name }" :aria-current="activeModule === name ? 'page' : undefined" :disabled="disabled || loading" @click="openModule(name)">{{ label }}</button></template>
+        </div>
+      </nav>
+      <div class="management-content" :aria-label="activeTitle">
+      <p v-if="!activeModule" class="empty-state">请选择管理栏目。</p>
     <section v-if="overview" class="overview" aria-label="会议阶段与待办">
-      <div class="refresh-heading"><h3>{{ items.find(item => item.id === overviewId)?.name }} · {{ overview.phase }}</h3><RefreshButton label="刷新统计" :busy="loading" :disabled="loading || disabled" @click="showOverview(overviewId)" /></div>
-      <p>论文 {{ overview.paper_count }} 篇 · 审稿分配缺额 {{ overview.assignment_shortage }} 个 · 待提交初审 {{ overview.initial_reviews_pending }} 份</p>
-      <p>待检查定稿 {{ overview.finals_pending }} 份 · 有效报名 {{ overview.registration_count }} 人 · 待关注邮件 {{ overview.mail_attention }} 封</p>
+      <div class="refresh-heading"><h3>阶段与待办 · {{ overview.phase }}</h3><RefreshButton label="刷新统计" :busy="loading" :disabled="loading || disabled" @click="showOverview(overviewId)" /></div>
+      <ul class="overview-tasks">
+        <li v-for="[label, count, target] in [['论文', overview.paper_count, 'papers'], ['审稿分配缺额', overview.assignment_shortage, 'assignment'], ['待提交初审', overview.initial_reviews_pending, 'papers'], ['待检查定稿', overview.finals_pending, 'papers'], ['有效报名', overview.registration_count, 'registrations'], ['待关注邮件', overview.mail_attention, 'mail']]" :key="label"><button :disabled="disabled || loading" @click="openModule(target)"><span>{{ label }}</span><strong>{{ count }}</strong><span aria-hidden="true">→</span></button></li>
+      </ul>
+      <section v-if="publication && !publication.is_published" class="publication-checklist" aria-label="会议发布清单">
+        <h4>发布准备</h4>
+        <p v-if="publication.missing_fields.length" class="form-hint">待补充 {{ publication.missing_fields.length }} 项</p>
+        <ul><li v-for="field in publication.missing_fields" :key="field"><button class="text-button" :disabled="disabled || loading" @click="openModule(requirementModule(field))">{{ field }} <span aria-hidden="true">→</span></button></li></ul>
+        <p v-if="!publication.missing_fields.length">必填资料已齐全。</p>
+        <button :disabled="disabled || loading" @click="openModule('publication')">{{ publication.missing_fields.length ? '单位与发布' : '前往发布' }}</button>
+      </section>
 
     </section>
     <ManagedPapers v-if="papersId" :key="papersId" :conference-id="papersId" @busy="setEditorBusy" @session-expired="emit('session-expired')" />
     <AssignmentPlan v-if="assignmentId" :key="assignmentId" :conference-id="assignmentId"
-      @close="assignmentId = ''" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
-    <PortalContentManager v-if="contentId" :key="contentId" :conference-id="contentId" @close="contentId = ''" @busy="setEditorBusy" @session-expired="emit('session-expired')" />
-    <MailTasks v-if="mailId" :key="mailId" :conference-id="mailId" @close="mailId = ''" @busy="setEditorBusy" @session-expired="emit('session-expired')" />
+      @close="closeModule" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
+    <PortalContentManager v-if="contentId" :key="contentId" :conference-id="contentId" @close="closeModule" @busy="setEditorBusy" @session-expired="emit('session-expired')" />
+    <MailTasks v-if="mailId" :key="mailId" :conference-id="mailId" @close="closeModule" @busy="setEditorBusy" @session-expired="emit('session-expired')" />
     <ProgramManager v-if="programId" :key="programId" :conference-id="programId"
-      @close="programId = ''" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
+      @close="closeModule" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
     <ScheduleManager v-if="scheduleId" :key="scheduleId" :conference-id="scheduleId"
-      @close="scheduleId = ''" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
+      @close="closeModule" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
     <ManagedRegistrations v-if="registrationsId" :key="registrationsId" :conference-id="registrationsId"
-      @close="registrationsId = ''" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
+      @close="closeModule" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
     <ConferenceEditor v-if="editingId" :key="editingId" :conference-id="editingId"
-      @close="editingId = ''" @updated="updateItem" @session-expired="emit('session-expired')"
+      @close="closeModule" @updated="updateItem" @session-expired="emit('session-expired')"
       @busy="setEditorBusy" />
     <ConferenceReviewers v-if="reviewersId" :key="reviewersId" :conference-id="reviewersId"
-      @close="reviewersId = ''" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
+      @close="closeModule" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
     <ConferenceTimelineEditor v-if="timelineId" :key="timelineId" :conference-id="timelineId"
-      @close="timelineId = ''" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
+      @close="closeModule" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
     <ConferencePublication v-if="publicationId" :key="publicationId" :conference-id="publicationId"
-      @close="publicationId = ''" @updated="updatePublication" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
+      @close="closeModule" @navigate="openModule" @updated="updatePublication" @session-expired="emit('session-expired')" @busy="setEditorBusy" />
+      </div>
+    </div>
   </section>
 </template>
 

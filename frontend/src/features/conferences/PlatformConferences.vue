@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction } from '../../components/confirmation.js'
 import { ref } from 'vue'
 import { request } from '../../api/client.js'
 import { searchUsers } from '../../api/conferences.js'
@@ -28,8 +29,8 @@ function save() {
     editing.value = null; await reload(result.value.page); emit('updated')
   })
 }
-function remove(item) {
-  if (!window.confirm(`确认删除“${item.name}”？仅空会议可以删除。`)) return
+async function remove(item) {
+  if (!await confirmAction(`确认删除“${item.name}”？仅空会议可以删除。`)) return
   run(async () => {
     await request(`/platform/conferences/${item.id}`, { method: 'DELETE', data: {}, headers: { 'If-Match': item.etag } })
     await reload(); emit('updated')

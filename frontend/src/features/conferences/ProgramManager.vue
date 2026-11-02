@@ -27,6 +27,7 @@ const emit = defineEmits(['close', 'busy', 'session-expired'])
 const topics = ref([]), talks = ref([]), guests = ref([])
 const busy = ref(false), error = ref(''), message = ref(''), tab = ref('topics'), search = ref('')
 const editing = ref(null), filename = ref(''), uploadKey = ref(0)
+const showForm = ref(false)
 const topic = reactive({ name: '', description: '', planned_talk_count: 0, is_published: false })
 const talk = reactive({ topic_id: '', speaker_id: '', title: '', description: '', slides_file_id: null, slides_public: false, is_published: false })
 const guest = reactive({ email: '', name: '', institution: '', department: '', gender: '', address: '', postal_code: '', homepage: '', biography: '', photo_file_id: null })
@@ -54,12 +55,14 @@ async function run(action) {
   finally { busy.value = false; emit('busy', false) }
 }
 function reset() {
+  showForm.value = false
   editing.value = null; filename.value = ''; uploadKey.value++; expertId.value = ''; guest.photo_file_id = null
   Object.assign(topic, { name: '', description: '', planned_talk_count: 0, is_published: false })
   Object.assign(talk, { topic_id: '', speaker_id: '', title: '', description: '', slides_file_id: null, slides_public: false, is_published: false })
 }
 function edit(item) {
   reset(); editing.value = item
+  showForm.value = true
   const form = tab.value === 'topics' ? topic : talk
   for (const key of Object.keys(form)) form[key] = item[key] ?? (key === 'slides_file_id' ? null : '')
   filename.value = item.slides_name || ''
@@ -108,9 +111,10 @@ onMounted(() => run(reload))
 
     </nav>
     <p v-if="error" role="alert" class="form-error">{{ error }}</p>
-    <p v-if="message" role="status">{{ message }}</p>
+    <p v-if="message" class="form-notice" role="status">{{ message }}</p>
     <p class="form-hint">报告时间和地点请在“会议日程”中设置。</p>
-    <form @submit.prevent="save">
+    <div class="actions"><button :disabled="busy" @click="reset(); showForm = true">新增{{ tab === 'topics' ? '专题' : tab === 'talks' ? '报告' : '嘉宾' }}</button></div>
+    <form v-if="showForm" @submit.prevent="save">
       <fieldset :disabled="busy">
         <legend>{{ editing ? '编辑' : '新增' }}{{ tab === 'topics' ? '专题' : tab === 'talks' ? '报告' : '嘉宾' }}</legend>
         <template v-if="tab === 'topics'">

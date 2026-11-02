@@ -69,7 +69,7 @@ watch(() => props.disabled, disabled => {
   <section class="initial-editor" aria-label="初审表" :aria-busy="busy">
     <div class="refresh-heading"><h4>初审评价表</h4><RefreshButton label="重新加载" :busy="busy" :disabled="busy || disabled" @click="load(true)" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-    <p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <div class="actions">
 
       <button class="secondary" :disabled="busy || disabled" @click="close">关闭初审表</button>
@@ -81,14 +81,14 @@ watch(() => props.disabled, disabled => {
       <form @submit.prevent="save(true)">
         <fieldset :disabled="busy || disabled || !state.can_edit">
           <legend>评价与建议</legend>
-          <label v-for="[key, title, options] in reviewDimensions" :key="key" class="dimension">
+          <div class="review-grid"><label v-for="[key, title, options] in reviewDimensions" :key="key" class="dimension">
             {{ title }}
             <select v-model="form[key]"><option :value="null">请选择</option><option v-for="(option,index) in options" :key="index" :value="index + 1">{{ option }}</option></select>
           </label>
           <label class="dimension">录用建议
             <select v-model="form.recommendation" @change="changeRecommendation"><option :value="null">请选择</option><option v-for="[value,label] in recommendations" :key="value" :value="value">{{ label }}</option></select>
           </label>
-          <fieldset v-if="rejected"><legend>拒绝原因（至少一项）</legend>
+          </div><fieldset v-if="rejected"><legend>拒绝原因（至少一项）</legend>
             <label v-for="[key,label] in rejectionReasons" :key="key" class="reason"><input v-model="form[key]" type="checkbox" />{{ label }}</label>
           </fieldset>
           <label class="dimension">详细意见<textarea v-model="form.comments" rows="8" maxlength="20000" /></label>
