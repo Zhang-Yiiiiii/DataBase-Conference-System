@@ -211,7 +211,7 @@ onUnmounted(() => clearInterval(clockTimer))
 
 <template>
   <section v-show="!publicPage" class="account-panel" aria-label="账号与个人资料" :aria-busy="loading">
-    <PasswordPanel v-if="(!session || !session.must_change_password) && ['login', 'profile'].includes(page)" :signed-in="!!session" :disabled="loading" @busy="setEditorBusy" @changed="resetSession" />
+    <PasswordPanel v-if="!session && ['login', 'profile'].includes(page)" :disabled="loading" @busy="setEditorBusy" @changed="resetSession" />
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <form v-if="!session" @submit.prevent="mode === 'login' ? login() : requestInitialPassword()">
@@ -273,7 +273,9 @@ onUnmounted(() => clearInterval(clockTimer))
       </dl>
       <button v-else :disabled="loading" @click="run(loadProfile)">重新加载资料</button>
       <ProfileEditor v-if="profile" :profile="profile" :etag="profileEtag" :disabled="loading"
-        @updated="updateProfile" @session-expired="sessionExpired" @busy="setEditorBusy" />
+        @updated="updateProfile" @session-expired="sessionExpired" @busy="setEditorBusy">
+        <template #account-actions><PasswordPanel signed-in inline :disabled="loading" @busy="setEditorBusy" @changed="resetSession" /></template>
+      </ProfileEditor>
       </template>
       <MyPapers v-if="profile && page === 'papers'" :conference-id="conferenceId" :key="`${session.user_id}-${conferenceId}`" :profile="profile" :disabled="loading"
         @session-expired="sessionExpired" @busy="setEditorBusy" />

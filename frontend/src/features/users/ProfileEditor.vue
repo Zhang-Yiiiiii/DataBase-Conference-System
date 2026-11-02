@@ -153,7 +153,10 @@ async function submit(reload = false) {
 
 <template>
   <div class="profile-editor">
-    <button v-if="!editing" type="button" :disabled="disabled" @click="startEditing">编辑个人资料</button>
+    <div v-if="!editing" class="actions">
+      <button type="button" :disabled="disabled" @click="startEditing">编辑个人资料</button>
+      <slot name="account-actions" />
+    </div>
     <form v-else aria-label="编辑个人资料" :aria-busy="busy" @submit.prevent="submit()">
       <h3>编辑个人资料</h3>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>

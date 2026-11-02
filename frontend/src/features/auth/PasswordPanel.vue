@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { request } from '../../api/client.js'
-const props = defineProps({ signedIn: Boolean, disabled: Boolean })
+const props = defineProps({ signedIn: Boolean, disabled: Boolean, inline: Boolean })
 const emit = defineEmits(['busy', 'changed'])
 // 令牌只留在组件内存，立即从地址栏移除，避免后续页面带着链接令牌。
 const token = ref(new URLSearchParams(window.location.hash.slice(1)).get('reset_token') || '')
@@ -27,7 +27,7 @@ async function submit() {
 }
 </script>
 <template>
-  <section class="password-panel">
+  <section class="password-panel" :class="{ 'inline-panel': inline }">
     <button class="secondary" :disabled="busy || disabled" @click="opened = !opened">{{ token ? '设置新密码' : signedIn ? '修改密码' : '忘记密码' }}</button>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <form v-if="opened" @submit.prevent="submit"><fieldset :disabled="busy || disabled">
@@ -44,4 +44,7 @@ async function submit() {
 </template>
 <style scoped>
 .password-panel { margin-bottom:20px; } fieldset { border:0; padding:12px 0; display:grid; gap:12px; } label { display:grid; gap:6px; }
+/* 个人资料页中按钮并排，展开的密码表单单独占一行。 */
+.inline-panel { display: contents; }
+.inline-panel > form, .inline-panel > p { flex-basis: 100%; }
 </style>
