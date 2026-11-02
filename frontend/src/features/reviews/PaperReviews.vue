@@ -43,8 +43,15 @@ watch(() => props.disabled, disabled => {
       <p>{{ result.paper_number }} · {{ conferenceId ? '已提交' : '已开放' }} {{ result.received_count }} / 应收 {{ result.expected_count }} 份意见</p>
       <p>回复开始：{{ new Date(result.starts_at).toLocaleString() }} · 截止：{{ new Date(result.due_at).toLocaleString() }}</p>
       <p v-if="!result.items.length">暂无可查看的初审意见。</p>
-      <ul><li v-for="review in result.items" :key="review.task_id">审稿人 {{ review.anonymous_code }} · {{ review.published_at ? '已发布' : '尚未发布' }} <button class="secondary" :aria-expanded="selected === review.task_id" :disabled="busy || disabled || (!!selected && selected !== review.task_id)" @click="toggleDiscussion(review.task_id)">{{ selected === review.task_id ? '收起意见与讨论' : '展开意见与讨论' }}</button></li></ul>
+      <ul><li v-for="review in result.items" :key="review.task_id">审稿人 {{ review.anonymous_code }} · {{ review.published_at ? '已发布' : '尚未发布' }} <button type="button" class="discussion-toggle" :aria-expanded="selected === review.task_id" :disabled="busy || disabled || (!!selected && selected !== review.task_id)" @click="toggleDiscussion(review.task_id)"><span class="triangle" :class="{ expanded: selected === review.task_id }" aria-hidden="true"></span>{{ selected === review.task_id ? '收起' : '展开' }}</button></li></ul>
     </template>
     <DiscussionPanel v-if="selected" ref="discussionPanel" :key="selected" :task-id="selected" :show-close="false" :disabled="busy || disabled" @busy="emit('busy',$event)" @session-expired="emit('session-expired')" @close="selected = null" />
   </section>
 </template>
+
+<style scoped>
+.discussion-toggle { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 2px 0; border: 0; border-radius: 0; background: transparent; color: var(--link); font-size: .875rem; vertical-align: baseline; }
+.discussion-toggle:hover { background: transparent; color: var(--accent); }
+.triangle { width: 0; height: 0; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid currentColor; }
+.triangle.expanded { transform: rotate(90deg); }
+</style>
