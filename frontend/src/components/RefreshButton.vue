@@ -30,6 +30,6 @@ onBeforeUnmount(() => clearTimeout(rotationTimer))
 .refresh-icon { display: block; width: 18px; height: 18px; opacity: .65; }
 .refresh-button:hover .refresh-icon { opacity: 1; }
 .spinning { animation: refresh-spin .65s linear infinite; }
-@keyframes refresh-spin { to { transform: rotate(360deg); } }
+@keyframes refresh-spin { to { transform: rotate(-360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinning { animation: none; } }
 </style>
