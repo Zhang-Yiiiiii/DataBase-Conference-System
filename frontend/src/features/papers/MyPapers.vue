@@ -4,6 +4,7 @@ import { listMyPapers, getMyPaper, deletePaper, withdrawPaper } from '../../api/
 import { listPublicConferences, getPublicConference } from '../../api/portal.js'
 import PaperRegistration from './PaperRegistration.vue'
 import PaperDetail from './PaperDetail.vue'
+import PaperHeading from './PaperHeading.vue'
 import PaperReviews from '../reviews/PaperReviews.vue'
 import DecisionPanel from '../reviews/DecisionPanel.vue'
 import PaperListRow from './PaperListRow.vue'
@@ -163,13 +164,13 @@ watch(() => props.disabled, disabled => {
       </template>
       <p v-if="detail"><button class="text-button" :disabled="busy || disabled" @click="detail = null; closing = ''">← 返回论文列表</button></p>
       <template v-if="detail">
-        <h2 v-if="detailTab !== 'overview'" class="conference-heading">{{ detail.title_zh }}</h2>
+        <PaperHeading :paper="detail" />
         <nav class="module-tabs detail-tabs" aria-label="论文栏目">
           <button v-for="[value, label] in [['overview', '论文详情'], ['reviews', '评审与讨论'], ['decision', '录用与定稿']]" :key="value" :class="{ active: detailTab === value }" :aria-current="detailTab === value ? 'page' : undefined" :disabled="busy || disabled" @click="detailTab = value; closing = ''">{{ label }}</button>
         </nav>
       </template>
       <!-- 切换栏目只隐藏组件，保留讨论输入和定稿表单；返回列表时再卸载。 -->
-      <PaperDetail v-if="detail" v-show="detailTab === 'overview'" :key="detail.id" :paper="detail" />
+      <PaperDetail v-if="detail" v-show="detailTab === 'overview'" :key="detail.id" :paper="detail" :show-heading="false" />
       <DecisionPanel v-if="detail" v-show="detailTab === 'decision'" :key="detail.id" :paper-id="detail.id" :disabled="busy || disabled" @busy="setBusy" @session-expired="emit('session-expired')" />
       <PaperReviews v-if="detail" v-show="detailTab === 'reviews'" :key="detail.id" :paper-id="detail.id" :disabled="busy || disabled" @busy="setBusy" @session-expired="emit('session-expired')" />
       <div v-if="detail && detailTab === 'overview'" class="actions paper-actions">

@@ -1,7 +1,8 @@
 <script setup>
 import { ref, watch } from 'vue'
+import PaperHeading from './PaperHeading.vue'
 import { formatPaperDate, paperTypes } from './form.js'
-const props = defineProps({ paper: { type: Object, required: true } })
+const props = defineProps({ paper: { type: Object, required: true }, showHeading: { type: Boolean, default: true } })
 const language = ref('zh')
 watch(() => props.paper.id, () => { language.value = 'zh' })
 
@@ -13,10 +14,7 @@ function affiliationNumbers(author) {
 
 <template>
   <article class="paper-detail" aria-label="论文详情">
-    <header class="paper-heading">
-      <div><h2>{{ paper.title_zh }}</h2><p class="english-title">{{ paper.title_en }}</p></div>
-      <a v-if="paper.body_file" class="pdf-link" :href="`/api/files/${paper.body_file.id}/content`" target="_blank" rel="noopener" aria-label="预览正文 PDF">PDF ↗</a>
-    </header>
+    <PaperHeading v-if="showHeading" :paper="paper" />
     <p class="authors"><span v-for="author in paper.authors" :key="author.id">{{ author.name }}<sup>{{ affiliationNumbers(author) }}</sup></span></p>
     <div class="affiliations"><p v-for="(unit, index) in paper.affiliations" :key="unit.id"><sup>{{ index + 1 }}</sup> {{ unit.institution }} · {{ unit.department }}</p></div>
     <p class="metadata">{{ paper.paper_number }} · {{ paperTypes[paper.paper_type] }} · {{ paper.conference_name }}<br>登记 {{ formatPaperDate(paper.created_at) }} · 更新 {{ formatPaperDate(paper.updated_at) }}</p>
@@ -40,10 +38,6 @@ function affiliationNumbers(author) {
 
 <style scoped>
 .paper-detail { overflow-wrap: anywhere; line-height: 1.7; }
-.paper-heading { display: flex; align-items: flex-start; gap: 24px; justify-content: space-between; }
-h2 { color: #2c3a4a; font-size: 30px; margin: 0 0 8px; }
-.english-title { margin: 0; color: #73787b; font-size: 18px; }
-.pdf-link { flex-shrink: 0; border: 1px solid #3e6775; padding: 6px 10px; margin-top: 6px; font-weight: 600; }
 .authors { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 19px; margin: 18px 0 6px; }
 sup { font-size: 11px; margin-left: 3px; }
 .affiliations { color: #73787b; font-size: 14px; }
@@ -62,5 +56,4 @@ summary { color: #3e6775; cursor: pointer; }
 li { margin: 5px 0; }
 .deadlines { border-top: 1px solid #e3e3e3; color: #73787b; font-size: 13px; margin-top: 6px; padding-top: 10px; }
 .deadlines p { margin: 4px 0; }
-@media(max-width:600px) { h2 { font-size: 24px; }.paper-heading { gap: 12px; }.english-title { font-size: 16px; } }
 </style>
