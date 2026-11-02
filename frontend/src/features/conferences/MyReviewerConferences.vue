@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
 import { listReviewerConferences, getReviewerProfile, updateReviewerProfile } from '../../api/reviewers.js'
 
@@ -58,9 +59,9 @@ watch(() => props.disabled, disabled => {
 
 <template>
   <section class="reviewer-profile" aria-label="我的审稿会议" :aria-busy="busy">
-    <h3>我的审稿会议</h3>
+    <div class="refresh-heading"><h3>我的审稿会议</h3><RefreshButton label="刷新会议" :busy="busy" :disabled="busy || disabled" @click="load(result.page)" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
-    <button class="secondary" :disabled="busy || disabled" @click="load(result.page)">刷新会议</button>
+
     <ul><li v-for="conference in result.items" :key="conference.conference_id"><button class="secondary" :disabled="busy || disabled || !!selected" @click="select(conference)">{{ conference.conference_name }}</button></li></ul>
     <p v-if="!result.total">你尚未加入会议审稿人名单。</p>
     <div v-if="result.total" class="actions"><span>共 {{ result.total }} 场</span><button class="secondary" :disabled="busy || disabled || result.page <= 1" @click="load(result.page - 1)">上一页</button><button class="secondary" :disabled="busy || disabled || result.page * 10 >= result.total" @click="load(result.page + 1)">下一页</button></div>

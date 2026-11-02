@@ -75,6 +75,8 @@ p { line-height: 1.7; }
 .profile-fields dt { color: var(--muted); }
 .profile-fields dd { margin: 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .form-hint { color: var(--muted); font-size: 14px; line-height: 1.7; }
+.refresh-heading { display: flex; align-items: center; gap: 8px; margin: 18px 0 14px; }
+.refresh-heading > h2, .refresh-heading > h3, .refresh-heading > h4, .refresh-heading > label { margin: 0; min-width: 0; }
 .inline-help { margin: 10px 0; font-size: 14px; line-height: 1.7; }
 .inline-help > summary { color: var(--link); cursor: pointer; width: fit-content; }
 .inline-help > p { color: var(--muted); margin: 8px 0; max-width: 760px; }

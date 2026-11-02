@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
 import { myGuestConferences, joinReviewer } from '../../api/program.js'
 const props = defineProps({ disabled: Boolean, conferenceId: { type: String, default: '' } })
@@ -28,7 +29,7 @@ watch(() => props.disabled, disabled => {
 </script>
 <template>
   <section class="guest-conferences">
-    <h2>我的嘉宾会议</h2><button class="secondary" :disabled="busy || disabled" @click="load">刷新嘉宾会议</button>
+    <div class="refresh-heading"><h2>我的嘉宾会议</h2><RefreshButton label="刷新嘉宾会议" :busy="busy" :disabled="busy || disabled" @click="load" /></div>
     <p v-if="error" role="alert" class="form-error">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
     <p class="form-hint">嘉宾照片、简介及联系方式可在个人资料中修改。</p>
     <p v-if="!items.length">暂无嘉宾会议。</p>

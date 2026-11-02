@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, onMounted } from 'vue'
 import { confirmAction } from '../../components/confirmation.js'
 import { getRegistration, saveRegistration, cancelRegistration } from '../../api/registrations.js'
@@ -44,9 +45,9 @@ onMounted(() => run())
 
 <template>
   <section class="registration-editor" aria-label="参会报名表">
-    <h3>{{ state?.conference_name || '参会报名' }}</h3>
+    <div class="refresh-heading"><h3>{{ state?.conference_name || '参会报名' }}</h3><RefreshButton label="重新加载" :busy="busy" :disabled="busy" @click="reload" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
-    <div class="actions"><button class="secondary" :disabled="busy" @click="reload">重新加载</button><button class="secondary" :disabled="busy" @click="close">关闭</button></div>
+    <div class="actions"><button class="secondary" :disabled="busy" @click="close">关闭</button></div>
     <template v-if="state">
       <p>状态：{{ { not_registered: '尚未报名', active: '报名有效', cancelled: '已取消' }[state.state] }}</p>
       <p>会议日期：{{ state.conference_start_date }} 至 {{ state.conference_end_date }}</p>

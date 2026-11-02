@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
 import { getDiscussion, postReply } from '../../api/reviews.js'
 import { reviewDimensions, recommendations, rejectionReasons } from './initialForm.js'
@@ -43,9 +44,9 @@ watch(() => props.disabled, disabled => {
 
 <template>
   <section class="discussion" aria-label="初审意见与讨论" :aria-busy="busy">
-    <h4>初审意见与讨论</h4>
+    <div class="refresh-heading"><h4>初审意见与讨论</h4><RefreshButton label="刷新讨论" :busy="busy" :disabled="busy || disabled" @click="run(false, discussion ? Math.max(1, Math.ceil(discussion.total / 20)) : 1)" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
-    <div class="actions"><button class="secondary" :disabled="busy || disabled" @click="run(false, discussion ? Math.max(1, Math.ceil(discussion.total / 20)) : 1)">刷新讨论</button><button class="secondary" :disabled="busy || disabled" @click="close">关闭讨论</button></div>
+    <div class="actions"><button class="secondary" :disabled="busy || disabled" @click="close">关闭讨论</button></div>
     <template v-if="discussion">
       <h5>审稿人 {{ discussion.review.anonymous_code }}</h5>
       <p>{{ discussion.review.published_at ? '意见已发布' : '已提交，尚未向作者发布' }} · 回复截止：{{ new Date(discussion.due_at).toLocaleString() }}</p>

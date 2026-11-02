@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { computed, ref, watch } from 'vue'
 import { confirmAction } from '../../components/confirmation.js'
 import { getPaperDeadlines, savePaperDeadlines, extendReviewTask } from '../../api/reviews.js'
@@ -77,9 +78,9 @@ watch(() => props.disabled, disabled => {
 
 <template>
   <section class="deadline-editor" aria-label="补交与单篇例外期限" :aria-busy="busy">
-    <h4>补交与单篇例外期限</h4>
+    <div class="refresh-heading"><h4>补交与单篇例外期限</h4><RefreshButton label="重新加载期限" :busy="busy" :disabled="busy || disabled" @click="load(true)" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
-    <button class="secondary" :disabled="busy || disabled" @click="load(true)">重新加载期限</button>
+
     <template v-if="state">
       <p>论文 {{ state.paper_number }}。以下输入均为北京时间，例外值留空表示沿用会议默认时间。</p>
       <p v-if="state.stopped">论文已停止评审，期限只读。</p>

@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, onMounted } from 'vue'
 import { getSchedule, saveEvent, deleteEvent } from '../../api/schedule.js'
 import { toBeijingInput, fromBeijingInput } from './timeline.js'
@@ -52,10 +53,10 @@ onMounted(() => run())
 
 <template>
   <section class="schedule-manager" aria-label="日程管理">
-    <h3>日程安排</h3>
+    <div class="refresh-heading"><h3>日程安排</h3><RefreshButton label="重新加载" :busy="busy" :disabled="busy" @click="run()" /></div>
     <p>按北京时间填写。地点名称请保持一致，同一地点或嘉宾的时段不能重叠。</p>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
-    <button :disabled="busy" @click="edit()">新增活动</button><button class="secondary" :disabled="busy" @click="run()">重新加载</button><button class="secondary" :disabled="busy" @click="close">关闭</button>
+    <button :disabled="busy" @click="edit()">新增活动</button><button class="secondary" :disabled="busy" @click="close">关闭</button>
     <p>会议范围：{{ toBeijingInput(state.conference_starts_at).replace('T', ' ') }} 至 {{ toBeijingInput(state.conference_ends_at).replace('T', ' ') }}</p>
     <form v-if="form" @submit.prevent="run('save')"><fieldset :disabled="busy"><legend>{{ original ? '编辑日程' : '新增日程' }}</legend>
       <label>活动类型<select v-model="form.event_type"><option value="activity">普通活动（开幕式、茶歇等）</option><option value="talk">主题报告</option></select></label>

@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
 import { listReviewTasks, getReviewPaper, reviewFileUrl, listNotifications, readNotification } from '../../api/reviews.js'
 import InitialReviewEditor from './InitialReviewEditor.vue'
@@ -86,9 +87,9 @@ watch(() => props.disabled, disabled => {
   <section class="review-workspace" aria-label="评审工作台" :aria-busy="busy">
     <p class="breadcrumb"><a href="#home">首页</a> / {{ messagesOnly ? '站内消息' : '审稿工作台' }}</p>
     <template v-if="!messagesOnly">
-    <h2>{{ tasks.items[0]?.conference_name && conferenceId ? tasks.items[0].conference_name : '我的评审任务' }}</h2>
+    <div class="refresh-heading"><h2>{{ tasks.items[0]?.conference_name && conferenceId ? tasks.items[0].conference_name : '我的评审任务' }}</h2><RefreshButton label="刷新任务" :busy="busy" :disabled="busy || disabled" @click="loadTasks(tasks.page)" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-    <button class="secondary" :disabled="busy || disabled" @click="loadTasks(tasks.page)">刷新任务</button>
+
     <p v-if="!tasks.total">暂无已开放的评审任务。</p>
     <ul class="task-list">
       <li v-for="task in tasks.items" :key="task.id">
@@ -133,8 +134,8 @@ watch(() => props.disabled, disabled => {
     <template v-if="messagesOnly">
     <article v-if="selected" class="paper-detail"><button class="secondary" @click="selected = null">关闭论文</button><h3>{{ selected.task.title_zh }}</h3><p>{{ selected.abstract_zh }}</p><a :href="reviewFileUrl(selected.task.id, selected.body.id)" target="_blank" rel="noopener">预览正文</a></article>
     <p v-if="error" role="alert" class="form-error">{{ error }}</p>
-    <h3>站内消息 <small>未读 {{ messages.unread_count }}</small></h3>
-    <button class="secondary" :disabled="busy || disabled" @click="loadMessages(messages.page)">刷新消息</button>
+    <div class="refresh-heading"><h3>站内消息 <small>未读 {{ messages.unread_count }}</small></h3><RefreshButton label="刷新消息" :busy="busy" :disabled="busy || disabled" @click="loadMessages(messages.page)" /></div>
+
     <p v-if="!messages.total">暂无消息。</p>
     <ul class="task-list">
       <li v-for="message in messages.items" :key="message.id">

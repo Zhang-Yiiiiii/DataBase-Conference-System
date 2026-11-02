@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { computed, ref, watch } from 'vue'
 import { confirmAction } from '../../components/confirmation.js'
 import { request } from '../../api/client.js'
@@ -133,10 +134,10 @@ watch(() => props.refreshKey, () => load(), { immediate: true })
       <p v-if="!activeModule" class="empty-state">选择上方模块开始管理会议。</p>
     </template>
     <section v-if="overview" class="overview" aria-label="会议阶段与待办">
-      <h3>{{ items.find(item => item.id === overviewId)?.name }} · {{ overview.phase }}</h3>
+      <div class="refresh-heading"><h3>{{ items.find(item => item.id === overviewId)?.name }} · {{ overview.phase }}</h3><RefreshButton label="刷新统计" :busy="loading" :disabled="loading || disabled" @click="showOverview(overviewId)" /></div>
       <p>论文 {{ overview.paper_count }} 篇 · 审稿分配缺额 {{ overview.assignment_shortage }} 个 · 待提交初审 {{ overview.initial_reviews_pending }} 份</p>
       <p>待检查定稿 {{ overview.finals_pending }} 份 · 有效报名 {{ overview.registration_count }} 人 · 待关注邮件 {{ overview.mail_attention }} 封</p>
-      <button class="secondary" :disabled="loading || disabled" @click="showOverview(overviewId)">刷新统计</button>
+
     </section>
     <ManagedPapers v-if="papersId" :key="papersId" :conference-id="papersId" @busy="setEditorBusy" @session-expired="emit('session-expired')" />
     <AssignmentPlan v-if="assignmentId" :key="assignmentId" :conference-id="assignmentId"

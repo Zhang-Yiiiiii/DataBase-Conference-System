@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { computed, onMounted, ref } from 'vue'
 import { getAssignmentPlan, generateAssignmentPlan, addAssignmentTask, removeAssignmentTask, publishAssignmentPlan } from '../../api/assignments.js'
 import PaperReviews from '../reviews/PaperReviews.vue'
@@ -59,9 +60,9 @@ onMounted(() => run())
 
 <template>
   <section class="assignment-plan" aria-label="评审分配方案" :aria-busy="busy">
-    <h3>评审分配方案</h3>
+    <div class="refresh-heading"><h3>评审分配方案</h3><RefreshButton label="刷新方案" :busy="busy" :disabled="busy" @click="run()" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
-    <div class="actions"><button class="secondary" :disabled="busy" @click="run()">刷新方案</button><button class="secondary" :disabled="busy" @click="emit('close')">关闭</button></div>
+    <div class="actions"><button class="secondary" :disabled="busy" @click="emit('close')">关闭</button></div>
     <template v-if="plan">
       <p>符合送审条件 {{ plan.eligible_paper_count }} 篇 · 每篇需要 {{ plan.target_review_count }} 位审稿人 · 缺额合计 {{ missing }} 人次</p>
       <p v-if="!plan.can_generate" class="form-hint">正文截止后可以生成方案，请届时刷新。</p>

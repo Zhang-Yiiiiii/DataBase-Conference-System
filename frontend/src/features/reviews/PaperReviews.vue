@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
 import { getPaperReviews } from '../../api/reviews.js'
 import DiscussionPanel from './DiscussionPanel.vue'
@@ -28,9 +29,9 @@ watch(() => props.disabled, disabled => {
 </script>
 <template>
   <section aria-label="论文评审意见">
-    <h4>论文评审意见</h4>
+    <div class="refresh-heading"><h4>论文评审意见</h4><RefreshButton label="刷新意见" :busy="busy" :disabled="busy || disabled" @click="load" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-    <button class="secondary" :disabled="busy || disabled" @click="load">刷新意见</button>
+
     <template v-if="result">
       <p>{{ result.paper_number }} · {{ conferenceId ? '已提交' : '已开放' }} {{ result.received_count }} / 应收 {{ result.expected_count }} 份意见</p>
       <p>回复开始：{{ new Date(result.starts_at).toLocaleString() }} · 截止：{{ new Date(result.due_at).toLocaleString() }}</p>

@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { onMounted, ref } from 'vue'
 import { addReviewer, listReviewers } from '../../api/reviewers.js'
 import { requestWithMetadata } from '../../api/client.js'
@@ -84,7 +85,7 @@ async function saveDetail() {
 
 <template>
   <section class="reviewers" aria-label="会议审稿人管理" :aria-busy="busy">
-    <h3>会议审稿人</h3>
+    <div class="refresh-heading"><h3>会议审稿人</h3><RefreshButton label="刷新" :busy="busy" :disabled="busy" @click="load(result.page)" /></div>
     <p class="form-hint">新账号将收到初始密码邮件。添加后，请设置审稿容量和关键词。</p>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
@@ -118,7 +119,7 @@ async function saveDetail() {
       <span>共 {{ result.total }} 人 · 第 {{ result.page }} 页</span>
       <button class="secondary" :disabled="busy || result.page <= 1" @click="load(result.page - 1)">上一页</button>
       <button class="secondary" :disabled="busy || result.page * 10 >= result.total" @click="load(result.page + 1)">下一页</button>
-      <button class="secondary" :disabled="busy" @click="load(result.page)">刷新</button>
+
       <button class="secondary" :disabled="busy" @click="emit('close')">关闭</button>
     </div>
   </section>

@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { confirmAction } from '../../components/confirmation.js'
 import { ref, watch, computed } from 'vue'
 import { getFinal, submitFinal, checkFinal } from '../../api/finals.js'
@@ -70,10 +71,10 @@ watch(() => props.disabled, disabled => {
 
 <template>
   <section class="final-panel" aria-label="定稿提交与检查">
-    <h4>定稿提交与检查</h4>
+    <div class="refresh-heading"><h4>定稿提交与检查</h4><RefreshButton label="刷新定稿" :busy="busy" :disabled="blocked" @click="reload" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
-    <button type="button" class="secondary" :disabled="blocked" @click="reload">刷新定稿</button>
+
     <template v-if="state">
       <p><strong>{{ labels[state.status] }}</strong><span v-if="state.content_version"> · 第 {{ state.content_version }} 次提交</span></p>
       <p>提交期限：{{ new Date(state.due_at).toLocaleString() }}</p>

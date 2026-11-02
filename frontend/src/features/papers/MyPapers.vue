@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { computed, ref, watch } from 'vue'
 import { listMyPapers, getMyPaper, deletePaper, withdrawPaper } from '../../api/papers.js'
 import { listPublicConferences, getPublicConference } from '../../api/portal.js'
@@ -147,7 +148,7 @@ watch(() => props.disabled, disabled => {
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <template v-if="!selected">
       <template v-if="!detail">
-      <div class="list-toolbar"><span class="list-label">我的投稿</span><div class="list-buttons"><button :disabled="busy || disabled" @click="conferenceId ? run('select', conferenceId) : run('choose')">登记新论文</button><button class="secondary" :disabled="busy || disabled" @click="run('list', result.page)">刷新论文</button></div></div>
+      <div class="list-toolbar"><span class="list-label">我的投稿 <RefreshButton label="刷新论文" :busy="busy" :disabled="busy || disabled" @click="run('list', result.page)" /></span><div class="list-buttons"><button :disabled="busy || disabled" @click="conferenceId ? run('select', conferenceId) : run('choose')">登记新论文</button></div></div>
       <div v-if="choosing">
         <h4>选择会议</h4><p class="form-hint">仅在会议投稿开始后、摘要截止前可以登记。</p>
         <ul><li v-for="conference in conferences.items" :key="conference.id"><button class="secondary" :disabled="busy || disabled" @click="run('select', conference.id)">{{ conference.name }}</button></li></ul>

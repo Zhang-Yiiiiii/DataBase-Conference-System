@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import ExpertPersonalEditor from './ExpertPersonalEditor.vue'
 import { request } from '../../api/client.js'
 import { confirmAction } from '../../components/confirmation.js'
@@ -101,10 +102,10 @@ onMounted(() => run(reload))
 
 <template>
   <section class="program-manager" :aria-busy="busy">
-    <div class="heading"><h3>专题、嘉宾与主题报告</h3><button class="secondary" :disabled="busy" @click="emit('close')">关闭</button></div>
+    <div class="heading"><div class="refresh-heading"><h3>专题、嘉宾与主题报告</h3><RefreshButton label="刷新资料" :busy="busy" :disabled="busy" @click="run(reload)" /></div><button class="secondary" :disabled="busy" @click="emit('close')">关闭</button></div>
     <nav class="actions" aria-label="报告管理分类">
       <button v-for="[value, label] in [['topics','专题'], ['guests','嘉宾'], ['talks','主题报告']]" :key="value" :disabled="busy" :class="{ secondary: tab !== value }" @click="tab = value; reset()">{{ label }}</button>
-      <button class="secondary" :disabled="busy" @click="run(reload)">刷新资料</button>
+
     </nav>
     <p v-if="error" role="alert" class="form-error">{{ error }}</p>
     <p v-if="message" role="status">{{ message }}</p>

@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { confirmAction } from '../../components/confirmation.js'
 import { computed, ref, watch } from 'vue'
 import { getInitialReview, saveInitialReview } from '../../api/reviews.js'
@@ -66,11 +67,11 @@ watch(() => props.disabled, disabled => {
 
 <template>
   <section class="initial-editor" aria-label="初审表" :aria-busy="busy">
-    <h4>初审评价表</h4>
+    <div class="refresh-heading"><h4>初审评价表</h4><RefreshButton label="重新加载" :busy="busy" :disabled="busy || disabled" @click="load(true)" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
     <div class="actions">
-      <button class="secondary" :disabled="busy || disabled" @click="load(true)">重新加载</button>
+
       <button class="secondary" :disabled="busy || disabled" @click="close">关闭初审表</button>
     </div>
     <template v-if="state && form">

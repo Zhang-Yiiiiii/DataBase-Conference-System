@@ -1,4 +1,5 @@
 <script setup>
+import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
 import { getReassessment, saveReassessment } from '../../api/reviews.js'
 import { recommendations } from './initialForm.js'
@@ -32,8 +33,8 @@ watch(() => props.disabled, disabled => { if (!disabled && !started) { started =
 </script>
 <template>
   <section class="reassessment" aria-label="复评表">
-    <h4>复评建议</h4><p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
-    <div class="actions"><button class="secondary" :disabled="busy || disabled" @click="reload">重新加载</button><button class="secondary" :disabled="busy || disabled" @click="close">关闭复评</button></div>
+    <div class="refresh-heading"><h4>复评建议</h4><RefreshButton label="重新加载" :busy="busy" :disabled="busy || disabled" @click="reload" /></div><p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <div class="actions"><button class="secondary" :disabled="busy || disabled" @click="close">关闭复评</button></div>
     <template v-if="state">
       <p>{{ state.submitted_at ? '已提交' : '尚未提交' }} · 开始：{{ new Date(state.starts_at).toLocaleString() }} · 截止：{{ new Date(state.due_at).toLocaleString() }}</p>
       <p v-if="state.lock_reason">{{ state.lock_reason }}，当前只读。</p>
