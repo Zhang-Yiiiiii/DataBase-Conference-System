@@ -28,7 +28,7 @@ onMounted(async () => { await load(); await load('public'); if (props.conference
 
 <template>
   <section class="registrations" aria-label="我的参会报名">
-    <h2>我的参会报名</h2><p>参会报名独立于论文投稿，登录后即可在开放时间内报名。</p>
+    <h2>我的参会报名</h2>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <template v-if="!editing">
       <label>选择公开会议<select v-model="chosen" :disabled="busy || disabled"><option value="">请选择会议</option><option v-for="item in conferences.items" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>

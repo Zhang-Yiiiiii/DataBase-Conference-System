@@ -96,7 +96,7 @@ async function submit() {
 <template>
   <section class="conference-creator" aria-label="平台会议管理" :aria-busy="busy">
     <div class="profile-heading">
-      <div><h2>平台会议管理</h2><p class="form-hint">创建会议，并指定负责管理会议的用户。</p></div>
+      <div><h2>平台会议管理</h2></div>
       <button type="button" :disabled="locked" @click="toggleOpen">{{ opened ? '收起表单' : '创建会议' }}</button>
     </div>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>

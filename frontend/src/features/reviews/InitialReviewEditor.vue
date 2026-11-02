@@ -76,7 +76,7 @@ watch(() => props.disabled, disabled => {
     <template v-if="state && form">
       <p>状态：{{ reviewStatusLabels[state.status] }} · 截止：{{ new Date(state.due_at).toLocaleString() }}</p>
       <p v-if="state.lock_reason">{{ state.lock_reason }}，当前只可查看。</p>
-      <p v-else>暂存允许稍后补充；正式提交须填写全部评价和详细意见。已提交意见修改后仍须保持完整。</p>
+      <p v-else>正式提交须填写全部评价和详细意见；未完成可先暂存。</p>
       <form @submit.prevent="save(true)">
         <fieldset :disabled="busy || disabled || !state.can_edit">
           <legend>评价与建议</legend>

@@ -53,7 +53,7 @@ onMounted(() => run())
 <template>
   <section class="schedule-manager" aria-label="日程管理">
     <h3>日程安排</h3>
-    <p>以下时间按北京时间填写。相邻活动可以衔接；地点按统一名称填写，同一地点或嘉宾的时间不能重叠。</p>
+    <p>按北京时间填写。地点名称请保持一致，同一地点或嘉宾的时段不能重叠。</p>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
     <button :disabled="busy" @click="edit()">新增活动</button><button class="secondary" :disabled="busy" @click="run()">重新加载</button><button class="secondary" :disabled="busy" @click="close">关闭</button>
     <p>会议范围：{{ toBeijingInput(state.conference_starts_at).replace('T', ' ') }} 至 {{ toBeijingInput(state.conference_ends_at).replace('T', ' ') }}</p>
@@ -61,7 +61,7 @@ onMounted(() => run())
       <label>活动类型<select v-model="form.event_type"><option value="activity">普通活动（开幕式、茶歇等）</option><option value="talk">主题报告</option></select></label>
       <label v-if="form.event_type === 'activity'">活动名称<input v-model="form.name" required maxlength="200" /></label>
       <label v-else>选择本会议报告<select v-model="form.talk_id" required><option value="" disabled>请选择报告</option><option v-for="talk in state.talks" :key="talk.id" :value="talk.id">{{ talk.title }} · {{ talk.speaker_name }} · {{ talk.topic_name }}{{ talk.can_publish ? '' : '（尚未公开）' }}</option></select></label>
-      <p v-if="form.event_type === 'talk' && !state.talks.length">本会议尚无已录入报告；可先安排普通活动，报告录入后会出现在此处。</p>
+      <p v-if="form.event_type === 'talk' && !state.talks.length">请先在“专题与报告”中添加主题报告。</p>
       <label>开始时间<input v-model="form.starts_at" type="datetime-local" step="1" required /></label>
       <label>结束时间<input v-model="form.ends_at" type="datetime-local" step="1" required /></label>
       <label>地点<input v-model="form.location" list="schedule-locations" required maxlength="200" /></label>

@@ -54,7 +54,7 @@ function previewable(file) { return ['pdf', 'png', 'jpg', 'jpeg'].includes(file.
     </div>
     <label :for="finalMode ? 'final-attachment-upload' : 'paper-attachment-upload'">补充材料（最多5份，每份最大10MB）</label>
     <input :id="finalMode ? 'final-attachment-upload' : 'paper-attachment-upload'" type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.zip" :disabled="attachments.length >= 5" @change="upload($event, 'attachment')" />
-    <p class="form-hint">支持PDF、Word、PNG/JPEG图片和ZIP。Word及ZIP通过下载查看。</p>
+    <p class="form-hint">支持PDF、Word、PNG/JPEG图片和ZIP。</p>
     <ul><li v-for="file in attachments" :key="file.id" class="file-entry">
       <span>{{ file.original_name }}（{{ (file.size_bytes / 1024).toFixed(1) }} KB）</span>
       <a v-if="previewable(file)" :href="`/api/files/${file.id}/content`" target="_blank" rel="noopener">预览</a>

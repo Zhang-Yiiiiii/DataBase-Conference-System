@@ -63,7 +63,7 @@ async function save() {
       ? await extendReviewTask(props.conferenceId, taskId.value, { ...data, initial_review_due_at: fromBeijingInput(extension.value) }, etag.value)
       : await savePaperDeadlines(props.conferenceId, props.paperId, data, etag.value)
     apply(result)
-    notice.value = '期限已保存，后续操作将按新期限检查。'
+    notice.value = '期限已保存。'
     emit('updated')
   })
 }

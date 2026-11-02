@@ -51,7 +51,8 @@ onMounted(() => load())
         <label>论文状态<select v-model="status" :disabled="busy"><option value="">全部状态</option><option v-for="(label, value) in statuses" :key="value" :value="value">{{ label }}</option></select></label>
         <button :disabled="busy">查询</button>
       </form>
-      <p v-if="result">共 {{ result.total }} 篇论文；已删除论文不在列表中显示。评审意见返回表示至少收到一份正式意见。</p>
+      <details class="inline-help"><summary>论文状态说明</summary><p>“评审意见已返回”表示至少收到一份正式意见，完整情况可在“评审意见”中查看。</p></details>
+      <p v-if="result">共 {{ result.total }} 篇论文</p>
       <div v-if="result" class="table-scroll"><table><thead><tr><th>编号 / 类型</th><th>论文标题</th><th>作者</th><th>投稿日期</th><th>状态</th><th>操作</th></tr></thead>
         <tbody><tr v-for="paper in result.items" :key="paper.id">
           <td>{{ paper.paper_number }}<br>{{ paperTypes[paper.paper_type] }}</td>

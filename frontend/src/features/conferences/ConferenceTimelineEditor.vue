@@ -60,11 +60,11 @@ onMounted(() => submit(true))
 <template>
   <form class="timeline-editor" aria-label="会议时间线配置" :aria-busy="busy" @submit.prevent="submit()">
     <h3>时间线配置<span v-if="name"> · {{ name }}</span></h3>
-    <p class="form-hint">所有时间按北京时间（UTC+8）填写。尚未发布的会议可逐步填写，留空的时间会保存为空。</p>
+    <p class="form-hint">按北京时间（UTC+8）填写。会议发布前须补齐全部时间。</p>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
-    <p v-if="readOnly" class="form-hint">评审分配已发布，当前可查看时间配置。</p>
-    <p v-else-if="published" class="form-hint">当前支持延长摘要和正文截止时间。摘要延期对应作者信息编辑期，正文延期对应论文内容修改期；新时间仍须符合阶段顺序。其他时间暂时只读。</p>
+    <p v-if="readOnly" class="form-hint">评审分配已发布，时间配置只读。</p>
+    <p v-else-if="published" class="form-hint">已发布会议仅可延长摘要和正文截止时间。</p>
     <template v-if="etag">
       <fieldset v-for="group in timelineGroups" :key="group.title" :disabled="busy || readOnly">
         <legend>{{ group.title }}</legend>
@@ -75,7 +75,7 @@ onMounted(() => submit(true))
             :required="published && ['abstract_due_at', 'paper_due_at'].includes(key)" />
         </div>
       </fieldset>
-      <p class="form-hint">初审截止可与 rebuttal 开始相同，复评截止可与结果发布时间相同；其余相邻评审阶段按顺序递增。报名和会议举办分别检查起止时间。</p>
+      <details class="inline-help"><summary>时间设置规则</summary><p>摘要截止控制作者信息编辑期，正文截止控制论文内容修改期。初审截止可与 rebuttal 开始相同，复评截止可与结果发布时间相同；其余相邻评审阶段按顺序递增。报名和会议结束时间须晚于各自开始时间。</p></details>
     </template>
     <div class="actions">
       <button v-if="etag && !readOnly" :disabled="busy || conflict">保存时间配置</button>

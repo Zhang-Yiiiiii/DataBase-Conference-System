@@ -211,9 +211,8 @@ onUnmounted(() => clearInterval(clockTimer))
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
     <form v-if="!session" @submit.prevent="mode === 'login' ? login() : requestInitialPassword()">
       <h2>{{ mode === 'login' ? '登录账号' : mode === 'register' ? '邮箱注册' : '重发初始密码' }}</h2>
-      <p v-if="mode === 'login'" class="form-hint">登录后查看个人资料。</p>
-      <p v-else-if="mode === 'register'" class="form-hint">系统将向邮箱发送初始密码，首次登录后设置个人密码。</p>
-      <p v-else class="form-hint">用于尚未完成首次改密的账号。新初始密码生成后，旧密码立即失效；已经设置的个人密码不会被修改。</p>
+      <p v-if="mode === 'register'" class="form-hint">系统将向邮箱发送初始密码，首次登录后设置个人密码。</p>
+      <p v-if="mode === 'resend'" class="form-hint">仅用于尚未设置个人密码的账号。重发后，旧初始密码失效。</p>
       <label for="email">邮箱</label>
       <input id="email" v-model="email" type="email" autocomplete="username" required maxlength="254" :disabled="loading" />
       <template v-if="mode === 'login'">

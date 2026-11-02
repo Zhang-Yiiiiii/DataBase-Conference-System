@@ -119,7 +119,7 @@ async function submit() {
     </fieldset>
     <fieldset :disabled="busy || disabled">
       <legend>署名作者</legend>
-      <p class="form-hint">作者按下方顺序署名。通讯次序填1表示一通、2表示二通，留空表示非通讯作者。</p>
+      <p class="form-hint">按列表顺序署名。通讯次序：1为一通，2为二通；非通讯作者留空。</p>
       <div v-for="(author, index) in form.authors" :key="author.key" class="entry">
         <h4>作者 {{ index + 1 }}</h4>
         <label :for="`${author.key}-name`">姓名</label><input :id="`${author.key}-name`" v-model="author.name" required maxlength="100" :readonly="paper?.authors_locked" />

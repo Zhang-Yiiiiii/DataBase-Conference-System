@@ -60,7 +60,7 @@ watch(() => props.disabled, disabled => {
       <p v-if="discussion.lock_reason">{{ discussion.lock_reason }}，讨论只读。</p>
       <form v-if="discussion.can_reply" @submit.prevent="run(true)">
         <label>回复内容<textarea v-model="content" rows="5" maxlength="5000" :disabled="busy || disabled" /></label>
-        <p>{{ content.length }} / 5000 字符。发表后保留原文，需要更正时请新增回复。</p>
+        <p>{{ content.length }} / 5000 字符。发表后不可修改，更正请新增回复。</p>
         <button :disabled="busy || disabled || uncertain || !content.trim()">发表回复</button>
       </form>
     </template>

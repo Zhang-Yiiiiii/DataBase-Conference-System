@@ -69,7 +69,7 @@ onMounted(() => run())
       <button :disabled="busy || stale || !plan.can_generate" @click="confirming = 'generate'">{{ plan.plan_exists ? '重新生成待确认方案' : '生成待确认方案' }}</button>
       <button :disabled="busy || stale || !plan.can_generate || !pending" @click="confirming = 'publish'">发布 {{ pending }} 项待确认任务</button>
       <div v-if="confirming">
-        <p v-if="confirming === 'generate'">生成会重建全部未发布任务（包括人工任务），保留已发布固定任务和历史记录。确认继续？</p>
+        <p v-if="confirming === 'generate'">重新生成将覆盖未发布的分配，包括人工调整。已发布任务不变。确认继续？</p>
         <template v-else-if="confirming === 'publish'"><p>确认发布全部有效草案？发布后不能移除或替换审稿人。</p><p v-if="missing">当前仍缺 {{ missing }} 人次，可以先发布已有任务，再补齐缺额。</p></template>
         <p v-else>确认移除 {{ removing.paper_title }} 分配给 {{ removing.reviewer_email }} 的未发布任务？</p>
         <button :disabled="busy || stale" @click="run(confirming)">确认{{ confirming === 'publish' ? '发布' : confirming === 'remove' ? '移除' : '生成并保存' }}</button><button class="secondary" :disabled="busy" @click="confirming = ''">取消</button>
@@ -80,7 +80,7 @@ onMounted(() => run())
           <label for="assignment-paper">论文</label><select id="assignment-paper" v-model="manual.paper_id" required><option disabled value="">请选择论文</option><option v-for="paper in plan.papers" :key="paper.id" :value="paper.id">{{ paper.title }} · {{ paper.paper_number }}</option></select>
           <label for="assignment-reviewer">审稿人</label><select id="assignment-reviewer" v-model="manual.reviewer_id" required><option disabled value="">请选择审稿人</option><option v-for="reviewer in plan.reviewers" :key="reviewer.id" :value="reviewer.id">{{ reviewer.email }} · 已占用{{ reviewer.assigned_count }}/{{ reviewer.capacity }} · {{ reviewer.keywords.join('、') || '未填领域' }}</option></select>
           <label for="assignment-note">选择原因（必填，最多500字）</label><textarea id="assignment-note" v-model="manual.assignment_note" required maxlength="500" />
-          <p class="form-hint">可以选择无关键词交集的专家，保存时仍检查本人回避、登记回避、容量和人数。</p>
+          <details class="inline-help"><summary>人工分配规则</summary><p>可选择关键词不匹配的审稿人，但须满足回避要求、审稿容量和每篇人数限制。</p></details>
           <button :disabled="!manual.assignment_note.trim()">保存人工任务</button>
         </fieldset>
       </form>

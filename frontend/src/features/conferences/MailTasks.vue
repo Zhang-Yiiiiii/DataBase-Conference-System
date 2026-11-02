@@ -12,7 +12,7 @@ async function load(page = 1, retryItem = null) {
   try {
     if (retryItem) {
       await request(`/manage/conferences/${props.conferenceId}/mail-tasks/${retryItem.id}/retry`, { method: 'POST', data: {} })
-      notice.value = '已加入发送队列，邮件进程会处理该任务。'
+      notice.value = '已安排重新发送。'
     }
     const params = new URLSearchParams({ page })
     if (status.value) params.set('status', status.value)
@@ -24,7 +24,7 @@ onMounted(() => load())
 </script>
 <template>
   <section class="mail-tasks">
-    <h3>业务邮件投递状态</h3><p class="form-hint">发送成功表示邮件服务器已接受投递。站内业务状态不受邮件成败影响；账号密码邮件通过账号入口处理。</p>
+    <h3>业务邮件投递状态</h3><details class="inline-help"><summary>投递状态说明</summary><p>“发送成功”表示邮件服务器已接受投递，不代表收件人已阅读。初始密码重发和密码找回请使用登录页入口。</p></details>
     <div class="actions"><select v-model="status" :disabled="busy" aria-label="邮件状态" @change="load()"><option value="">全部状态</option><option v-for="(label,key) in labels" :key="key" :value="key">{{ label }}</option></select><button class="secondary" :disabled="busy" @click="load(result.page)">刷新</button><button class="secondary" :disabled="busy" @click="emit('close')">关闭</button></div>
     <p v-if="error" role="alert" class="form-error">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
     <article v-for="item in result.items" :key="item.id"><strong>{{ item.subject }}</strong><p>{{ item.recipient_email }} · {{ labels[item.status] }} · 本轮尝试 {{ item.attempt_count }} 次</p><p v-if="item.last_error">{{ item.last_error }}</p><small>创建时间：{{ new Date(item.created_at).toLocaleString() }}</small><button v-if="['failed','uncertain'].includes(item.status)" class="secondary" :disabled="busy" @click="load(result.page,item)">重新发送</button></article>

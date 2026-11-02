@@ -107,10 +107,10 @@ async function confirmClose() {
     if (closing.value === 'delete') {
       await deletePaper(detail.value.id, closingEtag.value)
       detail.value = null
-      notice.value = '论文已删除，原编号保留。'
+      notice.value = '论文已删除。'
     } else {
       detail.value = (await withdrawPaper(detail.value.id, withdrawalReason.value, closingEtag.value)).data
-      notice.value = '论文已撤稿，原稿和已有评审记录保留。'
+      notice.value = '论文已撤稿。'
     }
     closing.value = ''
     try { result.value = await loadPapers(1) }
@@ -179,7 +179,7 @@ watch(() => props.disabled, disabled => {
       <button v-if="detail?.can_withdraw" class="secondary" :disabled="busy || disabled" @click="run('withdraw', detail.id)">撤稿</button>
       </div>
       <form v-if="closing" aria-label="确认删除或撤稿" @submit.prevent="confirmClose">
-        <p>{{ closing === 'delete' ? '确认删除这篇论文？删除后不提供恢复，论文编号不会复用。' : '确认撤稿？撤稿后停止参与评审，保留原稿和已有意见，不提供恢复。' }}</p>
+        <p>{{ closing === 'delete' ? '确认删除这篇论文？删除后无法恢复。' : '确认撤稿？撤稿后停止参与评审，且无法恢复。' }}</p>
         <template v-if="closing === 'withdraw'"><label for="withdrawal-reason">撤稿原因（最多500字）</label><textarea id="withdrawal-reason" v-model="withdrawalReason" required maxlength="500" :disabled="busy || disabled" /></template>
         <button :disabled="busy || disabled || (closing === 'withdraw' && !withdrawalReason.trim())">确认{{ closing === 'delete' ? '删除' : '撤稿' }}</button>
         <button type="button" class="secondary" :disabled="busy" @click="closing = ''">取消</button>

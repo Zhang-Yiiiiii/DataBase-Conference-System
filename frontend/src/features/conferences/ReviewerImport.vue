@@ -54,7 +54,7 @@ function confirm() {
   <section aria-label="批量导入审稿人" :aria-busy="busy">
     <h4>批量导入{{ kind === 'guest' ? '嘉宾' : '审稿人' }}</h4>
     <a :href="`/api/manage/conferences/${conferenceId}/experts/import-template?kind=${kind}`">下载CSV模板</a>
-    <p class="form-hint">使用UTF-8 CSV，最多500条记录、2MB。姓名和邮箱必填；性别使用male、female、other或undisclosed，可留空。{{ kind === 'guest' ? '嘉宾无需填写审稿容量和关键词，填写后也不会自动成为审稿人。' : '关键词按模板填写中英文JSON数组。' }}请替换模板示例后上传。</p>
+    <p class="form-hint">按模板填写UTF-8 CSV，最多500条、2MB。姓名和邮箱必填。</p><details class="inline-help"><summary>模板填写说明</summary><p>请替换模板示例后上传。性别可留空，或填写male、female、other、undisclosed。{{ kind === 'guest' ? '嘉宾无需填写审稿容量和关键词；加入审稿人名单需单独操作。' : '关键词按模板填写中英文JSON数组。' }}</p></details>
     <label for="reviewer-csv">选择CSV并预检</label><input id="reviewer-csv" type="file" accept=".csv,text/csv" :disabled="busy || disabled" @change="preview" />
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <template v-if="result">
@@ -63,7 +63,7 @@ function confirm() {
         <tbody><tr v-for="row in result.rows" :key="row.row_number"><td>{{ row.row_number }}</td><td>{{ row.values.email }}</td><td>{{ row.values.name }}</td><td>{{ labels[row.action] }}</td><td>{{ row.errors.join('；') }}</td></tr></tbody>
       </table></div>
       <button v-if="!confirmed" :disabled="busy || disabled || !validRows.length" @click="confirm">确认导入 {{ validRows.length }} 条有效记录</button>
-      <p v-else class="form-hint">已完成本次处理。失败记录可修正后重新上传预检，成功记录再次导入会跳过。新账号初始密码邮件已加入发送队列。</p>
+      <p v-else class="form-hint">导入完成。失败记录可修正后重新上传，成功记录不会重复导入。</p>
     </template>
   </section>
 </template>

@@ -33,7 +33,7 @@ onMounted(() => run())
 <template>
   <section aria-label="专家个人资料">
     <h4>编辑专家个人资料</h4>
-    <p class="form-hint">姓名、照片和简介等资料由账号共享，修改会同步到该专家参与的其他会议及个人资料。</p>
+    <p class="form-hint">修改将同步到该专家的个人资料及其他会议。</p>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
     <div class="actions"><button class="secondary" :disabled="busy" @click="run()">重新加载资料</button><button class="secondary" :disabled="busy" @click="emit('close')">关闭编辑</button></div>
     <form v-if="form" @submit.prevent="run('save')"><fieldset :disabled="busy">

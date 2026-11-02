@@ -63,7 +63,7 @@ onMounted(() => run())
         <label>个人主页<input v-model="form.homepage_url" type="url" maxlength="2048"></label>
         <label>简介<textarea v-model="form.biography" maxlength="50000" /></label>
         <label>职务（每行一项）<textarea v-model="form.positions" required placeholder="会议主席&#10;程序委员会成员" /></label>
-        <p class="form-hint">成员随会议公开展示；关联账号不会增加该账号的管理权限。</p>
+        <p class="form-hint">成员资料将公开展示。</p>
       </template>
       <template v-else>
         <label>标题<input v-model="form.title" required maxlength="200"></label>

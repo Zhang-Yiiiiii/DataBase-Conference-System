@@ -40,7 +40,7 @@ watch(() => props.disabled, disabled => { if (!disabled && !started) { started =
       <form @submit.prevent="run(true)"><fieldset :disabled="busy || disabled || !state.can_edit"><legend>最终建议与理由</legend>
         <label>最终建议<select v-model="form.recommendation" required><option disabled value="">请选择</option><option v-for="[value,label] in recommendations" :key="value" :value="value">{{ label }}</option></select></label>
         <label>维持或调整建议的理由<textarea v-model="form.reason" required maxlength="20000" rows="6" /></label>
-        <p>无论维持还是调整初审建议，都需要填写理由。初审意见保留原文。</p><button>提交复评</button>
+        <p>维持或调整初审建议均需填写理由。</p><button>提交复评</button>
       </fieldset></form>
     </template>
   </section>

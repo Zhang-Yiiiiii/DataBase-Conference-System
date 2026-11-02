@@ -66,11 +66,11 @@ watch(() => props.disabled, disabled => {
     <div v-if="result.total" class="actions"><span>共 {{ result.total }} 场</span><button class="secondary" :disabled="busy || disabled || result.page <= 1" @click="load(result.page - 1)">上一页</button><button class="secondary" :disabled="busy || disabled || result.page * 10 >= result.total" @click="load(result.page + 1)">下一页</button></div>
     <form v-if="selected && form" @submit.prevent="save">
       <h4>{{ selected.conference_name }}</h4>
-      <p>已占用 {{ assigned }} 篇；容量表示本会议最多可承担的论文总数。</p>
+      <p>已分配 {{ assigned }} 篇</p>
       <fieldset :disabled="busy || disabled">
         <legend>评审领域与容量</legend>
-        <label for="review-capacity">审稿容量</label><input id="review-capacity" v-model.number="form.review_capacity" type="number" :min="assigned" max="2147483647" step="1" required />
-        <p class="form-hint">填写中英文成对关键词，最多100组；每个词最多100个UTF-8字节（常见中文约33字）。英文忽略大小写后不能重复。</p>
+        <label for="review-capacity">审稿总容量（篇）</label><input id="review-capacity" v-model.number="form.review_capacity" type="number" :min="assigned" max="2147483647" step="1" required />
+        <p class="form-hint">中英文关键词成对填写，最多100组，英文不可重复。</p><details class="inline-help"><summary>关键词长度限制</summary><p>每个词最多100个UTF-8字节，常见中文约33字；英文不区分大小写。</p></details>
         <div v-for="(keyword, index) in form.keywords" :key="index" class="keyword-row">
           <label>中文关键词<input v-model="keyword.keyword_zh" maxlength="100" required /></label>
           <label>英文关键词<input v-model="keyword.keyword_en" maxlength="100" required /></label>

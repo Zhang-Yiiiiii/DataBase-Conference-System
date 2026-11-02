@@ -58,7 +58,7 @@ async function submit() {
   try {
     const saved = await addReviewer(props.conferenceId, form.value)
     notice.value = !saved.membership_created ? '该用户已是本会议审稿人。'
-      : saved.account_created ? '审稿人已添加，新账号的初始密码邮件已加入发送队列。'
+      : saved.account_created ? '审稿人已添加，初始密码邮件待发送。'
       : '审稿人已添加，沿用已有账号的密码和个人资料。'
     form.value = { email: '', name: '', institution: '', department: '' }
     try { result.value = await listReviewers(props.conferenceId) }
@@ -85,10 +85,10 @@ async function saveDetail() {
 <template>
   <section class="reviewers" aria-label="会议审稿人管理" :aria-busy="busy">
     <h3>会议审稿人</h3>
-    <p class="form-hint">新邮箱将创建账号并发送初始密码；已有邮箱沿用原密码和资料。审稿容量初始为0，后续由会议资料设置。</p>
+    <p class="form-hint">新账号将收到初始密码邮件。添加后，请设置审稿容量和关键词。</p>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
-    <ReviewerImport :conference-id="conferenceId" :disabled="busy" @busy="setBusy" @session-expired="emit('session-expired')" @imported="notice = '导入处理完成，可刷新列表并编辑专家照片。'" />
+    <ReviewerImport :conference-id="conferenceId" :disabled="busy" @busy="setBusy" @session-expired="emit('session-expired')" @imported="notice = '导入完成，请刷新列表。'" />
     <form @submit.prevent="submit">
       <fieldset :disabled="busy">
         <legend>添加审稿人</legend>

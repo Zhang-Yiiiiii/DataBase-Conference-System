@@ -75,12 +75,12 @@ async function save() {
     }
     const result = await saveProgram(props.conferenceId, tab.value, data, editing.value?.id, editing.value?.etag)
     message.value = tab.value === 'guests'
-      ? (result.account_created ? '嘉宾已添加，初始密码邮件已加入发送队列。' : '已关联现有账号，保留原资料和密码。') : '已保存。'
+      ? (result.account_created ? '嘉宾已添加，初始密码邮件待发送。' : '已添加嘉宾身份。') : '已保存。'
     reset(); await reload(); window.dispatchEvent(new Event('conference-publication-changed'))
   })
 }
 async function remove(item) {
-  if (!await confirmAction('确认移除此项？有关联资料时系统会提示先处理关联。')) return
+  if (!await confirmAction('确认移除此项？')) return
   await run(async () => {
     await deleteProgram(props.conferenceId, tab.value, item.id || item.user_id, item.etag)
     reset(); await reload(); window.dispatchEvent(new Event('conference-publication-changed'))
@@ -108,7 +108,7 @@ onMounted(() => run(reload))
     </nav>
     <p v-if="error" role="alert" class="form-error">{{ error }}</p>
     <p v-if="message" role="status">{{ message }}</p>
-    <p class="form-hint">专题和报告发布后显示在会议页面。时间、地点请在“日程安排”中设置。</p>
+    <p class="form-hint">报告时间和地点请在“会议日程”中设置。</p>
     <form @submit.prevent="save">
       <fieldset :disabled="busy">
         <legend>{{ editing ? '编辑' : '新增' }}{{ tab === 'topics' ? '专题' : tab === 'talks' ? '报告' : '嘉宾' }}</legend>
@@ -127,10 +127,10 @@ onMounted(() => run(reload))
           <p v-if="talk.slides_file_id">{{ filename || '已有讲稿' }} <button type="button" class="secondary" @click="talk.slides_file_id = null; talk.slides_public = false; filename = ''">移除讲稿</button></p>
           <label class="check"><input v-model="talk.slides_public" type="checkbox" :disabled="!talk.slides_file_id">公开讲稿下载</label>
           <label class="check"><input v-model="talk.is_published" type="checkbox">发布报告</label>
-          <p v-if="editing?.schedule_id" class="form-hint">已有日程；更换嘉宾时会检查该时段是否冲突。</p>
+
         </template>
         <template v-else>
-          <p class="form-hint">新邮箱创建账号并发送初始密码。已有邮箱保留个人资料，添加身份后可在下方编辑。新账号可同时上传照片。</p>
+          <p class="form-hint">新账号将收到初始密码邮件。已有账号的资料请在添加后编辑。</p>
           <label>邮箱<input v-model="guest.email" type="email" required maxlength="254"></label>
           <label v-for="[key, label, maximum] in guestFields" :key="key">{{ label }}<input v-model="guest[key]" :required="key === 'name'" :type="key === 'homepage' ? 'url' : 'text'" :maxlength="maximum"></label>
           <label>性别<select v-model="guest.gender"><option value="">未填写</option><option value="male">男</option><option value="female">女</option><option value="other">其他</option></select></label>

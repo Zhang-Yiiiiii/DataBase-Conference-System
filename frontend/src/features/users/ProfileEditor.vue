@@ -159,7 +159,7 @@ async function submit(reload = false) {
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
       <label for="profile-photo">个人照片（选填）</label>
       <input id="profile-photo" type="file" accept="image/png,image/jpeg" :disabled="busy || disabled || conflict" @change="uploadPhoto" />
-      <p class="form-hint">支持PNG、JPEG，最大2MB，尺寸不超过4096×4096。保存后当前仅本人可查看。</p>
+      <p class="form-hint">支持PNG、JPEG，最大2MB，尺寸不超过4096×4096。</p>
       <p v-if="photoNotice" class="form-hint" role="status">{{ photoNotice }}</p>
       <div v-if="photoFileId" class="actions">
         <img class="profile-photo" :src="`/api/files/${photoFileId}/content`" alt="个人照片预览" />
