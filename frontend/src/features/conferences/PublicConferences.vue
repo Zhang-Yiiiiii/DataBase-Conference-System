@@ -128,7 +128,6 @@ onUnmounted(() => {
 
 <style scoped>
 .public-conferences { margin: 0; padding: 0; background: transparent; }
-a { color: #476f80; overflow-wrap: anywhere; }
 h3 { font-size: 20px; line-height: 1.5; overflow-wrap: anywhere; }
 h4 { margin-bottom: 10px; }
 .public-list { list-style: none; padding: 0; }
