@@ -103,9 +103,12 @@ onUnmounted(() => {
         <template v-if="tab === 'about'">
         <h4>组织单位</h4>
         <ul class="organizations"><li v-for="unit in detail.organizations" :key="unit.id">
-          <img v-if="unit.logo_file_id" class="unit-logo" :src="`/api/files/${unit.logo_file_id}/content`" :alt="`${unit.name} Logo`" />
-          <span class="form-hint">{{ unit.organization_type === 'host' ? '主办' : '协办' }} · </span>
-          <a v-if="unit.website_url" :href="unit.website_url" target="_blank" rel="noopener noreferrer">{{ unit.name }}</a><span v-else>{{ unit.name }}</span>
+          <span class="form-hint">{{ unit.organization_type === 'host' ? '主办单位' : '协办单位' }}</span>
+          <component :is="unit.website_url ? 'a' : 'span'" :href="unit.website_url || undefined"
+            :target="unit.website_url ? '_blank' : undefined" :rel="unit.website_url ? 'noopener noreferrer' : undefined">
+            <img v-if="unit.logo_file_id" class="unit-logo" :src="`/api/files/${unit.logo_file_id}/content`" alt="" />
+            {{ unit.name }}
+          </component>
         </li></ul>
         </template>
       </article>
@@ -138,7 +141,9 @@ h4 { margin-bottom: 10px; }
 .dates > div { display: grid; grid-template-columns: 140px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid #e9e9e9; }
 .dates dt { color: #73787b; }
 .dates dd { margin: 0; }
-.organizations { padding-left: 20px; line-height: 2; }
-.unit-logo { width: 96px; height: 72px; object-fit: contain; vertical-align: middle; margin: 8px 12px 8px 0; }
+.organizations { list-style: none; padding: 0; }
+.organizations li, .organizations li > :last-child { display: flex; align-items: center; gap: 12px; }
+.organizations li { margin: 10px 0; }
+.unit-logo { width: 40px; height: 40px; object-fit: contain; }
 @media(max-width:540px) { .public-conferences { padding: 0; } .dates > div { grid-template-columns: 1fr; gap: 4px; } }
 </style>
