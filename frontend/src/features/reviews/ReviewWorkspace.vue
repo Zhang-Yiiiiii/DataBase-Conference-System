@@ -6,6 +6,7 @@ import InitialReviewEditor from './InitialReviewEditor.vue'
 import ReassessmentEditor from './ReassessmentEditor.vue'
 import DiscussionPanel from './DiscussionPanel.vue'
 import { reviewStatusLabels } from './initialForm.js'
+import PaperTitle from '../papers/PaperTitle.vue'
 import { paperTypes } from '../papers/form.js'
 
 import { conferencePage } from '../../api/catalog.js'
@@ -111,7 +112,7 @@ watch(() => props.disabled, disabled => {
     <p v-if="!tasks.total">暂无已开放的评审任务。</p>
     <ul class="task-list">
       <li v-for="task in tasks.items" :key="task.id">
-        <div class="task-top"><strong>{{ task.paper_number }} · {{ task.title_zh }}</strong><span>{{ task.stopped ? '已停止' : '已开放' }}</span></div>
+        <div class="task-top"><PaperTitle :paper="task" tag="strong" show-number /><span>{{ task.stopped ? '已停止' : '已开放' }}</span></div>
         <p>{{ task.conference_name }} · 审稿代号 {{ task.anonymous_code }}</p>
         <p>初审截止：{{ formatTime(task.due_at) }}</p>
         <p class="form-hint">初审：{{ reviewStatusLabels[task.review_status] }} · 复评：{{ task.reassessment_submitted ? '已提交' : '未提交' }}</p>
@@ -133,7 +134,6 @@ watch(() => props.disabled, disabled => {
     <ReassessmentEditor v-if="reassessmentTask" :key="reassessmentTask" :task-id="reassessmentTask" :disabled="busy || disabled" @busy="editorBusy" @session-expired="emit('session-expired')" @updated="reassessmentUpdated" @close="reassessmentTask = null" />
     <article v-if="selected" class="paper-detail">
       <div class="task-top"><h4>{{ selected.task.paper_number }} · {{ selected.task.title_zh }}</h4><button class="secondary" @click="selected = null">关闭论文</button></div>
-      <p>{{ selected.task.title_en }}</p>
       <p>论文类型：{{ paperTypes[selected.paper_type] || selected.paper_type }}</p>
       <h5>中文摘要</h5><p class="text-content">{{ selected.abstract_zh }}</p>
       <h5>英文摘要</h5><p class="text-content">{{ selected.abstract_en }}</p>
@@ -149,7 +149,7 @@ watch(() => props.disabled, disabled => {
 
     </template>
     <template v-if="messagesOnly">
-    <article v-if="selected" class="paper-detail"><button class="secondary" @click="selected = null">关闭论文</button><h3>{{ selected.task.title_zh }}</h3><p>{{ selected.abstract_zh }}</p><a :href="reviewFileUrl(selected.task.id, selected.body.id)" target="_blank" rel="noopener">预览正文</a></article>
+    <article v-if="selected" class="paper-detail"><button class="secondary" @click="selected = null">关闭论文</button><PaperTitle :key="selected.task.id" :paper="selected.task" tag="h3" /><p>{{ selected.abstract_zh }}</p><a :href="reviewFileUrl(selected.task.id, selected.body.id)" target="_blank" rel="noopener">预览正文</a></article>
     <p v-if="error" role="alert" class="form-error">{{ error }}</p>
     <div class="refresh-heading"><h3>站内消息 <small>未读 {{ messages.unread_count }}</small></h3><RefreshButton label="刷新消息" :busy="busy" :disabled="busy || disabled" @click="loadMessages(messages.page)" /></div>
 
