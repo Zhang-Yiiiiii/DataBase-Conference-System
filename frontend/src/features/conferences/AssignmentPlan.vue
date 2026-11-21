@@ -89,7 +89,7 @@ onMounted(() => run())
       <h4>已保存任务</h4>
       <label>查看论文评审意见<select v-model="reviewPaper" :disabled="busy || readingReviews"><option value="">请选择论文</option><option v-for="paper in plan.papers" :key="paper.id" :value="paper.id">{{ paper.paper_number }} · {{ paper.title }}</option></select></label>
       <PaperDeadlineEditor v-if="reviewPaper" :key="reviewPaper" :paper-id="reviewPaper" :conference-id="conferenceId" :disabled="busy || readingReviews" @busy="reviewsBusy" @session-expired="emit('session-expired')" @updated="reviewRefresh++" />
-      <PaperReviews v-if="reviewPaper" :key="`${reviewPaper}-${reviewRefresh}`" :paper-id="reviewPaper" :conference-id="conferenceId" :disabled="busy || readingReviews" @busy="reviewsBusy" @session-expired="emit('session-expired')" />
+      <PaperReviews v-if="reviewPaper" :show-paper-number="false" :key="`${reviewPaper}-${reviewRefresh}`" :paper-id="reviewPaper" :conference-id="conferenceId" :disabled="busy || readingReviews" @busy="reviewsBusy" @session-expired="emit('session-expired')" />
       <DecisionPanel v-if="reviewPaper" :key="`${reviewPaper}-${reviewRefresh}`" :paper-id="reviewPaper" :conference-id="conferenceId" :disabled="busy || readingReviews" @busy="reviewsBusy" @session-expired="emit('session-expired')" />
       <p v-if="!plan.tasks.length">暂无已保存任务。</p>
       <div v-else class="table-scroll"><table><thead><tr><th>论文</th><th>审稿人</th><th>匿名代号</th><th>来源</th><th>状态</th></tr></thead><tbody>

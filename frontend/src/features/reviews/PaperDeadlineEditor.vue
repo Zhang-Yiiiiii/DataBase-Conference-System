@@ -82,7 +82,7 @@ watch(() => props.disabled, disabled => {
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
 
     <template v-if="state">
-      <p>论文 {{ state.paper_number }}。以下输入均为北京时间，例外值留空表示沿用会议默认时间。</p>
+      <p>以下输入均为北京时间，例外值留空表示沿用会议默认时间。</p>
       <p v-if="state.stopped">论文已停止评审，期限只读。</p>
       <p v-else-if="!state.can_edit_review">录用结果已发布，评审期限已锁定，定稿截止可以单独延长。</p>
       <ul><li v-for="task in state.tasks" :key="task.id">{{ task.anonymous_code }} · {{ task.reviewer_name || '未填写姓名' }} · {{ task.submitted_at ? '已提交初审' : task.published_at ? '未提交初审' : '任务未发布' }} · 当前初审截止 {{ formatTime(task.effective_due_at) }}</li></ul>

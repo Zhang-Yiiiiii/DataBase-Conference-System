@@ -127,7 +127,7 @@ async function registered(paper) {
   selected.value = null
   detail.value = paper
   detailTab.value = 'overview'
-  notice.value = `${editingPaper.value ? '修改已保存' : '登记成功'}，论文编号：${paper.paper_number}`
+  notice.value = editingPaper.value ? '修改已保存' : '登记成功'
   editingPaper.value = null
   try { result.value = await loadPapers(1) }
   catch { error.value = '论文已登记，列表刷新失败，请点击刷新论文。' }

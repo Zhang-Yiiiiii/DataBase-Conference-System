@@ -30,7 +30,7 @@ function affiliationNumbers(author) {
     <p class="keywords"><strong>关键词：</strong><span v-for="(keyword, index) in paper.keywords" :key="keyword.keyword_en">{{ index ? '；' : '' }}{{ keyword.keyword_zh }} / {{ keyword.keyword_en }}</span></p>
     <div class="abstract-heading"><h3>摘要</h3><div aria-label="摘要语言"><button class="text-button" :aria-pressed="language === 'zh'" @click="language = 'zh'">中文</button><span> / </span><button class="text-button" :aria-pressed="language === 'en'" @click="language = 'en'">English</button></div></div>
     <p class="content" :lang="language === 'zh' ? 'zh-CN' : 'en'">{{ language === 'zh' ? paper.abstract_zh : paper.abstract_en }}</p>
-    <p v-if="paper.body_file" class="file-links">{{ paper.body_file.original_name }} · <a :href="`/api/files/${paper.body_file.id}/content`" target="_blank" rel="noopener">预览正文</a> · <a :href="`/api/files/${paper.body_file.id}/content?disposition=attachment`" target="_blank" rel="noopener">下载正文</a></p>
+    <p v-if="paper.body_file" class="file-links"><a :title="paper.body_file.original_name" :href="`/api/files/${paper.body_file.id}/content`" target="_blank" rel="noopener">预览正文</a> · <a :href="`/api/files/${paper.body_file.id}/content?disposition=attachment`" target="_blank" rel="noopener">下载正文</a></p>
     <p v-else class="form-hint">尚未上传正文，请在正文截止前补交。</p>
     <details><summary>作者详细信息</summary>
       <ol><li v-for="author in paper.authors" :key="author.id"><strong>{{ author.name }}</strong> · {{ author.pinyin }} · {{ author.email }}<span v-if="author.is_co_first"> · 共同第一作者</span><span v-if="author.corresponding_order"> · 第{{ author.corresponding_order }}通讯作者</span>

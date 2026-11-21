@@ -3,7 +3,7 @@ import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
 import { getPaperReviews } from '../../api/reviews.js'
 import DiscussionPanel from './DiscussionPanel.vue'
-const props = defineProps({ paperId: { type: String, required: true }, conferenceId: { type: String, default: '' }, disabled: Boolean })
+const props = defineProps({ paperId: { type: String, required: true }, conferenceId: { type: String, default: '' }, disabled: Boolean, showPaperNumber: { type: Boolean, default: true } })
 const emit = defineEmits(['busy','session-expired'])
 const result = ref(null)
 const selected = ref(null)
@@ -40,7 +40,7 @@ watch(() => props.disabled, disabled => {
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
     <template v-if="result">
-      <p>{{ result.paper_number }} · {{ conferenceId ? '已提交' : '已开放' }} {{ result.received_count }} / 应收 {{ result.expected_count }} 份意见</p>
+      <p><template v-if="showPaperNumber">{{ result.paper_number }} · </template>{{ conferenceId ? '已提交' : '已开放' }} {{ result.received_count }} / 应收 {{ result.expected_count }} 份意见</p>
       <p>回复开始：{{ new Date(result.starts_at).toLocaleString() }} · 截止：{{ new Date(result.due_at).toLocaleString() }}</p>
       <p v-if="!result.items.length">暂无可查看的初审意见。</p>
       <ul><li v-for="review in result.items" :key="review.task_id">审稿人 {{ review.anonymous_code }} · {{ review.published_at ? '已发布' : '尚未发布' }} <button type="button" class="discussion-toggle" :aria-expanded="selected === review.task_id" :disabled="busy || disabled || (!!selected && selected !== review.task_id)" @click="toggleDiscussion(review.task_id)"><span class="triangle" :class="{ expanded: selected === review.task_id }" aria-hidden="true"></span>{{ selected === review.task_id ? '收起' : '展开' }}</button></li></ul>

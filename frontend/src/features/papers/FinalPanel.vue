@@ -98,7 +98,7 @@ watch(() => props.disabled, disabled => {
           v-model:body="body" v-model:attachments="attachments" :disabled="blocked"
           @busy="setUploading" @session-expired="emit('session-expired')" />
         <template v-else>
-          <p v-if="body"><a :href="`/api/files/${body.id}/content`" target="_blank" rel="noopener">预览定稿PDF：{{ body.original_name }}</a>
+          <p v-if="body"><a :href="`/api/files/${body.id}/content`" target="_blank" rel="noopener" :title="body.original_name">预览定稿 PDF</a>
             · <a :href="`/api/files/${body.id}/content?disposition=attachment`" target="_blank" rel="noopener">下载正文</a></p>
           <ul><li v-for="file in attachments" :key="file.id"><a :href="`/api/files/${file.id}/content?disposition=attachment`" target="_blank" rel="noopener">下载 {{ file.original_name }}</a></li></ul>
         </template>
