@@ -1,12 +1,17 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { request } from '../../api/client.js'
-const props = defineProps({ section: { type: String, default: 'all' }, conferenceId: { type: String, required: true } })
+const props = defineProps({ section: { type: String, required: true }, conferenceId: { type: String, required: true } })
 const visibleAnnouncements = computed(() => props.section === 'urgent' ? announcements.value.filter(item => item.is_urgent) : announcements.value)
 const announcements = ref([]), resources = ref([]), members = ref([]), scope = ref('current'), error = ref(''), busy = ref(false)
 async function load() {
   busy.value = true; error.value = ''
-  try { [announcements.value, resources.value, members.value] = await Promise.all(['announcements?scope='+scope.value,'resources','members'].map(path => request(`/conferences/${props.conferenceId}/${path}`))) }
+  try {
+    const base = `/conferences/${props.conferenceId}`
+    if (props.section === 'resources') resources.value = await request(`${base}/resources`)
+    else if (props.section === 'members') members.value = await request(`${base}/members`)
+    else announcements.value = await request(`${base}/announcements?scope=${scope.value}`)
+  }
   catch (failure) { error.value = failure.message }
   finally { busy.value = false }
 }
@@ -15,12 +20,12 @@ onMounted(load)
 <template>
   <section>
     <p v-if="error" role="alert" class="form-error">{{ error }} <button @click="load">重试</button></p>
-    <template v-if="section === 'all' || (section === 'urgent' && visibleAnnouncements.length)">
-    <h4>{{ section === 'urgent' ? '紧急通知' : '会议通知' }}</h4><select v-if="section === 'all'" v-model="scope" :disabled="busy" aria-label="公告范围" @change="load"><option value="current">当前通知</option><option value="history">历史通知</option></select>
+    <template v-if="section === 'announcements' || (section === 'urgent' && visibleAnnouncements.length)">
+    <h4>{{ section === 'urgent' ? '紧急通知' : '会议通知' }}</h4><select v-if="section === 'announcements'" v-model="scope" :disabled="busy" aria-label="公告范围" @change="load"><option value="current">当前通知</option><option value="history">历史通知</option></select>
     <article v-for="item in visibleAnnouncements" :key="item.id"><h5>{{ item.is_urgent ? '【紧急】' : '' }}{{ item.title }}</h5><p class="content">{{ item.content }}</p><small>{{ item.publisher_name }} · 有效至 {{ new Date(item.valid_until).toLocaleString('zh-CN', {timeZone:'Asia/Shanghai'}) }}（北京时间）</small><p v-if="item.pdf_file_id"><a :href="`/api/files/${item.pdf_file_id}/content`" target="_blank" rel="noopener noreferrer">查看公告PDF</a></p></article>
     <p v-if="!busy && !announcements.length">暂无{{ scope === 'current' ? '当前' : '历史' }}通知。</p>
     </template>
-    <template v-if="['all', 'resources'].includes(section)">
+    <template v-if="section === 'resources'">
     <h4>会议资料下载</h4><article v-for="item in resources" :key="item.id"><a :href="`/api/files/${item.file_id}/content?disposition=attachment`">{{ item.title }}</a><p class="content">{{ item.description }}</p></article><p v-if="!busy && !resources.length">暂无公开资料。</p>
     </template>
     <template v-if="section === 'members'">

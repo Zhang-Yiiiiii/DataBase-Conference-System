@@ -7,7 +7,7 @@ import PublicProgram from './PublicProgram.vue'
 import PublicSchedule from './PublicSchedule.vue'
 
 const tab = ref('about')
-const tabs = [['about', '会议介绍'], ['call', '会议征文'], ['program', '专家与报告'], ['schedule', '会议日程'], ['content', '通知与资料']]
+const tabs = [['about', '会议介绍'], ['call', '会议征文'], ['program', '专家与报告'], ['schedule', '会议日程'], ['content', '重要通知']]
 const items = ref([])
 const page = ref(1)
 const total = ref(0)
@@ -85,7 +85,7 @@ onUnmounted(() => {
         <p class="form-hint">{{ formatDate(detail.starts_at) }} 至 {{ formatDate(detail.ends_at) }} · {{ detail.venue }}</p>
         <div class="portal-actions"><a class="button-link" :href="`#papers/${detail.id}`">进入投稿系统</a><a :href="`#registrations/${detail.id}`">参会报名</a></div>
         <nav class="module-tabs" aria-label="会议门户栏目"><button v-for="[value,label] in tabs" :key="value" :class="{ active: tab === value }" @click="tab = value">{{ label }}</button></nav>
-        <PublicContent v-if="tab === 'content'" :key="detail.id" :conference-id="detail.id" />
+        <PublicContent v-if="tab === 'content'" :key="detail.id" :conference-id="detail.id" section="announcements" />
         <PublicContent v-if="tab === 'about'" :key="`urgent-${detail.id}`" :conference-id="detail.id" section="urgent" />
         <PublicContent v-if="tab === 'program'" :key="`members-${detail.id}`" :conference-id="detail.id" section="members" />
         <PublicContent v-if="tab === 'call'" :key="`resources-${detail.id}`" :conference-id="detail.id" section="resources" />
