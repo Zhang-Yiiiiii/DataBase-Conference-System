@@ -24,7 +24,7 @@ onMounted(load)
     <h4>会议资料下载</h4><article v-for="item in resources" :key="item.id"><a :href="`/api/files/${item.file_id}/content?disposition=attachment`">{{ item.title }}</a><p class="content">{{ item.description }}</p></article><p v-if="!busy && !resources.length">暂无公开资料。</p>
     </template>
     <template v-if="section === 'members'">
-    <h4>主席与委员会</h4><article v-for="item in members" :key="item.id"><strong>{{ item.name }}</strong> · {{ item.positions.join('、') }}<p class="content">{{ item.biography }}</p><a v-if="item.homepage_url" :href="item.homepage_url" target="_blank" rel="noopener noreferrer">个人主页</a></article><p v-if="!busy && !members.length">成员资料尚未公布。</p>
+    <h2>主席与委员会</h2><article v-for="item in members" :key="item.id"><strong>{{ item.name }}</strong> · {{ item.positions.join('、') }}<p class="content">{{ item.biography }}</p><a v-if="item.homepage_url" :href="item.homepage_url" target="_blank" rel="noopener noreferrer">个人主页</a></article><p v-if="!busy && !members.length">成员资料尚未公布。</p>
     </template>
   </section>
 </template>

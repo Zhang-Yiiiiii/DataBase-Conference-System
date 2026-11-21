@@ -13,18 +13,27 @@ onMounted(load)
 </script>
 <template>
   <section aria-label="专题与主题报告" :aria-busy="loading">
-    <h4>专题与主题报告</h4>
+    <h2>专题与报告</h2>
     <p v-if="error" class="form-error" role="alert">{{ error }} <button class="secondary" @click="load">重试</button></p>
     <p v-else-if="loading">正在读取报告…</p>
     <p v-else-if="!topics.length">专题与报告尚未发布。</p>
-    <article v-for="topic in topics" :key="topic.id">
-      <h4>{{ topic.name }}</h4><p class="content">{{ topic.description }}</p>
+    <article v-for="topic in topics" :key="topic.id" class="topic">
+      <header>
+        <h3><span>专题</span>{{ topic.name }}</h3>
+        <p v-if="topic.description" class="content">{{ topic.description }}</p>
+      </header>
       <section v-for="talk in talks.filter(item => item.topic_id === topic.id)" :key="talk.id" class="talk">
-        <h5>{{ talk.title }}</h5><p class="content">{{ talk.description }}</p>
-        <img v-if="talk.photo_file_id" :src="`/api/files/${talk.photo_file_id}/content`" :alt="talk.speaker_name || '报告嘉宾'">
-        <p><strong>{{ talk.speaker_name || '报告嘉宾' }}</strong> · {{ talk.institution }} {{ talk.department }}</p>
-        <p class="content">{{ talk.biography }}</p>
-        <a v-if="talk.homepage" :href="talk.homepage" target="_blank" rel="noopener noreferrer">嘉宾个人主页</a>
+        <h4>{{ talk.title }}</h4>
+        <p class="speaker">报告人 <strong>{{ talk.speaker_name || '待公布' }}</strong>
+          <span v-if="talk.institution || talk.department">{{ [talk.institution, talk.department].filter(Boolean).join(' · ') }}</span>
+        </p>
+        <p v-if="talk.description" class="content">{{ talk.description }}</p>
+        <details v-if="talk.biography || talk.photo_file_id || talk.homepage">
+          <summary>报告人简介</summary>
+          <img v-if="talk.photo_file_id" :src="`/api/files/${talk.photo_file_id}/content`" :alt="talk.speaker_name || '报告嘉宾'">
+          <p v-if="talk.biography" class="content">{{ talk.biography }}</p>
+          <a v-if="talk.homepage" :href="talk.homepage" target="_blank" rel="noopener noreferrer">嘉宾个人主页</a>
+        </details>
         <p v-if="talk.slides_file_id"><a :href="`/api/files/${talk.slides_file_id}/content?disposition=attachment`">下载讲稿：{{ talk.slides_name }}</a>
           <a v-if="talk.slides_name?.toLowerCase().endsWith('.pdf')" :href="`/api/files/${talk.slides_file_id}/content`" target="_blank" rel="noopener noreferrer">预览PDF</a></p>
       </section>
@@ -32,7 +41,18 @@ onMounted(load)
   </section>
 </template>
 <style scoped>
-article { border-top:1px solid #e3e3e3; margin-top:16px; padding-top:10px; }
-.talk { padding:14px 0; margin:12px 0; border-bottom:1px solid #e3e3e3; overflow-wrap:anywhere; }
-h5 { font-size:16px; margin:0 0 12px; } .content { white-space:pre-wrap; } img { width:80px; height:100px; object-fit:cover; border-radius:6px; } a { margin-right:16px; }
+.topic { margin: 24px 0; overflow-wrap: anywhere; }
+.topic header { padding: 4px 14px; border-left: 3px solid #8c1b13; }
+h3, h4 { margin: 0; line-height: 1.5; }
+h3 { font-size: 21px; }
+h3 span { margin-right: 10px; font-size: 14px; color: #8c1b13; }
+h4 { font-size: 17px; }
+.talk { margin-left: 17px; padding: 16px 0; }
+.talk + .talk { border-top: 1px solid #e3e3e3; }
+.content { margin: 7px 0; white-space: pre-wrap; }
+.speaker { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 8px; font-size: 14px; color: #58656b; }
+.speaker strong { color: #2e4049; }
+summary { width: fit-content; color: #3e6775; cursor: pointer; font-size: 14px; }
+img { display: block; width: 80px; height: 100px; margin-top: 8px; object-fit: cover; }
+a { margin-right: 16px; }
 </style>
