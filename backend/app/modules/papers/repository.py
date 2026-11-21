@@ -3,7 +3,7 @@ from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
 
 from app.modules.papers.schemas import PaperAffiliationInput, PaperAuthorInput, PaperCreate, PaperKeywordInput
-from app.modules.papers.schemas import PaperListItem, PaperDetail, PaperAuthor, PaperAffiliation, PaperUpdate
+from app.modules.papers.schemas import PaperListItem, PaperDetail, PaperMilestone, PaperAuthor, PaperAffiliation, PaperUpdate
 
 
 class PaperRepository:
@@ -106,6 +106,31 @@ class PaperRepository:
             detail.keywords = [PaperKeywordInput.model_validate(keyword) for keyword in cursor.fetchall()]
             cursor.execute('SELECT file_id FROM paper_attachments WHERE paper_id=%s ORDER BY file_id', (paper_id,))
             detail.attachment_file_ids = [str(item['file_id']) for item in cursor.fetchall()]
+            # 时间线只读取作者已经可见的事件，重复退回按检查版本区分。
+            cursor.execute("""WITH paper AS (
+                SELECT p.*, c.review_starts_at FROM papers p JOIN conferences c ON c.id=p.conference_id
+                WHERE p.id=%s
+            ), events AS (
+                SELECT '登记投稿' AS label, created_at AS occurred_at FROM paper
+                UNION ALL SELECT '未取得送审资格', eligibility_checked_at FROM paper WHERE eligibility='ineligible'
+                UNION ALL SELECT '开始评审', greatest(min(t.published_at), p.review_starts_at)
+                    FROM paper p JOIN review_tasks t ON t.paper_id=p.id WHERE t.published_at IS NOT NULL
+                    GROUP BY p.review_starts_at
+                UNION ALL SELECT '首次发布评审意见', min(r.published_at) FROM paper p
+                    JOIN review_tasks t ON t.paper_id=p.id JOIN initial_reviews r ON r.task_id=t.id
+                UNION ALL SELECT CASE WHEN d.decision='accept' THEN '已录用' ELSE '未录用' END,
+                    d.published_at FROM paper p JOIN paper_decisions d ON d.paper_id=p.id
+                UNION ALL SELECT '首次提交定稿', f.submitted_at FROM paper p
+                    JOIN final_submissions f ON f.paper_id=p.id
+                UNION ALL SELECT '重新提交 V' || f.content_version::text, f.updated_at FROM paper p
+                    JOIN final_submissions f ON f.paper_id=p.id WHERE f.content_version > 1
+                UNION ALL SELECT CASE WHEN k.result='pass' THEN '定稿检查通过 V' ELSE '定稿退回修改 V' END
+                    || k.checked_version::text, k.checked_at FROM paper p JOIN final_checks k ON k.paper_id=p.id
+                UNION ALL SELECT '已撤稿', withdrawn_at FROM paper
+                UNION ALL SELECT '录用后退出', exited_at FROM paper
+            ) SELECT label, occurred_at FROM events WHERE occurred_at <= clock_timestamp()
+                ORDER BY occurred_at, label""", (paper_id,))
+            detail.timeline = [PaperMilestone.model_validate(event) for event in cursor.fetchall()]
             return detail
 
     def lock_owned(self, connection: DatabaseConnection, paper_id: int, user_id: int) -> bool:

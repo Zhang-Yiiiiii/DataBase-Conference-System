@@ -41,6 +41,8 @@ class PlanTaskResponse(BaseModel):
     anonymous_code: str
     assignment_source: str
     published_at: datetime | None
+    shared_keywords: tuple[str, ...]
+    eligible_pair: bool
     historical: bool
     assignment_note: str | None
 
@@ -82,7 +84,7 @@ class AssignmentPlanResponse(BaseModel):
                        paper_number=task.paper_number, paper_title=task.paper_title, reviewer_name=task.reviewer_name,
                        reviewer_email=task.reviewer_email, anonymous_code=task.anonymous_code,
                        assignment_source=task.assignment_source, published_at=task.published_at, historical=task.historical,
-                       assignment_note=task.assignment_note)
+                       assignment_note=task.assignment_note, shared_keywords=task.shared_keywords, eligible_pair=task.eligible_pair)
                        for task in plan.tasks],
                    shortages=[PlanShortageResponse(paper_id=str(item.paper_id), paper_number=papers[item.paper_id].paper_number,
                        paper_title=papers[item.paper_id].title, missing=item.missing, candidate_count=item.candidate_count, reason=item.reason)

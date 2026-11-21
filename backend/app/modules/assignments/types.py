@@ -59,6 +59,8 @@ class StoredAssignment:
     paper_title: str = ''
     reviewer_name: str | None = None
     reviewer_email: str = ''
+    shared_keywords: tuple[str, ...] = ()
+    eligible_pair: bool = False
 
 
 @dataclass(frozen=True)

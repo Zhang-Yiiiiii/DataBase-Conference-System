@@ -21,6 +21,12 @@ function affiliationNumbers(author) {
     <p v-if="paper.withdrawn_at" class="state">已撤稿 · 原因：{{ paper.withdrawal_reason }}</p>
     <p v-else-if="paper.exited_at" class="state">已退出会议</p>
     <p v-else class="metadata">送审资格：{{ { pending: '待正文截止后判定', eligible: '符合送审条件', ineligible: '不符合送审条件，材料未完整保存或正文不可用' }[paper.eligibility] }}</p>
+    <section v-if="paper.timeline?.length" class="progress-track" aria-label="论文进度时间线">
+      <h3>论文进度</h3>
+      <ol><li v-for="(event, index) in paper.timeline" :key="event.label" :aria-current="index === paper.timeline.length - 1 ? 'step' : undefined">
+        <strong>{{ event.label }}</strong><time :datetime="event.occurred_at">{{ formatPaperDate(event.occurred_at) }}</time>
+      </li></ol>
+    </section>
     <p class="keywords"><strong>关键词：</strong><span v-for="(keyword, index) in paper.keywords" :key="keyword.keyword_en">{{ index ? '；' : '' }}{{ keyword.keyword_zh }} / {{ keyword.keyword_en }}</span></p>
     <div class="abstract-heading"><h3>摘要</h3><div aria-label="摘要语言"><button class="text-button" :aria-pressed="language === 'zh'" @click="language = 'zh'">中文</button><span> / </span><button class="text-button" :aria-pressed="language === 'en'" @click="language = 'en'">English</button></div></div>
     <p class="content" :lang="language === 'zh' ? 'zh-CN' : 'en'">{{ language === 'zh' ? paper.abstract_zh : paper.abstract_en }}</p>
@@ -43,6 +49,15 @@ sup { font-size: 11px; margin-left: 3px; }
 .affiliations { color: #73787b; font-size: 14px; }
 .affiliations p { margin: 2px 0; }
 .metadata { font-size: 13px; color: #73787b; margin: 12px 0; }
+.progress-track { margin: 18px 0; }
+.progress-track h3 { margin: 0 0 10px; font-size: 16px; }
+.progress-track ol { display: flex; flex-wrap: wrap; padding: 0; list-style: none; gap: 8px 0; }
+.progress-track li { position: relative; padding: 10px 18px 0 0; margin: 0; border-top: 2px solid #bdcbd0; }
+.progress-track li::before { content: ''; position: absolute; top: -5px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: #547681; }
+.progress-track li[aria-current] { color: #8c1b13; border-color: #8c1b13; }
+.progress-track li[aria-current]::before { background: #8c1b13; }
+.progress-track strong, .progress-track time { display: block; font-size: 14px; }
+.progress-track time { font-size: 12px; color: #636c72; }
 .keywords { font-size: 14px; margin: 18px 0 10px; }
 .keywords strong, .state { color: #8c1b13; }
 .abstract-heading { display: flex; align-items: center; gap: 24px; }

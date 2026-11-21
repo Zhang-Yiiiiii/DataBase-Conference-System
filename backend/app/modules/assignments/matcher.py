@@ -31,9 +31,14 @@ class AssignmentMatcher:
                 and reviewer.id not in paper.conflict_reviewer_ids)
 
     @staticmethod
+    def shared_keywords(paper: MatchingPaper, reviewer: MatchingReviewer) -> set[str]:
+        """计算论文与专家共同的英文关键词，供打分和方案展示使用。"""
+        return normalize_keywords(paper.keywords) & normalize_keywords(reviewer.keywords)
+
+    @staticmethod
     def score(paper: MatchingPaper, reviewer: MatchingReviewer) -> int:
         """共同英文关键词越多，自动分配时越优先。"""
-        return len(normalize_keywords(paper.keywords) & normalize_keywords(reviewer.keywords))
+        return len(AssignmentMatcher.shared_keywords(paper, reviewer))
 
     def validate(self, papers: list[MatchingPaper], reviewers: list[MatchingReviewer],
                  fixed: tuple[Assignment, ...]) -> tuple[Counter[int], Counter[int]]:

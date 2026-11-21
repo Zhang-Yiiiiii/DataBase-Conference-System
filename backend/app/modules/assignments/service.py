@@ -1,5 +1,5 @@
 from collections import Counter
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime
 import hashlib
 import json
@@ -167,5 +167,12 @@ class AssignmentService:
                       '候选审稿人的剩余容量不足，需要管理员调整')
             shortages.append(AssignmentShortage(paper.id, snapshot.target-counts[paper.id], len(candidates),
                                                 reason))
-        return AssignmentPlan(conference_id, snapshot.target, snapshot.tasks, tuple(shortages), etag,
+        # 使用与分配相同的快照；人工调整后重新核对当前配对。
+        papers = {paper.id: paper for paper in snapshot.papers}
+        reviewers = {reviewer.id: reviewer for reviewer in snapshot.reviewers}
+        tasks = tuple(replace(task,
+            shared_keywords=tuple(sorted(matcher.shared_keywords(papers[task.paper_id], reviewers[task.reviewer_id]))),
+            eligible_pair=matcher.allowed(papers[task.paper_id], reviewers[task.reviewer_id]))
+            for task in snapshot.tasks)
+        return AssignmentPlan(conference_id, snapshot.target, tasks, tuple(shortages), etag,
                               snapshot.paper_labels, snapshot.can_generate, snapshot.plan_exists, tuple(snapshot.reviewers))

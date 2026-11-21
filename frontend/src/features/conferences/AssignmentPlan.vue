@@ -22,6 +22,7 @@ const confirming = ref('')
 const removing = ref(null)
 const manual = ref({ paper_id: '', reviewer_id: '', assignment_note: '' })
 const pending = computed(() => plan.value?.tasks.filter(task => !task.published_at && !task.historical).length || 0)
+const reviewerById = computed(() => new Map(plan.value?.reviewers.map(reviewer => [reviewer.id, reviewer])))
 const stale = ref(false)
 const missing = computed(() => plan.value?.shortages.reduce((total, item) => total + item.missing, 0) || 0)
 
@@ -92,7 +93,13 @@ onMounted(() => run())
       <DecisionPanel v-if="reviewPaper" :key="`${reviewPaper}-${reviewRefresh}`" :paper-id="reviewPaper" :conference-id="conferenceId" :disabled="busy || readingReviews" @busy="reviewsBusy" @session-expired="emit('session-expired')" />
       <p v-if="!plan.tasks.length">暂无已保存任务。</p>
       <div v-else class="table-scroll"><table><thead><tr><th>论文</th><th>审稿人</th><th>匿名代号</th><th>来源</th><th>状态</th></tr></thead><tbody>
-        <tr v-for="task in plan.tasks" :key="task.id"><td>{{ task.paper_title }}<small>{{ task.paper_number }}</small></td><td>{{ task.reviewer_name || '未填写姓名' }}<small>{{ task.reviewer_email }}</small></td><td>{{ task.anonymous_code }}</td><td>{{ task.assignment_source === 'auto' ? '自动分配' : '人工选择' }}<small v-if="task.assignment_note">{{ task.assignment_note }}</small></td><td>{{ task.historical ? '历史记录（不占容量）' : task.published_at ? '已发布（固定）' : '待确认' }}<button v-if="!task.published_at && !task.historical" class="secondary" :disabled="busy || stale" @click="removing = task; confirming = 'remove'">移除</button></td></tr>
+        <tr v-for="task in plan.tasks" :key="task.id"><td>{{ task.paper_title }}<small>{{ task.paper_number }}</small></td><td>{{ task.reviewer_name || '未填写姓名' }}<small>{{ task.reviewer_email }}</small></td><td>{{ task.anonymous_code }}</td><td>{{ task.assignment_source === 'auto' ? '自动分配' : '人工选择' }}<small v-if="task.assignment_note">{{ task.assignment_note }}</small>
+          <details v-if="!task.historical" class="match"><summary>匹配依据</summary>
+            <dl><dt>共同英文关键词</dt><dd>{{ task.shared_keywords.join('、') || '无' }}</dd>
+              <dt>本会议任务 / 容量</dt><dd>{{ reviewerById.get(task.reviewer_id).assigned_count }} / {{ reviewerById.get(task.reviewer_id).capacity }}</dd>
+              <dt>当前资格与回避检查</dt><dd>{{ task.eligible_pair ? '通过' : '未通过' }}</dd>
+            </dl>
+          </details></td><td>{{ task.historical ? '历史记录（不占容量）' : task.published_at ? '已发布（固定）' : '待确认' }}<button v-if="!task.published_at && !task.historical" class="secondary" :disabled="busy || stale" @click="removing = task; confirming = 'remove'">移除</button></td></tr>
       </tbody></table></div>
       <h4>论文缺额</h4>
       <p v-if="!plan.shortages.length">{{ plan.eligible_paper_count ? '当前符合送审条件的论文均无缺额。' : '当前无待分配论文。' }}</p>
@@ -107,5 +114,9 @@ onMounted(() => run())
 table { width: 100%; border-collapse: collapse; }
 td, th { padding: 10px; border: 1px solid #e3e3e3; text-align: left; min-width: 80px; }
 small { display: block; color: #73787b; margin-top: 6px; }
+.match summary { color: #3e6775; cursor: pointer; margin-top: 5px; }
+.match dl { margin: 8px 0; min-width: 10em; font-size: 14px; }
+.match dt { color: #626970; }
+.match dd { margin: 0 0 6px; }
 fieldset { min-width: 0; border: 1px solid #e3e3e3; padding: 16px; margin: 18px 0; border-radius: 3px; }
 </style>

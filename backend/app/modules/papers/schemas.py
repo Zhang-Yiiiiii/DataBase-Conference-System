@@ -205,9 +205,15 @@ class PaperList(BaseModel):
     page_size: int
 
 
+class PaperMilestone(BaseModel):
+    label: str
+    occurred_at: datetime
+
+
 class PaperDetail(PaperListItem):
     """提交人查看的原稿详情及版本，后续修改将复用updated_at。"""
 
+    timeline: list[PaperMilestone] = Field(default_factory=list)
     abstract_en: str
     updated_at: datetime
     body_file_id: str | None
