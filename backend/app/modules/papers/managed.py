@@ -62,7 +62,20 @@ PAPER_FILTER = """ WHERE (%s='' OR paper_number ILIKE %s OR title_zh ILIKE %s OR
 class ManagedPaperRepository:
     def search(self, connection: DatabaseConnection, conference_id: int, keyword: str,
                status: PaperStatus | None, page: int, page_size: int) -> ManagedPaperPage:
-        """按会议、标题或编号、状态筛选并分页；SQL值全部通过参数绑定。"""
+        """按会议、编号/中英文标题关键词与计算状态分页查询论文总表。
+
+        Args:
+            connection: 外层事务连接。
+            conference_id: 目标会议编号。
+            keyword: 搜索关键词（自动转义 LIKE 通配符 % 和 _）。
+            status: 可选的论文状态筛选值。
+            page: 页码，从 1 开始。
+            page_size: 每页返回条数。
+
+        Returns:
+            包含当前页论文列表与总数的 ManagedPaperPage。
+        """
+        # 转义反斜杠与 LIKE 通配符，防止用户输入 % 或 _ 触发非预期模糊匹配
         pattern = '%' + keyword.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
         params = (conference_id, keyword, pattern, pattern, pattern, status, status)
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:

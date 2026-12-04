@@ -74,13 +74,26 @@ class ExpertPersonalService:
 
     def process(self, conference_id: int, admin_id: int, expert_id: int,
                 form: ExpertPersonalForm | None = None, expected_etag: str | None = None) -> ProfileResponse:
-        """读取或保存专家资料，写入时检查共享资料版本，照片关联与资料保存同事务完成。
+        """读取或保存本会议专家（嘉宾/审稿人）的共享个人资料及照片关联。
 
-        admin_id来自会话，expert_id来自路径；新照片必须由当前管理员上传。
-        既有照片可保留，替换的旧照片交给已有清理任务处理。
+        写入时按先会议后用户顺序加锁并比对共享资料版本，旧照片安排延迟清理。
+
+        Args:
+            conference_id: 目标会议编号。
+            admin_id: 当前操作的会议管理员用户编号（新上传照片须归属该管理员）。
+            expert_id: 目标专家的用户编号。
+            form: 专家资料编辑表单；为 None 时仅读取。
+            expected_etag: 写入时必传的个人资料乐观锁版本。
+
+        Returns:
+            专家最新共享资料 ProfileResponse。
+
+        Raises:
+            BusinessError: 非本会议专家或无管理权限(404)、版本冲突或照片被占用(409)时抛出。
         """
         with self.database.transaction() as connection:
             self.check_access(connection, conference_id, admin_id, expert_id)
+            # 锁定专家用户行后再比对版本，防止与专家本人编辑个人资料并发覆盖
             current = self.users.find_by_id(connection, expert_id, for_update=True)
             assert current is not None
             if form is not None:

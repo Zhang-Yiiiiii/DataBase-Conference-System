@@ -58,9 +58,17 @@ class ReviewPublicationService:
         self.notifications = notifications
 
     def publish_paper(self, connection: DatabaseConnection, paper: DiscussionPaper, now: datetime) -> int:
-        """发布已提交意见并生成作者通知，与调用方共用会议、论文锁和事务。
+        """在到达回复开始时间后发布单篇论文的已提交初审意见，并同事务生成作者通知。
 
-        不等待所有审稿人完成；剩余回复时间不足48小时的意见先保留未发布。
+        不等待全部审稿人完成；若某份意见发布时剩余回复时间不足 48 小时，则先暂缓发布并提醒管理员延期。
+
+        Args:
+            connection: 外层已持有会议与论文锁的事务连接。
+            paper: 已锁定的论文讨论上下文。
+            now: 数据库当前时间。
+
+        Returns:
+            本次新发布的初审意见份数。
         """
         if paper.stopped or now < paper.starts_at:
             return 0
@@ -68,11 +76,13 @@ class ReviewPublicationService:
         for review in self.discussions.reviews(connection,paper.id,False):
             if review.published_at is not None:
                 continue
+            # 保障作者至少拥有 48 小时回复时间，不足时暂缓发布并按任务幂等提醒管理员
             if paper.due_at - now < MIN_REPLY_TIME:
                 self.repository.remind_admins(connection,paper,int(review.task_id))
                 continue
             self.repository.publish(connection,int(review.task_id),now)
             published += 1
+        # 只要本轮有新意见发布，按论文幂等事件键通知提交人并入队邮件
         if published:
             key = f'rebuttal-open:{paper.id}'
             content = f'论文 {paper.paper_number} 的初审意见已开放，请在“我的论文”中查看并回复。回复截止时间（UTC）：{paper.due_at.isoformat()}。'

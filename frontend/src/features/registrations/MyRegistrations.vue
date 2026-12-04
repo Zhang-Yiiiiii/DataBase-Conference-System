@@ -38,7 +38,7 @@ onMounted(async () => { await load(); await load('public'); if (props.conference
       <button v-if="conferences.total > 10" class="secondary" :disabled="busy || disabled || conferences.page * 10 >= conferences.total" @click="load('public', conferences.page + 1)">下一页会议</button></div>
 
       <div class="refresh-heading"><h3>已有报名</h3><RefreshButton label="刷新报名" :busy="busy" :disabled="busy || disabled" @click="load('mine', registrations.page)" /></div>
-      <ul><li v-for="item in registrations.items" :key="item.conference_id">{{ item.conference_name }} · {{ item.status === 'active' ? '有效' : '已取消' }} · {{ item.attendance_start_date }} 至 {{ item.attendance_end_date }}
+      <ul><li v-for="item in registrations.items" :key="item.conference_id">{{ item.conference_name }} · <span class="status-badge" :class="item.status === 'active' ? 'published' : 'muted'">{{ item.status === 'active' ? '有效' : '已取消' }}</span> · {{ item.attendance_start_date }} 至 {{ item.attendance_end_date }}
         <button class="secondary" :disabled="busy || disabled" @click="editing = item.conference_id">查看与修改</button>
       </li></ul><p v-if="!registrations.total">暂无参会报名。</p>
       <div v-if="registrations.total > 10" class="actions"><span>共 {{ registrations.total }} 条 · 第 {{ registrations.page }} 页</span>
@@ -49,5 +49,5 @@ onMounted(async () => { await load(); await load('public'); if (props.conference
   </section>
 </template>
 <style scoped>
-.registrations { border-top: 1px solid #e3e3e3; margin-top: 28px; padding-top: 20px; }button { margin: 6px; }select { padding: 8px; max-width: 100%; }li { margin: 12px 0; }
+.registrations { margin-top: 0; }button { margin: 6px; }select { padding: 8px; max-width: 100%; }li { margin: 12px 0; }
 </style>

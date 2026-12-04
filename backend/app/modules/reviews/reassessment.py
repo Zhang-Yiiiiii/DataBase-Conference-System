@@ -99,10 +99,23 @@ class ReassessmentService:
 
     def process(self, task_id: int, user_id: int, form: ReassessmentForm | None = None,
                 expected_etag: str | None = None) -> tuple[ReassessmentResponse,str]:
-        """读取或完整保存本人复评，权限、窗口及版本在同一事务内检查。
+        """读取或保存本人复评意见（权限、复评窗口与乐观锁版本在同一事务内校验）。
 
-        task_id是评审任务编号，user_id是当前登录用户；form为空表示读取。
-        expected_etag是页面读取时的版本；保存时理由必填，不要求作者曾经回复。
+        保存时不要求作者在 rebuttal 阶段曾经回复；独立记录不覆写原初审表。
+
+        Args:
+            task_id: 目标评审任务编号。
+            user_id: 当前登录审稿人用户编号。
+            form: 复评建议与理由表单；为 None 时仅执行读取。
+            expected_etag: 写入时必传的乐观锁版本（覆盖窗口与已有复评内容）。
+
+        Returns:
+            二元组 (state, etag)：
+                - state: 当前复评内容、有效窗口与可编辑状态。
+                - etag: 最新状态对应的乐观锁版本号。
+
+        Raises:
+            BusinessError: 任务未开放或无权访问(404)、复评已锁定或版本冲突(409)时抛出。
         """
         with self.database.transaction() as connection:
             context=self.initial.context(connection,task_id,user_id)
@@ -117,6 +130,7 @@ class ReassessmentService:
                     raise BusinessError('REASSESSMENT_LOCKED',state.lock_reason or '复评已锁定',409)
                 if expected_etag!=self.etag(context,window,record):
                     raise BusinessError('REASSESSMENT_CONFLICT','复评或期限已变化，请重新加载',409)
+                # 写入后重新读取并刷新状态，以计算包含新 updated_at 的 ETag
                 self.repository.save(connection,task_id,form,now,record is not None)
                 record=self.repository.find(connection,task_id)
                 state=self.response(context,window,record,now)

@@ -67,12 +67,19 @@ class ProfileService:
         data: ProfileUpdate,
         expected_etag: str,
     ) -> ProfileData:
-        """检查并保存个人资料，返回保存后的完整资料。
+        """清洗校验后在用户行锁内比对乐观锁版本，同事务更新文字资料与头像关联。
 
-        user_id：当前登录用户编号；data：本次提交的资料模型。
-        expected_etag：前端读取资料时取得的版本，带双引号。
-        版本不一致时提示冲突，保留数据库中已有的资料。
-        照片关联及旧图清理标记与文字资料在同一事务中保存。
+        Args:
+            user_id: 当前登录用户编号。
+            data: 本次提交的个人资料更新模型。
+            expected_etag: 前端读取资料时取得的带双引号版本。
+
+        Returns:
+            更新后的完整个人资料字典（id 与 photo_file_id 转为字符串）。
+
+        Raises:
+            BusinessError: 字段长度或网址格式不合法(422)、用户不存在(404)、
+                版本冲突或新照片已被占用(409)时抛出。
         """
         name = data.name.strip()
         phone = data.phone.strip()
@@ -82,7 +89,7 @@ class ProfileService:
         if len(phone) < 1 or len(phone) > 32:
             raise BusinessError("PHONE_NOT_VALID","电话长度不合法")
 
-        # 整理要保存的资料
+        # 事务外完成纯内存字段清洗，缩短数据库持锁时间
         cleaned_data = data.model_copy(
             update={
                 "name": name,
@@ -113,7 +120,9 @@ class ProfileService:
             photo_id = int(cleaned_data.photo_file_id) if cleaned_data.photo_file_id else None
             if photo_id is not None and photo_id != previous_id:
                 self.files.prepare_photo_link(connection, photo_id, user_id)
+                
             self.repository.update_profile(connection, user_id, cleaned_data)
+            # 旧头像被替换或移除时安排延迟清理，避免事务回滚误删磁盘文件
             if previous_id is not None and previous_id != photo_id:
                 self.files.repository.schedule_cleanup(connection, previous_id)
             user = self.repository.find_by_id(connection, user_id)

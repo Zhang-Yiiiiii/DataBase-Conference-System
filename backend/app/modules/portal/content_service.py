@@ -22,11 +22,20 @@ class ContentService:
 
     def link_file(self, connection: DatabaseConnection, user_id: int, new_id: str | None,
                   old_id: str | None, kind: Literal['announcements','resources'], item_id: int) -> None:
-        """与资料保存共用事务，锁定新旧文件后检查归属和实际格式。
+        """与公告/资料保存共用事务：按序锁定新旧文件并校验归属、占用及实际格式。
 
-        kind区分公告PDF和下载资料；item_id用于保留原文件时排除自身引用。
-        新文件取消清理，替换下来的旧文件进入延迟清理。
+        Args:
+            connection: 外层事务连接。
+            user_id: 当前操作的会议管理员用户编号。
+            new_id: 新关联文件编号；为 None 表示移除附件。
+            old_id: 原关联文件编号；保留原文件时允许其他管理员编辑。
+            kind: 业务类型（announcements 或 resources），决定格式校验规则。
+            item_id: 当前公告或资料编号（新增传 0），用于排除自身占用。
+
+        Raises:
+            BusinessError: 文件缺失(404)、非本人上传(403)、已被其他资料引用(409)或格式非法(422)时抛出。
         """
+        # 按文件编号升序加锁，避免并发更换附件时发生死锁
         for file_id in sorted({int(value) for value in (new_id,old_id) if value}):
             record = self.files.repository.find(connection,file_id,for_update=True)
             if record is None:

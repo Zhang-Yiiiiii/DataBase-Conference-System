@@ -29,13 +29,26 @@ class PaperService:
 
     def upload_file(self, conference_id: int, user_id: int, purpose: PaperFilePurpose,
                     filename: str | None, source: BinaryIO, paper_id: int | None = None) -> FileUploaded:
-        """检查投稿窗口后上传文件，返回编号供登记或保存原稿时关联。
+        """校验投稿或修改窗口后保存上传文件，返回文件编号供原稿关联。
 
-        conference_id为目标会议，user_id为当前账号；purpose区分正文与补充材料，filename和source为上传文件名及内容流。
-        paper_id为空按新登记窗口检查；有值时要求本人论文属于目标会议且仍可修改。
-        上传和正式保存分开，保存时会在事务内再次检查时间及文件权限。
+        上传与正式保存分离；保存论文时会在事务内再次核对文件归属与截止时间。
+
+        Args:
+            conference_id: 目标会议编号。
+            user_id: 当前登录用户编号。
+            purpose: 文件用途（正文或补充材料）。
+            filename: 上传的原始文件名。
+            source: 文件二进制内容流。
+            paper_id: 修改已有论文时传入论文编号；为空时按新登记窗口检查。
+
+        Returns:
+            上传完成的文件元数据（含新生成的文件编号）。
+
+        Raises:
+            BusinessError: 会议或论文不存在(404)、窗口已关闭或评审分配已发布(409)时抛出。
         """
         with self.database.transaction() as connection:
+            # 先锁会议时间线，再按需锁论文，保持与修改/延期一致的加锁顺序
             conference = self.conferences.get_timeline(connection, conference_id, for_update=True)
             if conference is None:
                 raise BusinessError('CONFERENCE_NOT_FOUND', '会议不存在', 404)
@@ -51,6 +64,7 @@ class PaperService:
                 self.validate_edit_window(conference, current, self.database.now(connection))
             if self.conferences.has_published_assignments(connection, conference_id):
                 raise BusinessError('PAPER_LOCKED', '评审分配已发布，不能上传原稿文件', 409)
+        # 磁盘写入放在事务外执行，避免 I/O 延长数据库持锁时间
         return self.files.store_upload(user_id, filename, source, purpose)
 
     def get_owned(self, paper_id: int, user_id: int) -> PaperDetail:
@@ -66,7 +80,12 @@ class PaperService:
             return detail
 
     def fill_edit_permissions(self, connection: DatabaseConnection, detail: PaperDetail) -> None:
-        """补充页面编辑提示及文件展示信息；保存时仍会重新检查权限和时间。"""
+        """补充论文当前各阶段可操作标记及关联文件元数据（仅用于展示，写操作仍会复查）。
+
+        Args:
+            connection: 当前事务连接。
+            detail: 待就地填充权限与文件信息的论文详情对象。
+        """
         conference = self.conferences.get_timeline(connection, int(detail.conference_id))
         assert conference is not None
         detail.submission_opens_at = conference.submission_opens_at
@@ -76,6 +95,7 @@ class PaperService:
         active = detail.withdrawn_at is None and detail.exited_at is None
         published = self.repository.decision_published(connection, int(detail.id))
         decision_time = self.repository.effective_decision_time(connection,int(detail.id))
+        # 摘要截止前允许逻辑删除；摘要截止后至结果发布前允许撤稿；正文截止前允许编辑
         detail.can_delete = bool(active and not published and conference.abstract_due_at and now < conference.abstract_due_at
                                  and not self.conferences.has_published_assignments(connection, int(detail.conference_id)))
         detail.can_withdraw = bool(active and conference.abstract_due_at and decision_time
@@ -96,21 +116,35 @@ class PaperService:
                 detail.attachments.append(info)
 
     def update(self, paper_id: int, user_id: int, data: PaperUpdate, expected_etag: str) -> PaperDetail:
-        """按版本和投稿阶段修改原稿，会议、论文和写入均在同一事务中。
+        """按乐观锁版本与投稿阶段修改论文原稿（会议、论文与文件关联在同一事务内完成）。
 
-        user_id来自会话；expected_etag为页面读取的论文版本。
-        会议下架不撤销已有投稿权限，正文截止及退出状态仍禁止修改。
+        会议下架不撤销已有投稿的编辑权限，正文截止、已撤稿/退出或分配已发布时锁定原稿。
+
+        Args:
+            paper_id: 待修改的论文编号。
+            user_id: 当前登录提交人用户编号。
+            data: 完整的原稿更新表单。
+            expected_etag: 页面读取详情时取得的乐观锁版本。
+
+        Returns:
+            更新后的完整论文详情（含最新权限与文件信息）。
+
+        Raises:
+            BusinessError: 论文不存在/非本人(404)、版本冲突或处于锁定阶段(409)、
+                提交人资料不全或ID非法(422)时抛出。
         """
         with self.database.transaction() as connection:
             existing = self.repository.find_owned(connection, paper_id, user_id)
             if existing is None:
                 raise BusinessError('PAPER_NOT_FOUND', '论文不存在或无权访问', 404)
+            # 严格按“先会议 → 再论文”顺序加锁，避免与管理员修改时间线发生死锁
             conference = self.conferences.get_timeline(connection, int(existing.conference_id), for_update=True)
             assert conference is not None
             if not self.repository.lock_owned(connection, paper_id, user_id):
                 raise BusinessError('PAPER_NOT_FOUND', '论文不存在或无权访问', 404)
             current = self.repository.find_owned(connection, paper_id, user_id)
             assert current is not None
+            # 锁定后校验乐观锁版本，防止并发覆盖
             if expected_etag != f'"{current.updated_at.isoformat()}"':
                 raise BusinessError('PAPER_CONFLICT', '论文已被修改，请加载最新内容后重试', 409)
             self.validate_update(conference, current, data, self.database.now(connection))
@@ -118,10 +152,12 @@ class PaperService:
                 raise BusinessError('PAPER_LOCKED', '评审分配已发布，原稿不能修改', 409)
             user = self.users.find_by_id(connection, user_id, for_update=True)
             user_ids = self.validate_submitter(user, data)
+            # 按已验证邮箱为其他署名作者自动关联系统账号
             user_ids.update(self.users.find_verified_ids_by_emails(connection, [author.email for author in data.authors]))
             previous_files = {int(value) for value in current.attachment_file_ids}
             if current.body_file_id:
                 previous_files.add(int(current.body_file_id))
+            # 校验新文件归属并安排被替换旧文件的延迟清理
             self.files.prepare_paper_files(connection, user_id, data.body_file_id, data.attachment_file_ids, paper_id, previous_files)
             self.repository.update_content(connection, current, data, user_ids)
             updated = self.repository.find_owned(connection, paper_id, user_id)
@@ -131,10 +167,18 @@ class PaperService:
 
     @staticmethod
     def validate_update(conference: ConferenceTimeline, current: PaperDetail, data: PaperUpdate, now: datetime) -> None:
-        """检查修改窗口、已有ID归属和摘要截止后的作者身份锁定。
+        """校验原稿修改窗口、作者/单位 ID 归属以及摘要截止后的作者身份锁定。
 
-        current为锁定后的旧稿，data为完整新表单；只允许使用本论文已有ID或新建项目。
-        作者次序、拼音、单位及通讯身份允许修改到正文截止。
+        摘要截止后允许在正文截止前继续调整作者次序、拼音、单位与通讯次序，但禁止增删或改名改邮箱。
+
+        Args:
+            conference: 已锁定的会议时间线。
+            current: 锁内读取的旧稿详情。
+            data: 本次提交的完整新表单。
+            now: 数据库当前时间。
+
+        Raises:
+            BusinessError: 携带非本论文 ID(422)或超窗/违反作者锁定规则(409)时抛出。
         """
         PaperService.validate_edit_window(conference, current, now)
         old_authors = {author.id: author for author in current.authors}
@@ -143,6 +187,7 @@ class PaperService:
         if not new_ids.issubset(old_authors) or any(unit.id is not None and unit.id not in old_units for unit in data.affiliations):
             raise BusinessError('PAPER_ITEM_NOT_FOUND', '作者或单位编号不属于本论文', 422)
         assert conference.abstract_due_at is not None
+        # 摘要截止后冻结作者集合及其姓名、邮箱
         if now >= conference.abstract_due_at:
             if new_ids != set(old_authors) or any(author.id is None for author in data.authors):
                 raise BusinessError('AUTHORS_LOCKED', '摘要截止后不能增删或替换作者', 409)
@@ -172,11 +217,21 @@ class PaperService:
         return PaperList(items=items, total=total, page=page, page_size=page_size)
 
     def register(self, conference_id: int, user_id: int, data: PaperCreate) -> PaperRegistered:
-        """在同一事务中登记论文、单位、作者和关键词，返回论文编号。
+        """在同一事务内登记新论文、单位、作者、关键词及文件关联，返回论文编号。
 
-        conference_id来自目标会议，user_id须由已完成首次改密的登录会话提供。
-        data为已校验的表单，正文允许后补；文件在同一事务内校验并关联。
-        仅正式编号碰撞时重新生成并重试，其他写入错误直接回滚并抛出。
+        正文允许后补；若随机生成的论文编号发生唯一冲突最多重试 3 次，其他写入错误直接回滚抛出。
+
+        Args:
+            conference_id: 目标会议编号。
+            user_id: 已完成首次改密的当前登录用户编号。
+            data: 已通过模型校验的论文登记表单。
+
+        Returns:
+            包含新论文 ID 与展示编号的 PaperRegistered 对象。
+
+        Raises:
+            BusinessError: 会议不存在(404)、未公开(403)、不在登记窗口/分配已发布(409)、
+                个人资料不全或未署名本人(422)、编号连续冲突(503)时抛出。
         """
         for _ in range(3):
             paper_number = secrets.token_hex(8).upper()
@@ -196,6 +251,7 @@ class PaperService:
                     user_ids.update(self.users.find_verified_ids_by_emails(connection, [author.email for author in data.authors]))
                     self.files.prepare_paper_files(connection, user_id, data.body_file_id, data.attachment_file_ids)
 
+                    # 用标记位区分是主表编号冲突还是后续子表唯一约束冲突
                     inserting_paper = True
                     paper_id = self.repository.create(connection, conference_id, user_id, paper_number, data)
                     inserting_paper = False
@@ -217,10 +273,17 @@ class PaperService:
 
     @staticmethod
     def validate_submitter(user: ProfileRecord | None, data: PaperForm) -> dict[str, int]:
-        """检查提交人资料及署名，返回提交人邮箱到账号ID的映射。
+        """校验提交人个人资料完整性及本人署名，返回提交人邮箱到账号 ID 的映射。
 
-        user须由服务层按会话用户编号查询；data为已校验的登记表单。
-        其他作者的账号关联后续单独查询，本方法不要求其他作者已注册。
+        Args:
+            user: 按会话编号查询的提交人资料记录。
+            data: 已校验的投稿表单（其他作者不要求已注册）。
+
+        Returns:
+            仅包含当前提交人的映射 {规范化邮箱: user_id}。
+
+        Raises:
+            BusinessError: 用户不存在(404)、必填个人资料缺失或未署名本人邮箱(422)时抛出。
         """
         if user is None:
             raise BusinessError('USER_NOT_FOUND', '用户不存在', 404)
@@ -243,10 +306,14 @@ class PaperService:
 
     @staticmethod
     def validate_registration_window(conference: ConferenceTimeline, now: datetime) -> None:
-        """检查会议当前是否允许登记新论文。
+        """校验会议当前是否处于新论文登记时间窗口 [submission_opens_at, abstract_due_at)。
 
-        conference为事务内查询的会议时间线，now由服务端在取得会议锁后读取，须带时区。
-        投稿开始时刻允许登记，摘要截止时刻停止登记；不满足条件时抛出业务异常。
+        Args:
+            conference: 事务内锁定的会议时间线。
+            now: 数据库当前时间（带时区）。
+
+        Raises:
+            BusinessError: 会议未公开(403)、时间未配置/未开始/已过摘要截止(409)时抛出。
         """
         if not conference.is_published:
             raise BusinessError('CONFERENCE_NOT_PUBLIC', '该会议尚未公开，不能登记论文', 403)

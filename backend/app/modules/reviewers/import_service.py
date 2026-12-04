@@ -40,9 +40,16 @@ class ExpertImportService:
 
     @staticmethod
     def parse(content: bytes) -> list[ExpertImportRow]:
-        """解析最多2MB、500条记录，接受UTF-8及UTF-8 BOM，保留原始字段用于确认。
+        """解析 UTF-8 / UTF-8 BOM 格式的专家导入 CSV（限 2MB、500 条），保留原始字段。
 
-        行号从2开始表示表头后的逻辑记录号；不保存上传文件，不执行任何字段内容。
+        Args:
+            content: 上传 CSV 文件的原始字节内容。
+
+        Returns:
+            按逻辑行号（表头为 1，首条数据为 2）封装的 ExpertImportRow 列表。
+
+        Raises:
+            BusinessError: 文件为空/超限、表头缺失或含未知列、行数超 500 或 CSV 语法错误(422)时抛出。
         """
         if not content or len(content) > MAX_BYTES:
             raise BusinessError('IMPORT_SIZE_INVALID', 'CSV不能为空且不能超过2MB', 422)
@@ -55,6 +62,7 @@ class ExpertImportService:
             for number, values in enumerate(reader, start=2):
                 if number > 501:
                     raise BusinessError('IMPORT_TOO_MANY_ROWS', '每次最多导入500条记录', 422)
+                # DictReader 将超出表头列数的多余单元格归入 None 键
                 if None in values:
                     raise BusinessError('IMPORT_CSV_INVALID', f'第{number}条记录的列数超过表头，请检查CSV引号', 422)
                 rows.append(ExpertImportRow(row_number=number, values={key: value or '' for key, value in values.items()}))
@@ -83,12 +91,23 @@ class ExpertImportService:
 
     def process(self, conference_id: int, operator_id: int, rows: list[ExpertImportRow], confirm: bool = False,
                 kind: Literal['reviewer','guest'] = 'reviewer') -> ExpertImportResult:
-        """预览只查询，确认时逐行调用原添加服务，每行事务独立。
+        """执行专家批量导入的预检或确认写入（确认时逐行独立事务，单行失败不影响其余行）。
 
-        rows保留原记录号；不信任前端的预览结论，重复邮箱、格式及数据库状态均重新检查。
-        一行失败不回滚其他成功行，结果明确返回created/linked/skipped/failed。
+        Args:
+            conference_id: 目标会议编号。
+            operator_id: 当前操作的会议管理员用户编号。
+            rows: 待处理的专家原始行列表（确认时会重新全量校验，不信任前端预检结果）。
+            confirm: False 为只读预检；True 为正式写入账号、身份与邮件任务。
+            kind: 导入身份类型（reviewer 或 guest）。
+
+        Returns:
+            包含逐行结果及 created/linked/skipped/failed 汇总计数的 ExpertImportResult。
+
+        Raises:
+            BusinessError: 当前用户无该会议管理权限(403)时抛出。
         """
         self.require_admin(conference_id, operator_id)
+        # 预先统计文件内邮箱与行号频次，防止同批次内重复邮箱导致不可预期结果
         emails = Counter(row.values.get('email', '').strip().lower() for row in rows)
         numbers = Counter(row.row_number for row in rows)
         results: list[ExpertImportResultRow] = []
@@ -101,6 +120,7 @@ class ExpertImportService:
                 if numbers[row.row_number] > 1:
                     raise ValueError('记录行号重复')
                 if confirm:
+                    # 复用单条添加服务，保证每行开户、身份与邮件在同一事务提交
                     saved: ReviewerAdded | GuestAdded
                     if kind == 'guest':
                         assert self.program is not None
@@ -109,6 +129,7 @@ class ExpertImportService:
                         saved = self.reviewers.add(conference_id, operator_id, data)
                     result.action = 'created' if saved.account_created else 'linked' if saved.membership_created else 'skipped'
                 else:
+                    # 预检模式仅查询最新账号与身份状态，不写入数据库
                     with self.reviewers.database.transaction() as connection:
                         user = self.reviewers.auth.repository.find_by_email(connection, str(data.email))
                         if kind == 'guest':

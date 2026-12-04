@@ -14,16 +14,26 @@ class PaperLifecycleService:
         self.papers = papers
 
     def close(self, paper_id: int, user_id: int, expected_etag: str, reason: str | None = None) -> None:
-        """删除或撤稿，在会议锁与论文锁内检查版本后更新。
+        """执行论文逻辑删除或撤稿（在会议锁与论文锁内校验版本及阶段）。
 
-        user_id来自登录会话；expected_etag来自当前详情；reason为空表示删除，否则为撤稿原因。
-        删除同时释放文件关联并安排清理；撤稿只记录事实，不删除原稿和评审任务。
+        删除会解除文件关联并安排延迟清理；撤稿仅记录撤稿事实，保留原稿及历史评审任务。
+
+        Args:
+            paper_id: 目标论文编号。
+            user_id: 当前登录提交人用户编号。
+            expected_etag: 页面读取详情时取得的乐观锁版本。
+            reason: 为 None 时执行删除；非空时作为撤稿原因执行撤稿。
+
+        Raises:
+            BusinessError: 论文不存在/非本人(404)、版本冲突或当前阶段不允许操作(409)、
+                撤稿原因为空白(422)时抛出。
         """
         service = self.papers
         with service.database.transaction() as connection:
             existing = service.repository.find_owned(connection, paper_id, user_id)
             if existing is None:
                 raise BusinessError('PAPER_NOT_FOUND', '论文不存在或无权访问', 404)
+            # 先锁会议再锁论文，避免与截止判定或时间线调整发生死锁
             service.conferences.get_timeline(connection, int(existing.conference_id), for_update=True)
             if not service.repository.lock_owned(connection, paper_id, user_id):
                 raise BusinessError('PAPER_NOT_FOUND', '论文不存在或无权访问', 404)
@@ -36,6 +46,7 @@ class PaperLifecycleService:
                 raise BusinessError('PAPER_ACTION_UNAVAILABLE', '当前阶段不允许删除或撤稿，请刷新详情查看', 409)
             if reason is not None and not reason.strip():
                 raise BusinessError('WITHDRAWAL_REASON_REQUIRED', '请填写撤稿原因', 422)
+            # 逻辑删除时释放正文与附件关联并标记 24 小时后清理；撤稿则保留文件
             if reason is None:
                 previous = {int(value) for value in current.attachment_file_ids}
                 if current.body_file_id:
@@ -44,10 +55,15 @@ class PaperLifecycleService:
             service.repository.close_paper(connection, paper_id, reason)
 
     def check_due(self, user_id: int | None = None) -> int:
-        """检查已截止会议，返回本次判定数量；重复执行只处理pending论文。
+        """扫描已过正文截止时间的会议，批量判定其中 pending 论文的送审资格。
 
-        后台不传user_id以检查全部会议，页面刷新传当前账号以缩小会议范围。
-        每会议独立事务，锁定后重读截止时间，与保存和延期使用相同锁顺序。
+        每个会议使用独立事务并锁定时间线后复查截止时间，避免跨会议长事务。
+
+        Args:
+            user_id: 可选；传入时仅检查该用户投稿过的会议，为 None 时检查全部会议。
+
+        Returns:
+            本次实际完成资格判定的论文篇数。
         """
         service = self.papers
         with service.database.transaction() as connection:
@@ -56,13 +72,14 @@ class PaperLifecycleService:
         for conference_id in conferences:
             with service.database.transaction() as connection:
                 conference = service.conferences.get_timeline(connection, conference_id, for_update=True)
+                # 取得会议锁后再次核对截止时间，防止管理员刚刚延期
                 if conference is None or conference.paper_due_at is None or service.database.now(connection) < conference.paper_due_at:
                     continue
                 checked += self.check_pending(connection, conference_id)
         return checked
 
     def check_pending(self, connection: DatabaseConnection, conference_id: int) -> int:
-        """在调用方事务内补查资格；调用方已锁定会议并确认正文截止。"""
+        """在调用方已持会议锁的事务内，逐篇判定 pending 论文的送审资格。"""
         pending = self.papers.repository.pending_papers(connection, conference_id)
         for paper_id, submitter_id in pending:
             detail = self.papers.repository.find_owned(connection, paper_id, submitter_id)
@@ -71,14 +88,22 @@ class PaperLifecycleService:
         return len(pending)
 
     def is_complete(self, connection: DatabaseConnection, detail: PaperDetail, submitter_id: int) -> bool:
-        """根据已保存原稿检查必填信息、本人署名和PDF，不检查用户后来修改的个人资料。
+        """依据已保存原稿校验必填信息、本人署名与正文 PDF 实体，判定是否具备送审资格。
 
-        connection与截止判定共用事务；detail为锁定稿件，submitter_id来自数据库。
-        复用投稿模型检查作者、单位和关键词，正文实际文件必须仍可读取。
+        不复查提交人后续修改的个人资料；任何校验失败或文件不可读均返回 False。
+
+        Args:
+            connection: 与截止判定共用的事务连接。
+            detail: 已锁定的论文原稿详情。
+            submitter_id: 论文提交人用户编号。
+
+        Returns:
+            论文完整且正文 PDF 合法可读时返回 True，否则返回 False。
         """
         if detail.withdrawn_at or detail.exited_at or not detail.body_file_id:
             return False
         try:
+            # 复用 PaperUpdate 模型统一校验标题、摘要、作者、单位及 3～5 组关键词
             PaperUpdate.model_validate({
                 'paper_type': detail.paper_type, 'title_zh': detail.title_zh, 'title_en': detail.title_en,
                 'abstract_zh': detail.abstract_zh, 'abstract_en': detail.abstract_en,
@@ -90,6 +115,7 @@ class PaperLifecycleService:
             user = self.papers.users.find_by_id(connection, submitter_id)
             if user is None or not any(author.email == user['email'] for author in detail.authors):
                 return False
+            # 读取磁盘上的实际正文文件并校验魔数与大小上限，防止空文件或损坏 PDF 进入送审
             record = self.papers.files.repository.find(connection, int(detail.body_file_id))
             if record is None:
                 return False

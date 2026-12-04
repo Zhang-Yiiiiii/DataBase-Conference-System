@@ -45,10 +45,21 @@ class PortalService:
         self, conference_id: int, user_id: int, data: OrganizationInput,
         expected_etag: str, organization_id: int | None = None,
     ) -> OrganizationList:
-        """创建或修改本会议单位，返回最新列表及版本。
+        """在会议行锁内新增或修改组织单位，并同步处理 Logo 文件关联与旧图清理。
 
-        organization_id为空时新增；data为单位资料及Logo编号；expected_etag为旧版本。
-        权限检查、文件关联、单位写入及版本更新在同一事务中完成。
+        Args:
+            conference_id: 目标会议编号。
+            user_id: 当前操作的会议管理员用户编号。
+            data: 单位资料与可选 Logo 文件编号表单。
+            expected_etag: 页面加载时取得的会议乐观锁版本。
+            organization_id: 修改已有单位时传入编号；新增时传 None。
+
+        Returns:
+            更新后的完整单位列表及最新会议 updated_at 版本。
+
+        Raises:
+            BusinessError: 无权限(403)、单位不存在(404)、版本冲突或文件占用(409)、
+                已发布会议移除最后一个主办单位(422)时抛出。
         """
         with self.database.transaction() as connection:
             current = self.load_managed(connection, conference_id, user_id, expected_etag)
@@ -69,6 +80,7 @@ class PortalService:
                 self.repository.create_organization(connection, conference_id, data)
             elif not self.repository.update_organization(connection, conference_id, organization_id, data):
                 raise BusinessError("ORGANIZATION_NOT_FOUND", "该会议中不存在此单位", 404)
+            # 替换或移除 Logo 时安排旧文件延迟清理，防止事务回滚误删
             if previous_id is not None and previous_id != logo_id:
                 self.files.repository.schedule_cleanup(connection, previous_id)
             return self.finish_organization_change(connection, conference_id, current)

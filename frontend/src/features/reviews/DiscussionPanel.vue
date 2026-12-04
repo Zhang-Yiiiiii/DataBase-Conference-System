@@ -5,7 +5,7 @@ import { ref, watch } from 'vue'
 import { getDiscussion, postReply } from '../../api/reviews.js'
 import { reviewDimensions, recommendations, rejectionReasons } from './initialForm.js'
 
-const props = defineProps({ taskId: { type: String, required: true }, disabled: Boolean, showClose: { type: Boolean, default: true } })
+const props = defineProps({ taskId: { type: String, required: true }, disabled: Boolean })
 const emit = defineEmits(['busy', 'session-expired', 'close'])
 const discussion = ref(null)
 const content = ref('')
@@ -34,8 +34,9 @@ async function run(send = false, page = 1) {
 }
 
 async function close() {
-  if (content.value.trim() && !await confirmAction('回复尚未发表，确认关闭？')) return
+  if (content.value.trim() && !await confirmAction('回复尚未发表，确认收起？')) return false
   emit('close')
+  return true
 }
 
 // 由外面的收起按钮调用，沿用未发表回复的确认。
@@ -50,7 +51,6 @@ watch(() => props.disabled, disabled => {
   <section class="discussion" aria-label="初审意见与讨论" :aria-busy="busy">
     <div class="refresh-heading"><h4>初审意见与讨论</h4><RefreshButton label="刷新讨论" :busy="busy" :disabled="busy || disabled" @click="run(false, discussion ? Math.max(1, Math.ceil(discussion.total / 20)) : 1)" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
-    <div v-if="showClose" class="actions"><button class="secondary" :disabled="busy || disabled" @click="close">关闭讨论</button></div>
     <template v-if="discussion">
       <h5>审稿人 {{ discussion.review.anonymous_code }}</h5>
       <p>{{ discussion.review.published_at ? '意见已发布' : '已提交，尚未向作者发布' }} · 回复截止：{{ new Date(discussion.due_at).toLocaleString() }}</p>

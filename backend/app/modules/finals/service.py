@@ -27,10 +27,19 @@ class FinalService:
 
     def context(self, connection: DatabaseConnection, paper_id: int, user_id: int,
                 conference_id: int | None = None) -> DiscussionPaper:
-        """锁定会议和论文并检查入口权限，返回后续共用的论文资料。
+        """锁定会议与论文并校验定稿入口权限，仅对已发布录用的论文开放。
 
-        conference_id为空时检查提交人，有值时检查该会议管理员。
-        定稿入口仅对已发布录用的论文开放；退出后保留只读记录。
+        Args:
+            connection: 外层事务连接。
+            paper_id: 目标论文编号。
+            user_id: 当前登录用户编号。
+            conference_id: 为 None 时按作者提交人鉴权；有值时按该会议管理员鉴权。
+
+        Returns:
+            锁定后的论文上下文对象 DiscussionPaper（退出后仍保留只读访问）。
+
+        Raises:
+            BusinessError: 论文不存在、无权访问或尚未发布录用结果(404)时抛出。
         """
         paper = self.papers.paper(connection, paper_id)
         allowed = paper is not None and (paper.submitter_id == user_id if conference_id is None else
@@ -43,17 +52,29 @@ class FinalService:
         return paper
 
     def response(self, connection: DatabaseConnection, paper: DiscussionPaper, now: datetime) -> FinalResponse:
-        """组合当前定稿、锁定署名和检查记录，并计算作者与管理员可执行操作。"""
+        """组装定稿内容、原稿锁定署名与历史检查记录，并计算当前可提交/可检查状态。
+
+        Args:
+            connection: 当前事务连接。
+            paper: 已锁定的论文上下文。
+            now: 数据库当前时间。
+
+        Returns:
+            包含内容版本、状态机结果、有效期限与文件展示信息的 FinalResponse。
+        """
         record = self.repository.find(connection, paper.id)
         checks = self.repository.checks(connection, paper.id)
         original = PaperRepository().find_owned(connection, paper.id, paper.submitter_id)
         assert original is not None
         decision = self.decisions.load(connection, paper)
+        # 尚未提交定稿时，以原稿标题与摘要作为初始表单默认值
         content = FinalContent.model_validate({name: getattr(record, name) for name in FinalContent.model_fields}) if record else FinalContent(
             title_zh=original.title_zh, title_en=original.title_en, abstract_zh=original.abstract_zh, abstract_en=original.abstract_en)
+        # 仅当存在针对当前 content_version 的检查记录时，才视为已检查
         current = next((item for item in checks if record and item.checked_version == record.content_version), None)
         status: Literal['not_submitted', 'pending', 'passed', 'returned'] = 'not_submitted' if record is None else 'pending' if current is None else 'passed' if current.result == 'pass' else 'returned'
         revision_due = record.special_revision_due_at if record else None
+        # 退回且设置了特殊修改期限时，取常规截止与特殊期限中的较晚者
         due = max(decision.final_due_at, revision_due) if status == 'returned' and revision_due else decision.final_due_at
         reason = None
         if paper.stopped:
@@ -85,10 +106,20 @@ class FinalService:
             return self.response(connection, paper, self.database.now(connection))
 
     def upload(self, paper_id: int, user_id: int, purpose: PaperFilePurpose, filename: str | None, source: BinaryIO) -> FileUploaded:
-        """可提交阶段上传暂存文件，正式提交时再次检查状态和文件归属。
+        """在可提交状态下上传定稿暂存文件（不修改当前已提交定稿，正式提交时复查归属）。
 
-        purpose决定正文或补充材料校验；filename与source来自上传请求。
-        上传成功只返回文件编号，尚未改变当前正式定稿。
+        Args:
+            paper_id: 目标论文编号。
+            user_id: 当前登录提交人用户编号。
+            purpose: 文件用途（正文或补充材料）。
+            filename: 上传的原始文件名。
+            source: 文件二进制内容流。
+
+        Returns:
+            上传完成的文件元数据（含文件编号）。
+
+        Raises:
+            BusinessError: 论文不可访问(404)或当前定稿已锁定不可提交(409)时抛出。
         """
         state = self.read(paper_id, user_id)
         self.require_submit(state)
@@ -110,17 +141,25 @@ class FinalService:
         return a == b
 
     def submit(self, paper_id: int, user_id: int, form: FinalSubmit) -> FinalResponse:
-        """正式提交并锁定定稿，退回后重交形成下一轮待检查。
+        """正式提交并锁定定稿，每次有效提交递增 content_version 轮次。
 
-        form.expected_version来自读取结果，首次为0。相同旧请求返回已有提交；
-        每次新的正式提交递增轮次，即使退回后只确认材料而未更换文件。
+        Args:
+            paper_id: 目标论文编号。
+            user_id: 当前登录提交人用户编号。
+            form: 定稿表单，其中 expected_version 为前端读取到的轮次（首次为 0）。
+
+        Returns:
+            提交后的最新定稿状态 FinalResponse。
+
+        Raises:
+            BusinessError: 论文不可访问(404)、版本冲突或当前不允许提交(409)时抛出。
         """
         with self.database.transaction() as connection:
             paper = self.context(connection, paper_id, user_id)
             now = self.database.now(connection)
             state = self.response(connection, paper, now)
             content = FinalContent.model_validate(form.model_dump(exclude={'expected_version'}))
-            # 上一轮请求已成功但响应丢失时，返回原结果，避免重复生成提交轮次。
+            # 幂等重放：若上一轮已成功但响应丢失，内容一致时直接返回当前结果，避免重复递增轮次
             if not paper.stopped and form.expected_version == state.content_version - 1 and self.same_content(content, state.content):
                 return state
             if form.expected_version != state.content_version:
@@ -129,16 +168,27 @@ class FinalService:
             previous = {int(value) for value in state.content.attachment_file_ids}
             if state.content.body_file_id:
                 previous.add(int(state.content.body_file_id))
+            # 传入 final_id 而非 paper_id，防止直接复用原送审稿文件绕过重新上传校验
             self.files.prepare_paper_files(connection, user_id, form.body_file_id, form.attachment_file_ids,
                                            previous_ids=previous, final_id=paper_id)
             self.repository.save(connection, paper_id, form, now)
             return self.response(connection, paper, now)
 
     def check(self, conference_id: int, paper_id: int, user_id: int, form: FinalCheckInput) -> FinalResponse:
-        """管理员检查当前待检查轮次，通过锁定，退回开放修改。
+        """管理员检查当前待检定稿轮次：通过则锁定，退回则开放修改并同事务通知作者。
 
-        expected_version是管理员打开的提交轮次；退回原因必填，截止后退回须给未来期限。
-        检查、退回消息和邮件入队在同一事务提交，失败整体回滚。
+        Args:
+            conference_id: 目标会议编号。
+            paper_id: 目标论文编号。
+            user_id: 当前操作的会议管理员用户编号。
+            form: 检查结论表单（含 expected_version、通过/退回结果、原因及可选特殊修改期限）。
+
+        Returns:
+            检查完成后的最新定稿状态 FinalResponse。
+
+        Raises:
+            BusinessError: 无权访问(404)、轮次变化/已退出/非待检查(409)、
+                退回期限非法或截止后退回未设新期限(422)时抛出。
         """
         with self.database.transaction() as connection:
             paper = self.context(connection, paper_id, user_id, conference_id)
@@ -146,8 +196,10 @@ class FinalService:
             state = self.response(connection, paper, now)
             if paper.stopped:
                 raise BusinessError('FINAL_LOCKED', '论文已退出，不能检查定稿', 409)
+            # 防止管理员查看旧版本时作者恰好提交了新版本导致错审
             if form.expected_version != state.content_version:
                 raise BusinessError('FINAL_CONFLICT', '当前提交轮次已变化，请重新查看定稿', 409)
+            # 幂等重放：相同结论与期限重复提交时直接返回当前状态
             existing: FinalCheck | None = next((item for item in state.checks if item.checked_version == state.content_version), None)
             if existing and (existing.result, existing.comment, state.special_revision_due_at) == (form.result, form.comment, form.special_revision_due_at):
                 return state
@@ -160,6 +212,7 @@ class FinalService:
                 if now >= state.due_at and deadline is None:
                     raise BusinessError('REVISION_DUE_REQUIRED', '定稿截止后退回需要设置新的修改期限', 422)
             check_id = self.repository.add_check(connection, paper_id, user_id, form, now)
+            # 退回结论、站内消息与邮件入队共用同一事务，任一步失败整体回滚
             if form.result == 'return':
                 message_id = self.repository.notify_return(connection, paper, check_id)
                 self.notifications.enqueue_notice(connection, f'final-returned:{check_id}', message_id, paper.email,

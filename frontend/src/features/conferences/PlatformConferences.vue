@@ -43,7 +43,7 @@ async function remove(item) {
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <template v-if="opened">
       <form @submit.prevent="run(() => reload())"><label>会议名称<input v-model="q" maxlength="200"></label><button :disabled="busy || disabled">查询</button></form>
-      <article v-for="item in result.items" :key="item.id"><strong>{{ item.name }}</strong> · {{ item.is_published ? '已发布' : '未发布' }}<p>管理员：{{ item.admins.map(admin => admin.name || admin.email).join('、') }}</p><button class="secondary" :disabled="busy || disabled" @click="edit(item)">调整管理员</button><button class="secondary" :disabled="busy || disabled || !!item.published_at" @click="remove(item)">删除空会议</button></article>
+      <article v-for="item in result.items" :key="item.id"><strong>{{ item.name }}</strong> · <span class="status-badge" :class="{ published: item.is_published }">● {{ item.is_published ? '已发布' : '未发布' }}</span><p>管理员：{{ item.admins.map(admin => admin.name || admin.email).join('、') }}</p><button class="secondary" :disabled="busy || disabled" @click="edit(item)">调整管理员</button><button class="secondary" :disabled="busy || disabled || !!item.published_at" @click="remove(item)">删除空会议</button></article>
       <div class="actions"><span>共 {{ result.total }} 场 · 第 {{ result.page }} 页</span><button class="secondary" :disabled="busy || disabled || result.page <= 1" @click="run(() => reload(result.page - 1))">上一页</button><button class="secondary" :disabled="busy || disabled || result.page * 10 >= result.total" @click="run(() => reload(result.page + 1))">下一页</button></div>
       <section v-if="editing">
         <h3>调整“{{ editing.name }}”的管理员</h3><p class="form-hint">至少保留一人。移除后，该用户将失去本会议管理权限。</p>
@@ -57,5 +57,5 @@ async function remove(item) {
   </section>
 </template>
 <style scoped>
-.platform-conferences { margin-top:28px; padding-top:20px; border-top:1px solid #e3e3e3; } article { padding:16px 0; border-bottom:1px solid #e3e3e3; } form { margin:16px 0; } button { margin:4px; } label { display:grid; gap:6px; } .actions,.check { display:flex; align-items:center; flex-wrap:wrap; gap:10px; } .check input { width:auto; }
+.platform-conferences { margin-top:0; } article { padding:16px 0; border-bottom:1px solid #e3e3e3; } form { margin:16px 0; } button { margin:4px; } label { display:grid; gap:6px; } .actions,.check { display:flex; align-items:center; flex-wrap:wrap; gap:10px; } .check input { width:auto; }
 </style>

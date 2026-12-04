@@ -45,7 +45,7 @@ watch(() => props.disabled, disabled => {
       <p v-if="!result.items.length">暂无可查看的初审意见。</p>
       <ul><li v-for="review in result.items" :key="review.task_id">审稿人 {{ review.anonymous_code }} · {{ review.published_at ? '已发布' : '尚未发布' }} <button type="button" class="discussion-toggle" :aria-expanded="selected === review.task_id" :disabled="busy || disabled || (!!selected && selected !== review.task_id)" @click="toggleDiscussion(review.task_id)"><span class="triangle" :class="{ expanded: selected === review.task_id }" aria-hidden="true"></span>{{ selected === review.task_id ? '收起' : '展开' }}</button></li></ul>
     </template>
-    <DiscussionPanel v-if="selected" ref="discussionPanel" :key="selected" :task-id="selected" :show-close="false" :disabled="busy || disabled" @busy="emit('busy',$event)" @session-expired="emit('session-expired')" @close="selected = null" />
+    <DiscussionPanel v-if="selected" ref="discussionPanel" :key="selected" :task-id="selected" :disabled="busy || disabled" @busy="emit('busy',$event)" @session-expired="emit('session-expired')" @close="selected = null" />
   </section>
 </template>
 

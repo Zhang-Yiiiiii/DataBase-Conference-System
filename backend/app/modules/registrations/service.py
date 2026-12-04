@@ -62,10 +62,25 @@ class RegistrationService:
     def process(self, conference_id: int, user_id: int, form: RegistrationForm | None = None,
                 expected_etag: str | None = None, cancel: bool = False, admin_id: int | None = None,
                 status: RegistrationStatus = 'active') -> tuple[RegistrationDetail,str]:
-        """读取、报名、取消或代改，会议锁内完成权限、期限、版本及快照保存。
+        """在会议行锁内统一处理报名读取、新建/修改、本人取消与管理员代改。
 
-        user_id是报名人，admin_id有值表示管理员代改已有记录；本人不能传入他人编号。
-        cancel用于本人取消；form为空且cancel为False表示读取。确认消息与报名一起提交。
+        报名写入与站内确认消息在同一事务提交；内容和状态无变化时跳过写入。
+
+        Args:
+            conference_id: 目标会议编号。
+            user_id: 被报名人的用户编号。
+            form: 提交或代改的报名快照表单；与 cancel 均为空/False 时为只读查询。
+            expected_etag: 写操作必传的乐观锁版本。
+            cancel: 为 True 时执行本人取消报名。
+            admin_id: 管理员代改已有报名时传入管理员编号；本人操作传 None。
+            status: 目标报名状态（active 或 cancelled），供管理员代改使用。
+
+        Returns:
+            二元组 (detail, etag)：最新报名详情与乐观锁版本号。
+
+        Raises:
+            BusinessError: 会议或记录不存在(404)、报名已锁定或版本冲突(409)、
+                参会日期超出会议举办期(422)时抛出。
         """
         with self.database.transaction() as connection:
             conference = self.conference(connection,conference_id,admin_id)

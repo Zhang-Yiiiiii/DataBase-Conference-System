@@ -17,7 +17,7 @@ import ReviewWorkspace from '../reviews/ReviewWorkspace.vue'
 import { navigate } from '../../navigation.js'
 
 const props = defineProps({ page: String, conferenceId: String, publicPage: Boolean })
-const emit = defineEmits(['session', 'busy'])
+const emit = defineEmits(['session', 'busy', 'unread'])
 
 // 保存登录状态、已加载的个人资料及其版本
 const session = ref(null)
@@ -83,7 +83,7 @@ function resetSession() {
   session.value = null
   profile.value = null
   profileEtag.value = ''
-  setCsrfToken('')
+  setCsrfToken(''); emit('unread', 0)
 }
 
 // 读取个人资料，同时保存后端返回的 ETag 版本
@@ -92,6 +92,7 @@ async function loadProfile() {
   profile.value = result.data
   profileEtag.value = result.etag || ''
   if (session.value) session.value.name = result.data.name
+  try { emit('unread', (await request('/me/notifications?page=1&page_size=1')).unread_count || 0) } catch {}
 }
 
 // 进入资料页时重新读取共享资料，显示管理员在其他入口保存的修改。
@@ -282,7 +283,7 @@ onUnmounted(() => clearInterval(clockTimer))
       <MyRegistrations v-if="profile && page === 'registrations'" :conference-id="conferenceId" :key="`${session.user_id}-${conferenceId}`" :profile="profile" :disabled="loading"
           @session-expired="sessionExpired" @busy="setEditorBusy" />
       <p v-if="page === 'reviews'" class="workspace-links"><a href="#reviewer-profile">修改审稿容量与关键词</a> · <a href="#guest">嘉宾会议</a></p>
-      <ReviewWorkspace v-if="['reviews', 'messages'].includes(page)" :key="`${session.user_id}-${page}-${conferenceId}`" :conference-id="conferenceId" :messages-only="page === 'messages'" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" />
+      <ReviewWorkspace v-if="['reviews', 'messages'].includes(page)" :key="`${session.user_id}-${page}-${conferenceId}`" :conference-id="conferenceId" :messages-only="page === 'messages'" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" @unread="emit('unread', $event)" />
       <MyGuestConferences v-if="['guest', 'profile'].includes(page)" :conference-id="page === 'guest' ? conferenceId : ''" :key="`${session.user_id}-${conferenceId}`" :disabled="loading" @busy="setEditorBusy" @session-expired="sessionExpired" />
       <MyReviewerConferences v-if="page === 'reviewer-profile'" :key="session.user_id" :disabled="loading"
         @session-expired="sessionExpired" @busy="setEditorBusy" />

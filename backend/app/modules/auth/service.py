@@ -23,10 +23,13 @@ class AuthService:
         self.notifications = notifications
 
     def register(self, email: str) -> None:
-        """通过邮箱创建账号，并保存初始密码邮件任务。
+        """通过邮箱创建新账号并同事务入队初始密码邮件，已有邮箱直接静默返回。
 
-        email：请求模型已规范化的注册邮箱。已有账号时直接结束。
-        账号与邮件任务在同一事务中保存，实际邮件由后台进程发送。
+        Args:
+            email: 已规范化的注册邮箱。
+
+        Raises:
+            BusinessError: 数据库或邮件加密服务暂不可用(503)时抛出。
         """
         password = self.passwords.generate_initial_password()
         password_hash = self.passwords.hash(password)
@@ -58,10 +61,15 @@ class AuthService:
         return hashlib.sha256(token.encode()).hexdigest()
 
     def resend_initial_password(self, email: str) -> None:
-        """为尚未完成首次改密的账号生成新密码和邮件任务。
+        """为尚未完成首次改密的账号重新生成 24 小时初始密码并入队邮件。
 
-        email：申请重发的邮箱。不存在或已完成改密的账号直接结束。
-        超过发送频率时抛出异常，并通过 Retry-After 告知等待秒数。
+        不存在或已完成改密的账号静默返回，避免泄露账号存在性。
+
+        Args:
+            email: 申请重发的规范化邮箱。
+
+        Raises:
+            BusinessError: 触发同邮箱频率限制(429，附 Retry-After)或底层服务不可用(503)时抛出。
         """
         password = self.passwords.generate_initial_password()
         password_hash = self.passwords.hash(password)
@@ -93,11 +101,7 @@ class AuthService:
         return hmac.new(self.csrf_secret, ("csrf:" + token).encode(), hashlib.sha256).hexdigest()
 
     def describe_session(self, user: SessionUser, token: str) -> SessionData:
-        """整理前端需要的登录状态。
-
-        user：数据库查出的会话用户；token：Cookie 使用的原始会话凭证。
-        返回用户编号、首次改密状态、下一步操作和 CSRF 校验值。
-        """
+        """整理前端所需的登录会话概要信息（含下一步动作与 CSRF 校验值）。"""
         return {
             "user_id": str(user["id"]), "name": user["name"],
             "is_platform_admin": user["is_platform_admin"],
@@ -114,10 +118,20 @@ class AuthService:
                 raise BusinessError("INITIAL_PASSWORD_EXPIRED", "初始密码已过期", 401)
 
     def login(self, email: str, password: str) -> tuple[str, int, SessionData]:
-        """验证账号密码，并创建登录会话。
+        """校验账号密码并签发服务器端登录会话。
 
-        email：登录邮箱；password：用户输入的明文密码。
-        依次返回原始会话凭证、有效秒数、前端需要的登录状态。
+        Args:
+            email: 已规范化的登录邮箱。
+            password: 用户输入的明文密码。
+
+        Returns:
+            三元组 (token, lifetime, session_data)：
+                - token: 写入 HttpOnly Cookie 的原始随机会话凭证。
+                - lifetime: 会话有效秒数（首次改密 900 秒，正常登录 28800 秒）。
+                - session_data: 返回给前端的用户状态与 CSRF 令牌。
+
+        Raises:
+            BusinessError: 邮箱/密码错误或初始密码已过期(401)时抛出。
         """
         with self.database.transaction() as connection:
             candidate = self.repository.find_by_email(connection, email)
@@ -140,10 +154,7 @@ class AuthService:
         return token, lifetime, self.describe_session(user, token)
 
     def resolve(self, token: str | None) -> SessionUser:
-        """根据 Cookie 中的 token 查询有效会话。
-
-        返回会话对应的用户；凭证缺失、失效或初始密码过期时抛出异常。
-        """
+        """根据 Cookie 中的 token 查询有效会话，失效或初始密码过期时抛出 401。"""
         if not token or len(token) > 128:
             raise BusinessError("LOGIN_REQUIRED", "请先登录", 401)
         with self.database.transaction() as connection:
@@ -154,14 +165,20 @@ class AuthService:
         return user
 
     def change_initial_password(self, token: str, data: InitialPasswordRequest) -> None:
-        """完成首次改密，并撤销该账号的旧会话。
+        """完成首次强制改密，并同事务撤销全部旧会话与未使用的密码重置令牌。
 
-        token：Cookie 中的会话凭证。
-        data：请求模型，包含当前密码和新密码。
+        Args:
+            token: Cookie 中的原始会话凭证。
+            data: 包含当前初始密码与新密码的请求模型。
+
+        Raises:
+            BusinessError: 会话失效或初始密码过期(401)、已完成首次改密(409)、
+                新旧密码相同或当前密码错误(422)时抛出。
         """
         current = self.resolve(token)
         if data.current_password == data.new_password:
             raise BusinessError("PASSWORD_UNCHANGED", "新密码不能与当前密码相同")
+        # 密码哈希计算耗时较长，放在事务外执行以避免延长行锁持有时间
         new_hash = self.passwords.hash(data.new_password)
         with self.database.transaction() as connection:
             user = self.repository.lock_user(connection, current["id"])

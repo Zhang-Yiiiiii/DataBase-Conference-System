@@ -52,11 +52,23 @@ class ConferenceService:
     def update_timeline(
         self, conference_id: int, user_id: int, data: ConferenceTimelineUpdate, expected_etag: str,
     ) -> ConferenceTimeline:
-        """检查权限、版本和日期顺序后保存时间配置。
+        """校验管理权限、乐观锁版本、阶段顺序与已有日程范围后保存会议时间线。
 
-        conference_id：会议编号；user_id：当前用户；data：完整时间表单。
-        expected_etag：加载时取得的版本。锁定会议后完成检查与更新，失败时回滚。
-        已发布过的会议目前支持分配发布前延长摘要及正文截止时间。
+        已发布会议在评审分配发布前仅允许延长摘要与正文截止时间；若正文截止被重新打开，
+        会同步将已判定论文恢复为 pending 以便在新截止时刻复查。
+
+        Args:
+            conference_id: 目标会议编号。
+            user_id: 当前操作的会议管理员用户编号。
+            data: 完整的会议时间线更新表单。
+            expected_etag: 页面加载时取得的带双引号版本。
+
+        Returns:
+            保存后的最新 ConferenceTimeline（附带 assignment_published 标记）。
+
+        Raises:
+            BusinessError: 无权限(403)、会议不存在(404)、版本冲突/日程越界/不允许调整(409)、
+                时间顺序非法或缩短截止时间(422)时抛出。
         """
         with self.database.transaction() as connection:
             self.require_admin(connection, conference_id, user_id)
@@ -76,6 +88,7 @@ class ConferenceService:
                     (conference_id,data.starts_at,data.ends_at,data.starts_at,data.ends_at))
                 if cursor.fetchone() is not None:
                     raise BusinessError('SCHEDULE_OUT_OF_RANGE','已有日程超出新的会议时间，请先调整日程',409)
+            # 若原正文截止已过但新截止延至未来，将有效论文资格重置为 pending 待重查
             now = self.database.now(connection)
             if (current.paper_due_at is not None and data.paper_due_at is not None
                     and current.paper_due_at <= now < data.paper_due_at):
@@ -89,10 +102,15 @@ class ConferenceService:
     def validate_published_deadline_change(
         self, current: ConferenceTimeline, data: ConferenceTimelineUpdate, assignment_published: bool,
     ) -> None:
-        """检查已发布会议的投稿延期，截止前延长和截止后重新开放使用同一规则。
+        """校验已发布会议的时间线修改：分配发布前仅允许延长摘要和正文截止时间。
 
-        current：旧配置；data：新配置；assignment_published：是否已发布评审分配。
-        当前仅开放摘要和正文截止延期，其他阶段调整留待对应业务校验实现。
+        Args:
+            current: 锁内读取的旧时间线。
+            data: 本次提交的新时间线。
+            assignment_published: 该会议是否已发布评审分配。
+
+        Raises:
+            BusinessError: 分配已发布或修改了非允许字段(409)、缩短或清空截止时间(422)时抛出。
         """
         for field in ConferenceTimelineUpdate.model_fields:
             previous: datetime | None = getattr(current, field)
@@ -107,10 +125,13 @@ class ConferenceService:
                 raise BusinessError("DEADLINE_EXTENSION_REQUIRED", "已发布会议的投稿截止时间只能延长，不能清空或提前", 422)
 
     def validate_timeline(self, data: ConferenceTimelineUpdate) -> None:
-        """检查已填写的完整时间线，data中的时间已由请求模型检查时区。
+        """校验已填写的各阶段时间顺序（初审截止与回复开始、复评截止与结果发布允许相等）。
 
-        投稿、评审、定稿按顺序排列；报名和会议举办各自检查起止时间。
-        初审截止与回复开始、复评截止与结果发布允许相同，其他相邻阶段严格递增。
+        Args:
+            data: 待校验的会议时间线表单（时间字段已由模型校验带时区）。
+
+        Raises:
+            BusinessError: 任意相邻阶段顺序倒挂或起止时间非法(422)时抛出。
         """
         self.validate_submission_timeline(
             data.submission_opens_at, data.abstract_due_at, data.paper_due_at, data.review_starts_at,
@@ -152,11 +173,19 @@ class ConferenceService:
     def update_details(
         self, conference_id: int, user_id: int, data: ConferenceUpdate, expected_etag: str,
     ) -> ConferenceDetail:
-        """检查权限与版本后保存会议基本资料。
+        """校验管理权限、乐观锁版本与已发布必填项后更新会议基本资料。
 
-        conference_id：会议编号；user_id：当前用户编号；data：编辑表单。
-        expected_etag：读取资料时返回的带双引号版本。检查和保存共用事务，
-        锁定会议后比较版本，旧页面提交返回409，避免覆盖其他管理员的修改。
+        Args:
+            conference_id: 目标会议编号。
+            user_id: 当前操作的会议管理员用户编号。
+            data: 会议基本资料编辑表单。
+            expected_etag: 读取资料时取得的带双引号版本。
+
+        Returns:
+            更新后的最新 ConferenceDetail。
+
+        Raises:
+            BusinessError: 无权限(403)、会议不存在(404)、版本冲突(409)或已发布会议清空必填项(422)时抛出。
         """
         with self.database.transaction() as connection:
             self.require_admin(connection, conference_id, user_id)

@@ -27,15 +27,16 @@ async function run(save = false) {
 }
 async function reload() { if (await confirmAction('重新加载会覆盖未保存内容，是否继续？')) run() }
 async function close() {
-  if (JSON.stringify(form.value) !== JSON.stringify(state.value?.form || { recommendation:'',reason:'' }) && !await confirmAction('复评尚未保存，确认关闭？')) return
+  if (JSON.stringify(form.value) !== JSON.stringify(state.value?.form || { recommendation:'',reason:'' }) && !await confirmAction('复评尚未保存，确认收起？')) return false
   emit('close')
+  return true
 }
+defineExpose({ close })
 watch(() => props.disabled, disabled => { if (!disabled && !started) { started = true; run() } },{ immediate:true })
 </script>
 <template>
   <section class="reassessment" aria-label="复评表">
     <div class="refresh-heading"><h4>复评建议</h4><RefreshButton label="重新加载" :busy="busy" :disabled="busy || disabled" @click="reload" /></div><p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
-    <div class="actions"><button class="secondary" :disabled="busy || disabled" @click="close">关闭复评</button></div>
     <template v-if="state">
       <p>{{ state.submitted_at ? '已提交' : '尚未提交' }} · 开始：{{ new Date(state.starts_at).toLocaleString() }} · 截止：{{ new Date(state.due_at).toLocaleString() }}</p>
       <p v-if="state.lock_reason">{{ state.lock_reason }}，当前只读。</p>

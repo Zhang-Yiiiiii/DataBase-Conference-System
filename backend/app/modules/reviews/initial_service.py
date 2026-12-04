@@ -65,9 +65,25 @@ class InitialReviewService:
 
     def save(self, task_id: int, user_id: int, form: InitialReviewForm, expected_etag: str,
              submit: bool = False) -> tuple[InitialReviewResponse, str]:
-        """在同一事务中检查归属、期限、版本并保存，submit表示正式提交。
+        """在同一事务内校验归属、开放窗口、乐观锁版本并保存初审表。
 
-        已提交记录修改时仍检查完整性，暂存不会把已提交状态退回草稿。
+        已提交记录允许在截止前修改，但仍须保持完整；暂存不会把已提交状态退回草稿。
+
+        Args:
+            task_id: 目标评审任务编号。
+            user_id: 当前登录审稿人用户编号。
+            form: 整份初审表单数据。
+            expected_etag: 页面读取初审表时取得的乐观锁版本。
+            submit: 为 True 表示正式提交；为 False 表示暂存或修改已提交内容。
+
+        Returns:
+            二元组 (response, etag)：
+                - response: 保存后的初审表状态与内容。
+                - etag: 最新初审内容与任务期限对应的乐观锁版本。
+
+        Raises:
+            BusinessError: 任务未开放或无权访问(404)、已锁定或版本冲突(409)、
+                正式提交缺项或拒绝原因与建议矛盾(422)时抛出。
         """
         with self.database.transaction() as connection:
             context = self.repository.context(connection,task_id,user_id)
@@ -81,8 +97,10 @@ class InitialReviewService:
             if expected_etag != self.etag(context,record):
                 raise BusinessError('INITIAL_REVIEW_CONFLICT','初审内容或期限已变化，请重新加载后再保存',409)
             submitted_at = record.submitted_at if record else None
+            # 正式提交或修改已提交初审时，均强制校验八项评价、建议与拒绝原因一致性
             if submit or submitted_at is not None:
                 self.validate_complete(form)
+            # 仅在首次正式提交时写入 submitted_at，后续修改保留首次提交时间
             if submit and submitted_at is None:
                 submitted_at = now
             self.repository.save(connection,task_id,form,submitted_at,now,record is not None)

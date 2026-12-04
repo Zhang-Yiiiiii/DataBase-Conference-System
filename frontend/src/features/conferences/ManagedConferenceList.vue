@@ -40,6 +40,7 @@ function setEditorBusy(value) {
 function updateItem(data) {
   const item = items.value.find(item => item.id === data.id)
   if (item) Object.assign(item, { name: data.name, is_published: data.is_published })
+  dirty.value = false
 }
 
 // 发布状态改变后，通知公开会议区域重新加载
@@ -110,7 +111,7 @@ const moduleGroups = [
   { title: '参会与通知', names: ['registrations', 'mail'] },
 ]
 const publication = ref(null)
-const activeModule = ref('')
+const activeModule = ref(''), dirty = ref(false)
 const activeTitle = computed(() => modules.find(([key]) => key === activeModule.value)?.[1] || '')
 
 // 缺失项直接跳到对应栏目；各表单仍使用原来的保存和版本检查。
@@ -123,7 +124,8 @@ function closeModule() { openModule('overview', false) }
 /** 一次只显示一个管理模块，切换前提醒保存当前表单。 */
 async function openModule(name, confirm = true) {
   if (name === activeModule.value) return
-  if (confirm && activeModule.value && activeModule.value !== 'overview' && !await confirmAction('切换管理模块？请确认当前修改已经保存。')) return
+  if (confirm && dirty.value && activeModule.value && activeModule.value !== 'overview' && !await confirmAction('切换管理模块？请确认当前修改已经保存。')) return
+  dirty.value = false
   for (const field of [editingId, timelineId, publicationId, reviewersId, assignmentId, papersId, registrationsId, scheduleId, programId, contentId, mailId]) field.value = ''
   overview.value = null
   activeModule.value = name
@@ -147,15 +149,15 @@ watch(() => props.refreshKey, async () => {
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="loading" role="status">正在加载会议…</p>
     <template v-if="!conferenceId">
-      <ul class="entrance-list"><li v-for="conference in items" :key="conference.id">
-        <a class="conference-title" :href="`#manage/${conference.id}`">{{ conference.name }}</a>
-        <p class="form-hint">{{ conference.is_published ? '已发布' : '未发布' }}</p>
+      <ul class="conference-cards"><li v-for="conference in items" :key="conference.id">
+        <div><a class="conference-title" :href="`#manage/${conference.id}`">{{ conference.name }}</a><p class="form-hint">{{ conference.is_published ? '进入会议管理后台 · 可查看公开门户 →' : '进入阶段与待办、补充发布资料 →' }}</p></div>
+        <span class="status-badge" :class="{ published: conference.is_published }">● {{ conference.is_published ? '已发布' : '未发布（筹备中）' }}</span>
       </li></ul>
       <p v-if="!loading && !items.length && !error">你目前没有负责的会议。</p>
       <div v-if="total > 10" class="actions"><button class="secondary" :disabled="disabled || loading || page <= 1" @click="load(page - 1)">上一页</button><span>第 {{ page }} / {{ pages }} 页</span><button class="secondary" :disabled="disabled || loading || page >= pages" @click="load(page + 1)">下一页</button></div>
     </template>
     <template v-else-if="items.length">
-      <p><a v-if="items[0].is_published" :href="`#conference/${conferenceId}`">查看公开门户 · </a> {{ items[0].is_published ? '已发布' : '未发布' }}</p>
+      <p class="portal-status"><a v-if="items[0].is_published" :href="`#conference/${conferenceId}`">查看公开门户 →</a><span class="status-badge" :class="{ published: items[0].is_published }">● {{ items[0].is_published ? '已发布' : '未发布（筹备中）' }}</span></p>
       </template>
     <div v-if="conferenceId && items.length" class="management-layout">
       <nav class="management-nav" aria-label="会议管理模块">
@@ -164,12 +166,12 @@ watch(() => props.refreshKey, async () => {
           <template v-for="[name, label] in modules" :key="name"><button v-if="group.names.includes(name)" :class="{ active: activeModule === name }" :aria-current="activeModule === name ? 'page' : undefined" :disabled="disabled || loading" @click="openModule(name)">{{ label }}</button></template>
         </div>
       </nav>
-      <div class="management-content" :aria-label="activeTitle">
+      <div class="management-content" :aria-label="activeTitle" @input="dirty = true" @change="dirty = true">
       <p v-if="!activeModule" class="empty-state">请选择管理栏目。</p>
     <section v-if="overview" class="overview" aria-label="会议阶段与待办">
       <div class="refresh-heading"><h3>阶段与待办 · {{ overview.phase }}</h3><RefreshButton label="刷新统计" :busy="loading" :disabled="loading || disabled" @click="showOverview(overviewId)" /></div>
       <ul class="overview-tasks">
-        <li v-for="[label, count, target] in [['论文', overview.paper_count, 'papers'], ['审稿分配缺额', overview.assignment_shortage, 'assignment'], ['待提交初审', overview.initial_reviews_pending, 'papers'], ['待检查定稿', overview.finals_pending, 'papers'], ['有效报名', overview.registration_count, 'registrations'], ['待关注邮件', overview.mail_attention, 'mail']]" :key="label"><button :disabled="disabled || loading" @click="openModule(target)"><span>{{ label }}</span><strong>{{ count }}</strong><span aria-hidden="true">→</span></button></li>
+        <li v-for="[label, count, target] in [['论文', overview.paper_count, 'papers'], ['审稿分配缺额', overview.assignment_shortage, 'assignment'], ['待提交初审', overview.initial_reviews_pending, 'papers'], ['待检查定稿', overview.finals_pending, 'papers'], ['有效报名', overview.registration_count, 'registrations'], ['待关注邮件', overview.mail_attention, 'mail']]" :key="label"><button :disabled="disabled || loading" @click="openModule(target)"><span>{{ label }}</span><strong :class="{ zero: !count }">{{ count }}</strong><span aria-hidden="true">→</span></button></li>
       </ul>
       <section v-if="publication && !publication.is_published" class="publication-checklist" aria-label="会议发布清单">
         <h4>发布准备</h4>
@@ -206,7 +208,13 @@ watch(() => props.refreshKey, async () => {
 </template>
 
 <style scoped>
-.managed-conferences { margin-top: 28px; padding-top: 28px; border-top: 1px solid #e3e3e3; }
+.managed-conferences { margin-top: 0; }
+.portal-status { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; }
+.conference-cards { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 12px; }
+.conference-cards li { padding: 16px 20px; border: 1px solid #e3e6e8; border-radius: 6px; background: #fff; display: flex; align-items: center; gap: 16px; justify-content: space-between; }
+.conference-cards li:hover { border-color: #c9ced1; }
+.conference-cards .conference-title { font-size: 19px; font-weight: 600; color: #333d43; }
+.conference-cards .form-hint { margin: 4px 0 0; font-size: 13px; }
 .conference-list { list-style: none; padding: 0; margin: 18px 0; }
 .conference-list li { padding: 18px 0; border-bottom: 1px solid #e9e9e9; display: flex; align-items: flex-start; gap: 16px; justify-content: space-between; }
 .conference-list li > div { min-width: 0; overflow-wrap: anywhere; }

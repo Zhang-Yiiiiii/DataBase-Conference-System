@@ -22,12 +22,15 @@ class EmailWorker:
         self.cipher = Fernet(key_file.read_bytes().strip())
 
     def run_once(self) -> bool:
-        """领取并处理一条邮件任务，记录结果及下次重试时间。
+        """恢复超时租约并领取处理一条到期邮件任务，记录投递结果或下次重试时间。
 
-        返回 True 表示本轮处理了任务，包括取消或发送失败的任务；
-        返回 False 表示本轮未领取到任务。
+        SMTP 实际发送在数据库事务之外执行，避免外部网络超时长期占用连接或行锁。
+
+        Returns:
+            本轮领取并处理了任务（含取消或失败）返回 True；队列无到期任务返回 False。
         """
         with self.database.transaction() as connection:
+            # 先回收崩溃进程留下的过期租约与过期密文，再原子领取一条待发任务
             self.repository.recover(connection)
             task = self.repository.claim(connection)
         if task is None:
@@ -53,6 +56,7 @@ class EmailWorker:
                 valid = self.repository.is_decision_current(connection,task,int(decision_match[1]))
             elif final_match is not None:
                 valid = self.repository.is_final_return_current(connection,task,int(final_match[1]))
+            # 若对应论文已撤稿或初始密码已失效，直接取消任务并清除密文
             if not valid:
                 self.repository.finish(connection, task, "cancelled", "邮件对应业务已失效")
                 return True
@@ -66,6 +70,7 @@ class EmailWorker:
         except (InvalidToken, UnicodeError):
             status, error = "failed", "邮件内容无法解密，请检查密钥和任务"
         except (TimeoutError, smtplib.SMTPServerDisconnected):
+            # 网络中断时无法确定远端是否已收信，标记 uncertain 供后续按固定 Message-ID 重试
             status, error = "uncertain", "邮件连接中断或超时，投递结果待确认"
         except smtplib.SMTPException:
             status, error = "failed", "邮件服务器拒绝本次发送"

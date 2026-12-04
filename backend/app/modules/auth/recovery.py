@@ -64,9 +64,10 @@ class RecoveryService:
         self.public_url = public_url.rstrip('/')
 
     def request(self, email: str) -> None:
-        """创建30分钟有效的重置链接；账号不存在或频率受限时统一受理。
+        """生成 30 分钟有效的一次性重置链接并入队邮件（账号不存在或限流时静默返回）。
 
-        email由请求模型规范化。用户锁内撤销旧令牌、生成新令牌并入队邮件。
+        Args:
+            email: 已规范化的申请邮箱。
         """
         with self.database.transaction() as connection:
             candidate = self.auth.repository.find_by_email(connection,email)
@@ -75,6 +76,7 @@ class RecoveryService:
             user = self.auth.repository.lock_user(connection,candidate['id'])
             if user is None or not self.repository.request_allowed(connection,user['id']):
                 return
+            # 撤销旧的未使用令牌与待发邮件，保证仅最新链接有效
             self.repository.revoke(connection,user['id'])
             token = secrets.token_urlsafe(32)
             digest = self.auth.token_hash(token)
@@ -84,13 +86,21 @@ class RecoveryService:
             self.auth.notifications.enqueue_notice(connection,f"password-reset:{user['id']}:{digest}",None,email,'学术会议系统：重置密码',body,expires)
 
     def confirm(self, data: ResetConfirm) -> None:
-        """用户锁和令牌锁内复查有效期，改密、消费令牌、撤销会话一起提交。"""
+        """校验一次性重置令牌并更新密码，同事务消费令牌并撤销全部旧会话与初始密码邮件。
+
+        Args:
+            data: 包含原始重置令牌与新密码的请求模型。
+
+        Raises:
+            BusinessError: 令牌不存在、已使用、已撤销或已过期(422)时抛出。
+        """
         digest = self.auth.token_hash(data.token)
         password_hash = self.auth.passwords.hash(data.new_password)
         with self.database.transaction() as connection:
             candidate = self.repository.find(connection,digest)
             if candidate is None:
                 raise BusinessError('RESET_INVALID','链接无效或已过期，请重新申请',422)
+            # 先锁用户再锁令牌，与改密和重发流程保持统一加锁顺序
             user = self.auth.repository.lock_user(connection,candidate.user_id)
             token = self.repository.find(connection,digest,lock=True)
             if user is None or token is None or token.used_at or token.revoked_at or token.expires_at <= self.database.now(connection):
@@ -101,13 +111,22 @@ class RecoveryService:
             self.auth.notifications.repository.cancel_initial_password(connection,user['id'])
 
     def change(self, token: str, data: InitialPasswordRequest) -> None:
-        """登录后常规改密，核对当前密码并撤销旧会话和未使用重置链接。"""
+        """已完成首次改密的用户常规修改密码，并撤销全部旧会话与未使用重置令牌。
+
+        Args:
+            token: Cookie 中的原始会话凭证。
+            data: 包含当前密码与新密码的请求模型。
+
+        Raises:
+            BusinessError: 会话失效(401)、尚未完成首次改密(403)、新旧密码相同或当前密码错误(422)时抛出。
+        """
         current = self.auth.resolve(token)
         if data.current_password == data.new_password:
             raise BusinessError('PASSWORD_UNCHANGED','新密码不能与当前密码相同',422)
         password_hash = self.auth.passwords.hash(data.new_password)
         with self.database.transaction() as connection:
             user = self.auth.repository.lock_user(connection,current['id'])
+            # 取得用户锁后复查会话有效性，防止并发退出或改密
             if user is None or self.auth.repository.find_session(connection,self.auth.token_hash(token)) is None:
                 raise BusinessError('LOGIN_REQUIRED','请重新登录',401)
             if user['must_change_password']:

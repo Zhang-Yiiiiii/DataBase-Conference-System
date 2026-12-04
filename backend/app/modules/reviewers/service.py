@@ -39,13 +39,25 @@ class ReviewerService:
             return result
 
     def update_profile(self, conference_id: int, user_id: int, data: ReviewerProfileUpdate, expected_etag: str, operator_id: int | None = None) -> ReviewerProfile:
-        """保存本人的会议资料，先锁会议再锁身份，与后续分配使用相同顺序。
+        """保存审稿人的会议领域关键词与评审容量（按先会议后身份顺序加锁）。
 
-        user_id为目标审稿人；本人操作不传operator_id，管理端传入操作管理员编号。
-        data是完整表单，expected_etag来自加载时的版本。
-        未发布分配也占容量，撤稿、删除和退出的任务不占容量。失败时整体回滚。
+        未发布草案同样占用容量，撤稿、删除和退出论文不占容量；任一步失败整体回滚。
+
+        Args:
+            conference_id: 目标会议编号。
+            user_id: 目标审稿人用户编号。
+            data: 完整的容量与关键词更新表单。
+            expected_etag: 页面加载时取得的乐观锁版本。
+            operator_id: 本人操作传 None；会议管理员代为修改时传入管理员编号。
+
+        Returns:
+            更新后的最新审稿人会议资料 ReviewerProfile。
+
+        Raises:
+            BusinessError: 无管理权限(403)、无该会议审稿身份(404)、版本冲突或容量低于已占用数(409)时抛出。
         """
         with self.database.transaction() as connection:
+            # 先锁会议再查/改审稿身份，与自动分配保持一致的锁顺序防死锁
             self.conferences.conference_repository.get_timeline(connection, conference_id, for_update=True)
             if operator_id is not None:
                 self.conferences.require_admin(connection,conference_id,operator_id)
@@ -70,11 +82,20 @@ class ReviewerService:
         return ReviewerConferenceList(items=items, total=total, page=page, page_size=page_size)
 
     def add(self, conference_id: int, operator_id: int, data: ReviewerCreate) -> ReviewerAdded:
-        """为会议添加审稿人，新账号、身份和初始密码邮件共用一次事务。
+        """为会议添加审稿人：新邮箱同事务开户并入队初始密码邮件，已有邮箱复用原账号与资料。
 
-        operator_id来自会话，先检查本会议管理权限；data为规范化表单。
-        已有账号保留密码和资料；重复添加返回已有身份，不重复发送邮件。
-        不同会议同时创建同一邮箱时，唯一约束冲突后重试一次并复用账号。
+        若不同会议并发为同一新邮箱开户触发唯一约束冲突，会自动重试一次复用已建账号。
+
+        Args:
+            conference_id: 目标会议编号。
+            operator_id: 当前操作的会议管理员用户编号。
+            data: 审稿人表单（批量导入时为含容量与关键词的 ReviewerImportData）。
+
+        Returns:
+            包含审稿人信息及 account_created/membership_created 标记的 ReviewerAdded。
+
+        Raises:
+            BusinessError: 无管理权限(403)或重试后仍发生并发冲突(409)时抛出。
         """
         for attempt in range(2):
             try:
@@ -84,6 +105,7 @@ class ReviewerService:
                     user = self.auth.repository.find_by_email(connection, str(data.email))
                     created = user is None
                     if user is None:
+                        # 新邮箱：创建账号、写入基础资料并同事务入队 24 小时初始密码邮件
                         password = self.auth.passwords.generate_initial_password()
                         now = self.database.now(connection)
                         expires = now + timedelta(hours=24)
@@ -92,6 +114,7 @@ class ReviewerService:
                         self.auth.notifications.enqueue_initial_password(connection, user_id, str(data.email), password, now, expires)
                     else:
                         user_id = user['id']
+                    # 同一会议重复添加时直接返回现有身份，不重复发信
                     existing = self.repository.find(connection, conference_id, user_id)
                     if existing is not None:
                         return ReviewerAdded(reviewer=existing, account_created=False, membership_created=False)

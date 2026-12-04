@@ -56,12 +56,24 @@ class ScheduleService:
 
     def save(self, conference_id: int, user_id: int, form: ScheduleForm, event_id: int | None = None,
              expected_etag: str | None = None) -> ScheduleEvent:
-        """同一事务完成会议加锁、范围和资源冲突检查、保存。
+        """在会议行锁内完成时间范围、报告状态及地点/嘉宾时间冲突校验并保存日程。
 
-        event_id为空表示新增；修改时expected_etag来自编辑页面。
-        第二位管理员等待会议锁，取得锁后重新查询，能看到前一事务保存的安排。
+        Args:
+            conference_id: 目标会议编号。
+            user_id: 当前操作的会议管理员用户编号。
+            form: 日程活动表单（普通活动或关联主题报告）。
+            event_id: 修改已有日程时传入编号；新增时传 None。
+            expected_etag: 修改时必传的乐观锁版本。
+
+        Returns:
+            保存后的最新 ScheduleEvent（附带新 ETag）。
+
+        Raises:
+            BusinessError: 无权限或日程不存在(404)、版本冲突/报告重复排期/地点或嘉宾时间冲突(409)、
+                时间超出会议举办期或所属报告未发布(422)时抛出。
         """
         with self.database.transaction() as connection:
+            # 所有日程写入统一先锁会议，保证并发排期冲突检查串行化
             conference = self.lock_conference(connection,conference_id,user_id)
             if event_id is not None:
                 current = self.find(connection,conference_id,event_id)
@@ -77,8 +89,10 @@ class ScheduleService:
                 if form.is_published and not talk.can_publish:
                     raise BusinessError('TALK_NOT_PUBLISHED','公开日程前请先发布所属专题和报告',422)
                 speaker_id = talk.speaker_id
+                # 同一主题报告只允许安排一条日程记录
                 if any(item.talk_id == form.talk_id and item.id != str(event_id) for item in self.repository.events(connection,conference_id)):
                     raise BusinessError('TALK_ALREADY_SCHEDULED','该报告已有日程，请修改原安排',409)
+            # 校验同地点或同主讲嘉宾是否存在时间段重叠
             conflicts = self.repository.conflicts(connection,conference_id,form,speaker_id,event_id or 0)
             if conflicts:
                 raise BusinessError('SCHEDULE_TIME_CONFLICT','地点或嘉宾时间与以下活动冲突：'+'、'.join(conflicts),409)

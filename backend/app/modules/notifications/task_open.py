@@ -60,15 +60,18 @@ class TaskOpenService:
         self.notifications = notifications
 
     def check_due(self) -> int:
-        """发现已发布且到达开始时间的任务，返回本轮新增通知数。
+        """扫描已发布且到达审稿开始时间的任务，按会议独立事务生成站内信与邮件任务。
 
-        每个会议一个事务，站内消息和加密邮件一起保存。发送由邮件进程处理，
-        本方法不连接SMTP；应用重启后也能补查尚未生成的通知。
+        不直接连接 SMTP，由独立邮件进程异步发送；应用重启后重复扫描靠 event_key 去重。
+
+        Returns:
+            本轮新生成的评审任务开放通知条数。
         """
         with self.database.transaction() as connection:
             conferences = self.repository.conferences(connection)
         count = 0
         for conference_id in conferences:
+            # 按会议粒度开短事务并加会议锁，站内信与邮件入队原子提交
             with self.database.transaction() as connection:
                 for task in self.repository.pending(connection, conference_id):
                     content = (f"您在“{task['name']}”的论文 {task['paper_number']} 评审任务已开放。\n"

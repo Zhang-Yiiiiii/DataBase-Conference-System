@@ -21,13 +21,17 @@ input[type=checkbox], input[type=radio] { width: auto; accent-color: var(--accen
 textarea { resize: vertical; }
 fieldset { min-width: 0; }
 .skip-link { position: fixed; top: -80px; left: 20px; z-index: 100; padding: 12px; background: white; }
-.skip-link:focus { top: 8px; }
+.skip-link:focus-visible { top: 8px; }
 main:focus { outline: none; }
 .form-section { border: 0; border-top: 1px solid var(--line); padding: 14px 0; margin: 26px 0; }
 .form-section legend { padding-right: 12px; font-weight: 600; }
 .field-grid, .review-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
 .field-grid > *, .review-grid > * { min-width: 0; }
-.form-actions { position: sticky; bottom: 0; z-index: 5; padding: 14px 0; border-top: 1px solid var(--line); background: #fffefc; }
+.form-actions { padding: 14px 0; border-top: 1px solid var(--line); background: #fffefc; }
+.status-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #f6f2e7; color: #756127; border: 1px solid #e6dec3; white-space: nowrap; }
+.status-badge.published { background: #edf7ef; color: #25724e; border-color: #cce6d2; }
+.status-badge.muted { background: #f1f2f3; color: #687177; border-color: #dcdfe2; }
+.unread-badge { display: inline-block; background: #fff; color: var(--accent); font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-left: 5px; line-height: 1.4; vertical-align: middle; }
 .form-jumps { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 12px 0; border-block: 1px solid var(--line); margin: 20px 0; }
 .form-jumps button { border: 0; padding: 4px 0; background: transparent; color: var(--link); font-size: 14px; }
 .form-jumps button:hover { text-decoration: underline; }
@@ -58,6 +62,7 @@ details[open] > summary { margin-bottom: 8px; }
 .overview-tasks { list-style: none; padding: 0; margin: 20px 0 32px; }
 .overview-tasks button { display: flex; align-items: center; gap: 20px; width: 100%; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: #333d43; padding: 14px 0; text-align: left; }
 .overview-tasks button strong { margin-left: auto; color: var(--accent); font-size: 22px; }
+.overview-tasks button strong.zero { color: var(--muted); font-weight: 400; }
 .overview-tasks button:hover { background: #f7f7f5; }
 .publication-checklist ul { columns: 2; padding-left: 18px; }
 .publication-checklist li { margin-bottom: 10px; }

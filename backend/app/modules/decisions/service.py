@@ -39,13 +39,18 @@ class DecisionService:
             exited_at=state.exited_at,exit_reason=state.exit_reason)
 
     def publish_due(self, connection: DatabaseConnection, state: DecisionContext, now: datetime) -> None:
-        """到时发布已确认结果，发布事实、消息和邮件共用当前事务。
+        """在到达结果发布时间后发布已确认的录用决定，或提醒管理员补录缺失决定。
 
-        state是加锁后读取的论文与决定，now是当前数据库时间。
-        尚未确认的论文只提醒管理员，已有发布事实时直接返回。
+        发布记录、站内消息与邮件入队共用当前事务，已发布论文直接跳过。
+
+        Args:
+            connection: 外层已持有会议与论文锁的事务连接。
+            state: 锁内读取的论文评审与决定上下文。
+            now: 数据库当前时间。
         """
         if state.paper.stopped or state.eligibility!='eligible' or now<state.decision_publish_at or now<state.reassessment_due_at:
             return
+        # 到时仍未确认决定时，按幂等事件键向本会议所有管理员发送站内提醒
         if state.record is None:
             with connection.cursor() as cursor:
                 cursor.execute('SELECT user_id FROM conference_admins WHERE conference_id=%s',(state.paper.conference_id,))
@@ -56,6 +61,7 @@ class DecisionService:
             return
         if state.record.published_at is not None:
             return
+        # 写入发布时间并同步生成作者站内通知与邮件任务
         self.repository.publish(connection,state.paper.id,now)
         message_id=self.repository.notify_author(connection,state)
         label='录用' if state.record.decision=='accept' else '未录用'
@@ -64,11 +70,24 @@ class DecisionService:
 
     def managed(self, conference_id: int, paper_id: int, user_id: int, form: DecisionForm | None = None,
                 expected_etag: str | None = None, exit_reason: str | None = None) -> tuple[DecisionResponse,str]:
-        """管理员读取、确认决定或记录退出，全部操作共用会议和论文锁。
+        """管理员读取录用依据、确认录用决定或办理录用后退出（全程共用会议和论文锁）。
 
-        conference_id和paper_id定位会议内论文，user_id是当前登录用户。
-        form为人工决定，exit_reason为退出原因，两者均为空时只读取。
-        expected_etag是页面读取时的版本；截止、版本及缺失确认均在锁内检查。
+        Args:
+            conference_id: 目标会议编号。
+            paper_id: 目标论文编号。
+            user_id: 当前操作的会议管理员用户编号。
+            form: 确认或修改录用决定时传入的表单；与 exit_reason 均为空时为只读查询。
+            expected_etag: 写操作必传的乐观锁版本（覆盖评审进度、期限与现有决定）。
+            exit_reason: 办理录用后退出时填写的原因。
+
+        Returns:
+            二元组 (response, etag)：
+                - response: 最新录用决定与复评汇总信息。
+                - etag: 最新状态对应的乐观锁版本号。
+
+        Raises:
+            BusinessError: 无权访问/论文不存在(404)、版本冲突或状态锁定(409)、
+                存在缺失复评却未确认知晓(422)时抛出。
         """
         with self.database.transaction() as connection:
             paper=self.papers.paper(connection,paper_id)
@@ -76,9 +95,11 @@ class DecisionService:
                 raise BusinessError('PAPER_NOT_FOUND','论文不存在或无本会议管理权限',404)
             state=self.repository.load(connection,paper)
             now=self.database.now(connection)
+            # 读取与写操作前先补查到期发布，确保状态实时一致
             self.publish_due(connection,state,now)
             state=self.repository.load(connection,paper)
             response=self.response(state,now)
+            # 已退出论文重复提交退出请求时幂等返回
             if exit_reason is not None and state.exited_at is not None:
                 return response,self.etag(state)
             if form is not None or exit_reason is not None:
@@ -96,6 +117,7 @@ class DecisionService:
                         raise BusinessError('MISSING_REVIEWS_ACK_REQUIRED','仍有缺失复评，请明确确认已知晓后再决定',422)
                     if state.record is None or (state.record.decision,state.record.reason)!=(form.decision,form.reason):
                         self.repository.confirm(connection,paper_id,user_id,form,now,state.record is not None)
+                    # 若确认决定时已过计划发布时间，立即触发发布
                     state=self.repository.load(connection,paper)
                     self.publish_due(connection,state,now)
                 paper=self.papers.paper(connection,paper_id)

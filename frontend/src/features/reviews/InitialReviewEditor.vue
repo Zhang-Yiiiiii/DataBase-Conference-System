@@ -56,9 +56,11 @@ function changeRecommendation() {
 
 async function close() {
   if (form.value && JSON.stringify(form.value) !== JSON.stringify(state.value.form)
-      && !await confirmAction('初审内容尚未保存，确认关闭？')) return
+      && !await confirmAction('初审内容尚未保存，确认收起？')) return false
   emit('close')
+  return true
 }
+defineExpose({ close })
 
 watch(() => props.disabled, disabled => {
   if (!disabled && !started) { started = true; load() }
@@ -70,10 +72,6 @@ watch(() => props.disabled, disabled => {
     <div class="refresh-heading"><h4>初审评价表</h4><RefreshButton label="重新加载" :busy="busy" :disabled="busy || disabled" @click="load(true)" /></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
-    <div class="actions">
-
-      <button class="secondary" :disabled="busy || disabled" @click="close">关闭初审表</button>
-    </div>
     <template v-if="state && form">
       <p>状态：{{ reviewStatusLabels[state.status] }} · 截止：{{ new Date(state.due_at).toLocaleString() }}</p>
       <p v-if="state.lock_reason">{{ state.lock_reason }}，当前只可查看。</p>

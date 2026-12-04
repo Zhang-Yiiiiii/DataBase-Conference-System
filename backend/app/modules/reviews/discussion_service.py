@@ -13,9 +13,18 @@ class DiscussionService:
         self.publication = publication
 
     def paper_reviews(self, paper_id: int, user_id: int, conference_id: int | None = None) -> PaperReviews:
-        """提交人读取已发布匿名初审，会议管理员读取已提交意见；草稿不返回。
+        """读取论文的初审意见列表（草稿不返回），并在到达窗口时顺带补查发布。
 
-        conference_id只由管理路由传入，必须核对会议归属及管理身份。
+        Args:
+            paper_id: 目标论文编号。
+            user_id: 当前登录用户编号。
+            conference_id: 仅管理路由传入，用于按会议管理员鉴权；为 None 时按提交人鉴权。
+
+        Returns:
+            包含当前可见初审列表、已收/目标数量及讨论窗口的 PaperReviews。
+
+        Raises:
+            BusinessError: 论文不存在或无权访问(404)时抛出。
         """
         with self.database.transaction() as connection:
             paper = self.repository.paper(connection,paper_id)
@@ -25,7 +34,9 @@ class DiscussionService:
             if (admin and (conference_id != paper.conference_id or not self.repository.is_admin(connection,conference_id,user_id))) or (not admin and paper.submitter_id != user_id):
                 raise BusinessError('PAPER_NOT_FOUND','论文不存在或无权访问',404)
             now = self.database.now(connection)
+            # 读取时顺带触发到期发布补查，避免等待 30 秒后台扫描
             self.publication.publish_paper(connection,paper,now)
+            # 非管理员仅返回已发布的匿名初审，且在 rebuttal 开始前强制隐藏
             reviews = self.repository.reviews(connection,paper_id,not admin)
             if not admin and now < paper.starts_at:
                 reviews = []
@@ -47,9 +58,22 @@ class DiscussionService:
 
     def discussion(self, task_id: int, user_id: int, page: int = 1, page_size: int = 20,
                    reply: ReplyCreate | None = None) -> DiscussionResponse:
-        """读取或新增回复，回复正文来自请求，身份始终从登录用户和任务关系判断。
+        """分页读取或发表双向讨论回复，发言身份由登录用户与任务归属决定。
 
-        发表前在会议、论文锁内补查发布与期限；回复不修改评分，也不触发录用决定。
+        发表前在会议与论文锁内补查发布状态及窗口；回复仅作复评参考，不改变评分。
+
+        Args:
+            task_id: 目标评审任务编号。
+            user_id: 当前登录用户编号（提交人、该任务审稿人或会议管理员）。
+            page: 页码，从 1 开始。
+            page_size: 每页回复条数。
+            reply: 非空时发表新回复并自动跳转至最后一页；为 None 时仅读取。
+
+        Returns:
+            包含对应初审意见、可回复状态及当前页回复列表的 DiscussionResponse。
+
+        Raises:
+            BusinessError: 讨论未开放或无权访问(404)、当前窗口/角色禁止发言(409)时抛出。
         """
         with self.database.transaction() as connection:
             owner = self.repository.task_owner(connection,task_id)
@@ -57,6 +81,7 @@ class DiscussionService:
                 raise BusinessError('DISCUSSION_NOT_FOUND','讨论不存在或无权访问',404)
             paper = self.repository.paper(connection,owner[0])
             assert paper is not None
+            # 仅论文提交人与该任务对应审稿人为发言参与方，同论文其他审稿人无权访问
             participant = user_id in {paper.submitter_id,owner[1]}
             admin = self.repository.is_admin(connection,paper.conference_id,user_id)
             if not participant and not admin:

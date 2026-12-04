@@ -79,12 +79,19 @@ class ProgramService:
 
     def prepare_slides(self, connection: DatabaseConnection, user_id: int, file_id: str | None,
                        current: Talk | None) -> None:
-        """锁定新旧讲稿，检查所有权、占用及文件内容，与报告保存共用事务。
+        """按序锁定新旧讲稿文件并校验归属、跨业务占用与文件格式，旧文件安排延迟清理。
 
-        current是原报告；保留原文件时允许另一会议管理员修改报告。
-        替换后的旧文件安排延迟清理，新文件取消清理计划。
+        Args:
+            connection: 与报告保存/删除共用的事务连接。
+            user_id: 当前操作的会议管理员用户编号。
+            file_id: 新表单的讲稿文件编号；为 None 表示移除讲稿。
+            current: 原报告对象（编辑或删除时传入，保留原讲稿允许同会议其他管理员操作）。
+
+        Raises:
+            BusinessError: 文件缺失(404)、非本人上传(403)、已被其他资料占用(409)或格式非法(422)时抛出。
         """
         old = current.slides_file_id if current else None
+        # 按文件编号升序加锁，避免并发更换讲稿产生死锁
         for value in sorted({int(value) for value in (old,file_id) if value}):
             record = self.files.repository.find(connection,value,for_update=True)
             if record is None:
@@ -106,11 +113,21 @@ class ProgramService:
 
     def save_talk(self, conference_id: int, user_id: int, form: TalkForm, talk_id: int | None = None,
                   expected_etag: str | None = None) -> Talk:
-        """同一会议锁内检查专题、嘉宾、日程冲突和讲稿，再保存报告。
+        """在会议行锁内校验专题、嘉宾、已排期日程冲突与讲稿文件后保存主题报告。
 
-        form为报告表单；talk_id为空时新增，否则先核对expected_etag版本。
-        已排期报告更换嘉宾时，用原日程的时间地点重新检查占用。
-        报告标题由日程关联读取，不复制；父项下架由公开查询隐藏依赖内容。
+        Args:
+            conference_id: 目标会议编号。
+            user_id: 当前操作的会议管理员用户编号。
+            form: 主题报告表单。
+            talk_id: 修改已有报告时传入编号；新增时传 None。
+            expected_etag: 修改时必传的乐观锁版本。
+
+        Returns:
+            保存后的最新 Talk 对象（含新 ETag）。
+
+        Raises:
+            BusinessError: 报告/专题不存在(404)、版本冲突或更换嘉宾引发日程冲突(409)、
+                嘉宾无效或所属专题未发布(422)时抛出。
         """
         with self.database.transaction() as connection:
             self.schedule.lock_conference(connection,conference_id,user_id)
@@ -122,6 +139,7 @@ class ProgramService:
                 raise BusinessError('GUEST_NOT_FOUND','请选择本会议的报告嘉宾',422)
             if form.is_published and not topic.is_published:
                 raise BusinessError('TOPIC_NOT_PUBLISHED','发布报告前请先发布所属专题',422)
+            # 若该报告已关联日程，修改时用原日程时间重新校验新主讲嘉宾是否存在时间冲突
             if current and current.schedule_id:
                 event = self.schedule.find(connection,conference_id,int(current.schedule_id))
                 schedule_form = ScheduleForm.model_validate({name:getattr(event,name) for name in ScheduleForm.model_fields})

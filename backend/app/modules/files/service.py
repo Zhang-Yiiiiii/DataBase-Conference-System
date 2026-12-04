@@ -29,9 +29,17 @@ class FileService:
         self.documents = DocumentValidator()
 
     def validate_image(self, name: str, content: bytes) -> str:
-        """检查文件扩展名、实际格式、大小和图片解码，返回规范化扩展名。
+        """校验图片扩展名、大小上限（2MB）、真实编码格式与像素尺寸（≤4096×4096）。
 
-        name是原文件名，content是读取到的字节。照片和Logo限JPEG/PNG、2MB、4096×4096。
+        Args:
+            name: 原始文件名。
+            content: 读取到的图片字节内容。
+
+        Returns:
+            规范化后的小写扩展名（png、jpg 或 jpeg）。
+
+        Raises:
+            BusinessError: 扩展名不支持、大小超限、格式与扩展名不符或解码失败(422)时抛出。
         """
         extension = Path(name).suffix.lower().lstrip('.')
         if extension not in {"png", "jpg", "jpeg"}:
@@ -39,6 +47,7 @@ class FileService:
         if not content or len(content) > IMAGE_MAX_BYTES:
             raise BusinessError("INVALID_FILE_SIZE", "图片不能为空，大小不能超过2MB", 422)
         try:
+            # 先 verify 检查文件头与结构完整性，再重新打开 load 完成全像素解码防畸形图
             with Image.open(BytesIO(content)) as picture:
                 expected = "PNG" if extension == "png" else "JPEG"
                 if picture.format != expected or not (0 < picture.width <= 4096 and 0 < picture.height <= 4096):
@@ -60,11 +69,22 @@ class FileService:
 
     def store_upload(self, user_id: int, filename: str | None, source: BinaryIO,
                      kind: Literal['image', 'body', 'attachment', 'slides', 'announcement', 'resource'], conference_id: int | None = None) -> FileUploaded:
-        """保存上传内容和文件记录，未关联时只允许上传者读取。
+        """校验并落盘保存上传文件，写入元数据记录（未关联前仅上传者可读）。
 
-        filename为原文件名，source为上传流，kind决定格式和大小检查；最多读取上限加1字节。
-        user_id由登录依赖取得；conference_id有值时检查会议管理权限。
-        数据库记录或提交失败时，补偿删除本次磁盘文件；返回编号供表单关联。
+        若数据库写入或提交失败，会自动补偿删除本次已写入磁盘的文件。
+
+        Args:
+            user_id: 当前登录上传者用户编号。
+            filename: 上传请求中的原始文件名（会自动剥离路径前缀）。
+            source: 文件二进制内容流，最多读取“大小上限 + 1 字节”以防内存溢出。
+            kind: 文件业务类别，决定允许的格式与大小上限。
+            conference_id: 可选；传入时校验当前用户具备该会议管理权限。
+
+        Returns:
+            保存成功的文件元数据（含新生成的文件编号）。
+
+        Raises:
+            BusinessError: 文件名非法或内容校验失败(422)、无会议管理权限(403)时抛出。
         """
         name = (filename or '').replace('\\', '/').rsplit('/', 1)[-1].strip()
         if not name or len(name.encode('utf-8')) > 255 or any(ord(character) < 32 for character in name):
@@ -78,12 +98,14 @@ class FileService:
                 limit = IMAGE_MAX_BYTES if kind == 'image' else BODY_MAX_BYTES if kind == 'body' else ATTACHMENT_MAX_BYTES
                 content = source.read(limit + 1)
                 file_type = self.validate_image(name, content) if kind == 'image' else self.documents.validate(name, content, kind)
+                # 生成随机十六进制存储键，避免暴露原文件名或发生路径穿越
                 key = secrets.token_hex(16) + '.' + file_type
                 self.storage.write(key, content)
                 written = True
                 file_id = self.repository.create(connection, name, key, file_type, len(content), user_id)
             return FileUploaded(id=str(file_id), original_name=name, file_type=file_type, size_bytes=len(content))
         except Exception:
+            # 事务回滚补偿：清理已落盘的孤儿文件
             if written and key is not None:
                 try:
                     self.storage.remove(key)
@@ -94,10 +116,17 @@ class FileService:
     def prepare_logo_link(
         self, connection: DatabaseConnection, file_id: int, user_id: int, organization_id: int | None, previous_id: int | None,
     ) -> None:
-        """关联Logo前锁定文件并复查所有权、占用和图片内容。
+        """在关联 Logo 或照片前锁定文件行，复查上传者所有权、跨业务占用及磁盘图片有效性。
 
-        connection与单位保存共用事务；previous_id为原Logo，保持原图时允许其他会议管理员编辑单位。
-        新关联文件必须由当前用户上传，且不能同时被其他业务占用。
+        Args:
+            connection: 与外层业务保存共用的事务连接。
+            file_id: 待关联的文件编号。
+            user_id: 当前操作用户编号。
+            organization_id: 编辑单位时传入当前单位编号以排除自身占用；新建或照片传 None。
+            previous_id: 原关联文件编号；保持原图时允许同会议其他管理员保存。
+
+        Raises:
+            BusinessError: 文件不存在或磁盘缺失(404)、非本人上传(403)、已被其他业务引用(409)或图片损坏(422)时抛出。
         """
         record = self.repository.find(connection, file_id, for_update=True)
         if record is None:
@@ -112,6 +141,7 @@ class FileService:
         except (OSError, ValueError):
             raise BusinessError("FILE_NOT_FOUND", "图片文件不可用，请重新上传", 404) from None
         self.validate_image(record.original_name, content)
+        # 取消未关联文件的延迟清理计划
         self.repository.keep(connection, file_id)
 
     def prepare_photo_link(self, connection: DatabaseConnection, file_id: int, user_id: int) -> None:
@@ -123,15 +153,27 @@ class FileService:
         self.prepare_logo_link(connection, file_id, user_id, None, None)
 
     def get_content(self, file_id: int, user_id: int | None) -> tuple[FileRecord, Path]:
-        """按真实关联判断读取权限，返回内部记录和磁盘位置。
+        """按文件真实业务关联动态鉴权，返回文件记录与服务端磁盘路径。
 
-        user_id为空表示访客。个人照片仅本人可读，Logo按会议权限；未关联文件仅上传者可读。
-        论文按提交人、会议管理员和有效审稿任务检查，其他关联文件不使用上传者权限兜底。
+        已关联文件严格按对应业务角色鉴权（不以上传者身份兜底）；仅未关联暂存文件允许上传者读取。
+
+        Args:
+            file_id: 请求下载或预览的文件编号。
+            user_id: 当前登录用户编号；未登录访客传 None。
+
+        Returns:
+            二元组 (record, path)：
+                - record: 文件元数据（仅具备审稿人权限时会自动替换为匿名文件名）。
+                - path: 经校验存在的本地磁盘文件路径。
+
+        Raises:
+            BusinessError: 记录或磁盘文件不存在(404)、无权访问或类型不允许(403)时抛出。
         """
         with self.database.transaction() as connection:
             record = self.repository.find(connection, file_id)
             if record is None:
                 raise BusinessError("FILE_NOT_FOUND", "文件不存在", 404)
+            # 依次按 Logo、头像、原稿、定稿、报告幻灯片、门户公告/资料检查业务读权限
             allowed = self.repository.can_read_logo(connection, file_id, user_id)
             if not allowed:
                 allowed = self.repository.can_read_photo(connection, file_id, user_id)
@@ -143,10 +185,12 @@ class FileService:
                 allowed = self.repository.can_read_talk_file(connection, file_id, user_id)
             if not allowed:
                 allowed = self.repository.can_read_portal_file(connection, file_id, user_id)
+            # 仅当文件尚未被任何业务表引用时，允许原上传者预览自己的暂存文件
             if not allowed and not self.repository.has_references(connection, file_id):
                 allowed = user_id == record.uploaded_by
             if not allowed or record.file_type not in {"png", "jpg", "jpeg", "pdf", "doc", "docx", "zip", "ppt", "pptx"}:
                 raise BusinessError("FILE_FORBIDDEN", "无权访问此文件", 403)
+            # 若当前用户仅通过审稿任务获得访问权，强制抹除原文件名以保护双盲匿名性
             if self.repository.needs_anonymous_name(connection, file_id, user_id):
                 record = record.model_copy(update={'original_name': f'review-file-{file_id}.{record.file_type}'})
         try:
@@ -160,21 +204,30 @@ class FileService:
     def prepare_paper_files(self, connection: DatabaseConnection, user_id: int,
                             body_file_id: str | None, attachment_ids: list[str],
                             paper_id: int = 0, previous_ids: set[int] | None = None, final_id: int = 0) -> None:
-        """保存论文前锁定并检查文件，关联成功取消清理，移除文件安排延迟清理。
+        """在保存原稿或定稿前按序锁定并校验文件，留用文件取消清理，移除文件安排延迟清理。
 
-        connection与论文保存共用事务；paper_id为0表示新登记；previous_ids为旧稿引用。
-        final_id用于定稿重新提交，此时不排除原送审稿文件的占用检查。
-        user_id为当前账号，body_file_id和attachment_ids分别来自表单的正文编号和补充材料编号。
-        不允许引用他人上传、其他业务已使用或缺失的文件；实际内容按用途重新检查。
+        Args:
+            connection: 与外层论文/定稿保存共用的事务连接。
+            user_id: 当前提交人用户编号。
+            body_file_id: 新表单的正文文件编号，可为 None。
+            attachment_ids: 新表单的补充材料文件编号列表。
+            paper_id: 编辑原稿时传入论文编号以排除自身引用；新登记传 0。
+            previous_ids: 本次保存前已关联的文件编号集合。
+            final_id: 重新提交定稿时传入定稿论文编号（不排除原送审稿文件占用）。
+
+        Raises:
+            BusinessError: 文件缺失(404)、非本人上传(403)、已被其他业务占用(409)或内容格式非法(422)时抛出。
         """
         previous = previous_ids or set()
         proposed = {int(value) for value in attachment_ids}
         if body_file_id is not None:
             proposed.add(int(body_file_id))
+        # 按文件编号升序加锁，防止并发保存多文件时发生死锁
         for file_id in sorted(proposed | previous):
             record = self.repository.find(connection, file_id, for_update=True)
             if record is None:
                 raise BusinessError('FILE_NOT_FOUND', '引用的文件不存在，请重新上传', 404)
+            # 被替换或移除的旧文件标记延迟清理，不立即删盘以防事务回滚丢失数据
             if file_id not in proposed:
                 self.repository.schedule_cleanup(connection, file_id)
                 continue
@@ -193,10 +246,18 @@ class FileService:
             self.repository.keep(connection, file_id)
 
     def cleanup_unused(self, limit: int = 100) -> int:
-        """清理到期且未关联的文件，返回删除数量。
+        """批量清理已到期且无业务引用的孤儿文件，返回实际删除数量。
 
-        每个候选在独立事务中锁定、复查引用，再删除磁盘内容及记录。
-        删除失败记录重试时间；已被业务关联的文件取消清理计划。
+        每个候选文件在独立事务中锁定并复查引用，已被重新关联的取消清理，删盘失败则记录重试时间。
+
+        Args:
+            limit: 单次最多扫描处理的候选文件数量（1～1000）。
+
+        Returns:
+            本次成功删除磁盘文件与数据库记录的总数。
+
+        Raises:
+            ValueError: limit 超出 1～1000 范围时抛出。
         """
         if not 1 <= limit <= 1000:
             raise ValueError("单次清理数量须为1～1000")
@@ -206,11 +267,13 @@ class FileService:
         for file_id in candidates:
             with self.database.transaction() as connection:
                 record = self.repository.find(connection, file_id, for_update=True)
+                # 锁定后复查清理时间，防止并发关联刚刚取消了清理计划
                 if record is None or record.cleanup_after is None or record.cleanup_after > datetime.now(timezone.utc):
                     continue
                 if self.repository.has_references(connection, file_id):
                     self.repository.keep(connection, file_id)
                     continue
+                # 先删磁盘文件再删数据库记录，避免删库成功但磁盘残留无法追踪
                 try:
                     self.storage.remove(record.storage_key)
                 except (OSError, ValueError):
