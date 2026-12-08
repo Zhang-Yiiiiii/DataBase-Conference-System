@@ -2,19 +2,26 @@
 import { computed, ref } from 'vue'
 import { createConference, searchUsers } from '../../api/conferences'
 
+// 组件属性与事件
 const props = defineProps({ disabled: Boolean })
 const emit = defineEmits(['session-expired', 'permission-denied', 'busy', 'created'])
+
+// 表单与候选用户分页状态
 const opened = ref(false)
 const name = ref('')
 const keyword = ref('')
-const searchedKeyword = ref('')
+const searchedKeyword = ref('') // 记录已提交的关键词，供翻页复用
 const users = ref([])
 const selected = ref([])
 const page = ref(1)
 const total = ref(0)
+
+// 请求与提示状态
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+
+// 计算属性
 const pages = computed(() => Math.max(1, Math.ceil(total.value / 10)))
 const locked = computed(() => busy.value || props.disabled)
 
@@ -36,6 +43,7 @@ async function loadUsers(targetPage = 1, query = keyword.value.trim()) {
   busy.value = true
   emit('busy', true)
   error.value = ''
+
   try {
     const result = await searchUsers(query, targetPage)
     users.value = result.items
@@ -66,7 +74,9 @@ function toggleUser(user) {
 // 检查必填项后提交会议，成功后清空表单并显示会议编号
 async function submit() {
   if (locked.value) return
-  error.value = notice.value = ''
+  error.value = ''
+  notice.value = ''
+
   const title = name.value.trim()
   if (!title || [...title].length > 200) {
     error.value = '请填写1～200个字符的会议名称。'
@@ -76,6 +86,7 @@ async function submit() {
     error.value = '请至少选择一位会议管理员。'
     return
   }
+
   busy.value = true
   emit('busy', true)
   try {
@@ -95,23 +106,41 @@ async function submit() {
 
 <template>
   <section class="conference-creator" aria-label="创建会议" :aria-busy="busy">
+    <!-- 折叠标题栏 -->
     <div class="profile-heading">
-      <div><h2>创建会议</h2></div>
-      <button type="button" :disabled="locked" @click="toggleOpen">{{ opened ? '收起表单' : '创建会议' }}</button>
+      <div>
+        <h2>创建会议</h2>
+      </div>
+      <button type="button" :disabled="locked" @click="toggleOpen">
+        {{ opened ? '收起表单' : '创建会议' }}
+      </button>
     </div>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
+
     <div v-if="opened">
+      <!-- 会议名称与已选管理员 -->
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
       <label for="conference-name">会议名称</label>
       <input id="conference-name" v-model="name" :disabled="locked" placeholder="请输入会议名称" />
+
       <h3>会议管理员 <span class="form-hint">已选择 {{ selected.length }} 人</span></h3>
       <p class="form-hint">至少选择一人，可按姓名或邮箱搜索已注册用户。</p>
       <ul v-if="selected.length" class="selected-admins" aria-label="已选管理员">
         <li v-for="user in selected" :key="user.id">
           <span>{{ user.name || '未填写姓名' }} · {{ user.email }}</span>
-          <button type="button" class="secondary" :disabled="locked" :aria-label="`移除 ${user.email}`" @click="toggleUser(user)">移除</button>
+          <button
+            type="button"
+            class="secondary"
+            :disabled="locked"
+            :aria-label="`移除 ${user.email}`"
+            @click="toggleUser(user)"
+          >
+            移除
+          </button>
         </li>
       </ul>
+
+      <!-- 候选用户搜索与列表 -->
       <form class="user-search" @submit.prevent="loadUsers()">
         <label for="admin-search">搜索用户</label>
         <div class="search-controls">
@@ -119,22 +148,49 @@ async function submit() {
           <button :disabled="locked">搜索</button>
         </div>
       </form>
+
       <p v-if="busy" class="form-hint" role="status">正在处理，请稍候…</p>
       <ul v-else-if="users.length" class="candidate-list" aria-label="候选管理员">
         <li v-for="user in users" :key="user.id">
           <label>
-            <input type="checkbox" :checked="selected.some(item => item.id === user.id)" :disabled="locked" @change="toggleUser(user)" />
-            <span><strong>{{ user.name || '未填写姓名' }}</strong><small>{{ user.email }}</small></span>
+            <input
+              type="checkbox"
+              :checked="selected.some(item => item.id === user.id)"
+              :disabled="locked"
+              @change="toggleUser(user)"
+            />
+            <span>
+              <strong>{{ user.name || '未填写姓名' }}</strong>
+              <small>{{ user.email }}</small>
+            </span>
           </label>
         </li>
       </ul>
       <p v-else class="form-hint">没有找到匹配的用户，请更换关键词搜索。</p>
+
+      <!-- 分页与提交按钮 -->
       <div class="pagination" aria-label="用户分页">
         <span>共 {{ total }} 人 · 第 {{ page }} / {{ pages }} 页</span>
-        <button type="button" class="secondary" :disabled="locked || page <= 1" @click="loadUsers(page - 1, searchedKeyword)">上一页</button>
-        <button type="button" class="secondary" :disabled="locked || page >= pages" @click="loadUsers(page + 1, searchedKeyword)">下一页</button>
+        <button
+          type="button"
+          class="secondary"
+          :disabled="locked || page <= 1"
+          @click="loadUsers(page - 1, searchedKeyword)"
+        >
+          上一页
+        </button>
+        <button
+          type="button"
+          class="secondary"
+          :disabled="locked || page >= pages"
+          @click="loadUsers(page + 1, searchedKeyword)"
+        >
+          下一页
+        </button>
       </div>
-      <div class="actions"><button type="button" :disabled="locked" @click="submit">确认创建</button></div>
+      <div class="actions">
+        <button type="button" :disabled="locked" @click="submit">确认创建</button>
+      </div>
     </div>
   </section>
 </template>

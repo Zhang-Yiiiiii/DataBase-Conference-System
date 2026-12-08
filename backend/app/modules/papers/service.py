@@ -94,7 +94,7 @@ class PaperService:
         now = self.database.now(connection)
         active = detail.withdrawn_at is None and detail.exited_at is None
         published = self.repository.decision_published(connection, int(detail.id))
-        decision_time = self.repository.effective_decision_time(connection,int(detail.id))
+        decision_time = self.repository.effective_decision_time(connection, int(detail.id))
         # 摘要截止前允许逻辑删除；摘要截止后至结果发布前允许撤稿；正文截止前允许编辑
         detail.can_delete = bool(active and not published and conference.abstract_due_at and now < conference.abstract_due_at
                                  and not self.conferences.has_published_assignments(connection, int(detail.conference_id)))

@@ -2,6 +2,7 @@
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { confirmation, answerConfirmation } from './confirmation.js'
 
+// 模态框与取消按钮的 DOM 引用
 const dialog = ref(null)
 const cancelButton = ref(null)
 
@@ -10,17 +11,25 @@ watch(confirmation, async value => {
   await nextTick()
   if (value) {
     dialog.value?.showModal()
-    cancelButton.value?.focus()
+    cancelButton.value?.focus() // 默认聚焦取消按钮，防止误触确认
   } else {
     dialog.value?.close()
   }
 })
+
+// 组件卸载时按取消处理，避免等待中的 Promise 悬挂
 onBeforeUnmount(() => answerConfirmation(false))
 </script>
 
 <template>
-  <dialog ref="dialog" aria-labelledby="confirmation-title" aria-describedby="confirmation-message"
-    @cancel.prevent="answerConfirmation(false)" @close="answerConfirmation(false)">
+  <!-- 全局操作确认模态框 -->
+  <dialog
+    ref="dialog"
+    aria-labelledby="confirmation-title"
+    aria-describedby="confirmation-message"
+    @cancel.prevent="answerConfirmation(false)"
+    @close="answerConfirmation(false)"
+  >
     <h2 id="confirmation-title">确认操作</h2>
     <p id="confirmation-message">{{ confirmation?.message }}</p>
     <div class="confirmation-actions">

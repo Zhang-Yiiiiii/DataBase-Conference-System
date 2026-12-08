@@ -193,7 +193,7 @@ class AuthService:
                 raise BusinessError("INVALID_PASSWORD", "当前密码不正确", 422)
             self.repository.change_initial_password(connection, user["id"], new_hash)
             from app.modules.auth.recovery import RecoveryRepository
-            RecoveryRepository().revoke(connection,user["id"])
+            RecoveryRepository().revoke(connection, user["id"])
 
     def logout(self, token: str) -> None:
         """根据原始会话凭证 token 撤销当前登录会话。"""

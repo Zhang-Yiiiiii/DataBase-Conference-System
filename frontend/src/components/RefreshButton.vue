@@ -3,8 +3,13 @@ import { onBeforeUnmount, ref } from 'vue'
 import refreshIcon from '../assets/icons/refresh.svg'
 
 // 刷新图标共用提示和忙碌状态，点击事件沿用各页面原来的处理函数。
-defineProps({ label: { type: String, required: true }, busy: Boolean, disabled: Boolean })
+defineProps({
+  label: { type: String, required: true },
+  busy: Boolean,
+  disabled: Boolean,
+})
 
+// 旋转反馈状态与定时器
 const clicked = ref(false)
 let rotationTimer
 
@@ -12,15 +17,33 @@ let rotationTimer
 function startRotation() {
   clicked.value = true
   clearTimeout(rotationTimer)
-  rotationTimer = setTimeout(() => { clicked.value = false }, 650)
+  rotationTimer = setTimeout(() => {
+    clicked.value = false
+  }, 650) // 与 CSS 旋转动画单圈时长保持一致
 }
 
+// 组件卸载时清理定时器
 onBeforeUnmount(() => clearTimeout(rotationTimer))
 </script>
 
 <template>
-  <button type="button" class="refresh-button" :title="label" :aria-label="label" :aria-busy="busy" :disabled="disabled || busy" @click="startRotation">
-    <img :src="refreshIcon" class="refresh-icon" alt="" aria-hidden="true" :class="{ spinning: busy || clicked }" />
+  <!-- 通用刷新图标按钮 -->
+  <button
+    type="button"
+    class="refresh-button"
+    :title="label"
+    :aria-label="label"
+    :aria-busy="busy"
+    :disabled="disabled || busy"
+    @click="startRotation"
+  >
+    <img
+      :src="refreshIcon"
+      class="refresh-icon"
+      alt=""
+      aria-hidden="true"
+      :class="{ spinning: busy || clicked }"
+    />
   </button>
 </template>
 

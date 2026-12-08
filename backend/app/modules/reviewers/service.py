@@ -60,7 +60,7 @@ class ReviewerService:
             # 先锁会议再查/改审稿身份，与自动分配保持一致的锁顺序防死锁
             self.conferences.conference_repository.get_timeline(connection, conference_id, for_update=True)
             if operator_id is not None:
-                self.conferences.require_admin(connection,conference_id,operator_id)
+                self.conferences.require_admin(connection, conference_id, operator_id)
             current = self.repository.profile(connection, conference_id, user_id)
             if current is None:
                 raise BusinessError('REVIEWER_NOT_FOUND', '没有该会议的审稿身份', 404)

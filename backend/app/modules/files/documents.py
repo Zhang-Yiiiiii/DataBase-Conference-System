@@ -28,7 +28,7 @@ class DocumentValidator:
         if not content or len(content) > limit:
             raise BusinessError('INVALID_FILE_SIZE', f'文件不能为空，大小不能超过{limit // 1024 // 1024}MB', 422)
         extension = Path(name).suffix.lower().lstrip('.')
-        allowed = {'pdf'} if purpose in {'body','announcement'} else {'pdf','ppt','pptx'} if purpose == 'slides' else {'pdf','doc','docx','png','jpg','jpeg','zip','ppt','pptx'} if purpose == 'resource' else {'pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg', 'zip'}
+        allowed = {'pdf'} if purpose in {'body', 'announcement'} else {'pdf', 'ppt', 'pptx'} if purpose == 'slides' else {'pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg', 'zip', 'ppt', 'pptx'} if purpose == 'resource' else {'pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg', 'zip'}
         if extension not in allowed:
             message = '讲稿支持PPT、PPTX和PDF' if purpose == 'slides' else '正文仅支持PDF；补充材料支持PDF、DOC、DOCX、PNG、JPEG和ZIP'
             raise BusinessError('INVALID_DOCUMENT_TYPE', message, 422)
@@ -39,13 +39,13 @@ class DocumentValidator:
                 reader = PdfReader(BytesIO(content))
                 if reader.is_encrypted or len(reader.pages) == 0:
                     raise ValueError('PDF不能加密或没有页面')
-            elif extension in {'doc','ppt'}:
+            elif extension in {'doc', 'ppt'}:
                 with olefile.OleFileIO(BytesIO(content)) as document:
                     if not document.exists('WordDocument' if extension == 'doc' else 'PowerPoint Document'):
                         raise ValueError('文档结构不匹配')
             elif extension in {'docx', 'pptx', 'zip'}:
                 with ZipFile(BytesIO(content)) as archive:
-                    if extension in {'docx','pptx'}:
+                    if extension in {'docx', 'pptx'}:
                         for part in ('[Content_Types].xml', 'word/document.xml' if extension == 'docx' else 'ppt/presentation.xml'):
                             info = archive.getinfo(part)
                             if info.file_size > 5 * 1024 * 1024:

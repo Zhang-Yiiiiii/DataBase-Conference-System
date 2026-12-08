@@ -36,7 +36,7 @@ class PaperReviews(BaseModel):
 
 class ReplyCreate(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    content: str = Field(min_length=1,max_length=5000)
+    content: str = Field(min_length=1, max_length=5000)
 
     @field_validator('content')
     @classmethod
@@ -52,7 +52,7 @@ class ReplyItem(BaseModel):
     id: str
     content: str
     created_at: datetime
-    role: Literal['author','reviewer']
+    role: Literal['author', 'reviewer']
 
 
 class DiscussionResponse(BaseModel):

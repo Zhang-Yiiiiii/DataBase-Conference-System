@@ -1,7 +1,9 @@
 from datetime import datetime
-from pydantic import BaseModel
+
 from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
+from pydantic import BaseModel
+
 from app.core.database import Database
 from app.core.errors import BusinessError
 
@@ -25,20 +27,86 @@ class MessagePage(BaseModel):
 
 
 class InboxRepository:
-    def list_messages(self, connection: DatabaseConnection, user_id: int, page: int, page_size: int) -> MessagePage:
+    def list_messages(
+        self,
+        connection: DatabaseConnection,
+        user_id: int,
+        page: int,
+        page_size: int,
+    ) -> MessagePage:
         """读取本人的消息分页和全部未读数量。"""
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
-            cursor.execute('SELECT count(*) AS total, count(CASE WHEN read_at IS NULL THEN 1 END) AS unread FROM notifications WHERE recipient_id=%s', (user_id,))
+            # 统计消息总数与未读数
+            cursor.execute(
+                '''
+                SELECT
+                    count(*) AS total,
+                    count(CASE WHEN read_at IS NULL THEN 1 END) AS unread
+                FROM notifications
+                WHERE recipient_id = %s
+                ''',
+                (user_id,),
+            )
             counts = cursor.fetchone()
             assert counts is not None
-            cursor.execute('SELECT id::text,conference_id::text,title,content,task_id::text,created_at,read_at FROM notifications WHERE recipient_id=%s ORDER BY id DESC LIMIT %s OFFSET %s', (user_id, page_size, (page-1)*page_size))
-            return MessagePage(items=[Message.model_validate(row) for row in cursor.fetchall()],
-                               total=counts['total'], unread_count=counts['unread'], page=page, page_size=page_size)
 
-    def mark_read(self, connection: DatabaseConnection, user_id: int, message_id: int) -> Message | None:
+            # 按消息编号倒序读取当前页记录
+            cursor.execute(
+                '''
+                SELECT
+                    id::text,
+                    conference_id::text,
+                    title,
+                    content,
+                    task_id::text,
+                    created_at,
+                    read_at
+                FROM notifications
+                WHERE recipient_id = %s
+                ORDER BY id DESC
+                LIMIT %s OFFSET %s
+                ''',
+                (user_id, page_size, (page - 1) * page_size),
+            )
+            items = [Message.model_validate(row) for row in cursor.fetchall()]
+
+            return MessagePage(
+                items=items,
+                total=counts['total'],
+                unread_count=counts['unread'],
+                page=page,
+                page_size=page_size,
+            )
+
+    def mark_read(
+        self,
+        connection: DatabaseConnection,
+        user_id: int,
+        message_id: int,
+    ) -> Message | None:
         """只更新本人的消息；重复操作保留第一次已读时间。"""
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
-            cursor.execute('UPDATE notifications SET read_at=COALESCE(read_at,GREATEST(created_at,clock_timestamp())) WHERE id=%s AND recipient_id=%s RETURNING id::text,conference_id::text,title,content,task_id::text,created_at,read_at', (message_id, user_id))
+            # 用 GREATEST 兜底避免时钟微差导致 read_at 早于 created_at
+            cursor.execute(
+                '''
+                UPDATE notifications
+                SET read_at = COALESCE(
+                    read_at,
+                    GREATEST(created_at, clock_timestamp())
+                )
+                WHERE id = %s
+                  AND recipient_id = %s
+                RETURNING
+                    id::text,
+                    conference_id::text,
+                    title,
+                    content,
+                    task_id::text,
+                    created_at,
+                    read_at
+                ''',
+                (message_id, user_id),
+            )
             row = cursor.fetchone()
             return Message.model_validate(row) if row else None
 

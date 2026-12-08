@@ -85,9 +85,9 @@ class ProfileService:
         phone = data.phone.strip()
 
         if len(name) < 1 or len(name) > 100:
-            raise BusinessError("NAME_NOT_VALID","名字长度不合法")
+            raise BusinessError("NAME_NOT_VALID", "名字长度不合法")
         if len(phone) < 1 or len(phone) > 32:
-            raise BusinessError("PHONE_NOT_VALID","电话长度不合法")
+            raise BusinessError("PHONE_NOT_VALID", "电话长度不合法")
 
         # 事务外完成纯内存字段清洗，缩短数据库持锁时间
         cleaned_data = data.model_copy(

@@ -2,19 +2,28 @@
 import { onMounted, ref } from 'vue'
 import { getConferenceDetails, updateConferenceDetails } from '../../api/conferences'
 
+// 组件属性与事件
 const props = defineProps({ conferenceId: { type: String, required: true } })
 const emit = defineEmits(['close', 'updated', 'session-expired', 'busy'])
+
+// 基本资料字段定义：[字段名, 显示标签]
 const fields = [
-  ['name', '会议名称'], ['introduction', '会议介绍'], ['call_for_papers', '征文说明'],
-  ['writing_requirements', '论文写作要求'], ['venue', '会议地点'],
-  ['accommodation_info', '住宿说明'], ['transport_info', '交通说明'],
+  ['name', '会议名称'],
+  ['introduction', '会议介绍'],
+  ['call_for_papers', '征文说明'],
+  ['writing_requirements', '论文写作要求'],
+  ['venue', '会议地点'],
+  ['accommodation_info', '住宿说明'],
+  ['transport_info', '交通说明'],
 ]
+
+// 表单与请求状态
 const form = ref({})
-const etag = ref('')
+const etag = ref('') // 乐观锁版本标记
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
-const conflict = ref(false)
+const conflict = ref(false) // 并发冲突标记
 
 /**
  * reload为true时加载资料，false时保存表单。
@@ -23,7 +32,9 @@ const conflict = ref(false)
  */
 async function submit(reload = false) {
   if (busy.value) return
-  error.value = notice.value = ''
+  error.value = ''
+  notice.value = ''
+
   if (!reload && !form.value.name?.trim()) {
     error.value = '请填写会议名称。'
     return
@@ -32,6 +43,7 @@ async function submit(reload = false) {
     error.value = '请先加载会议资料。'
     return
   }
+
   busy.value = true
   emit('busy', true)
   try {
@@ -40,6 +52,7 @@ async function submit(reload = false) {
       ? await getConferenceDetails(props.conferenceId)
       : await updateConferenceDetails(props.conferenceId, data, etag.value)
     if (!result.etag) throw new Error('读取版本失败，请重新加载资料。')
+
     etag.value = result.etag
     form.value = Object.fromEntries(fields.map(([key]) => [key, result.data[key] || '']))
     conflict.value = false
@@ -62,19 +75,50 @@ onMounted(() => submit(true))
 
 <template>
   <form class="conference-editor" aria-label="编辑会议基本资料" :aria-busy="busy" @submit.prevent="submit()">
+    <!-- 标题与反馈提示 -->
     <h3>编辑会议基本资料</h3>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
+
+    <!-- 分组基本资料表单 -->
     <template v-if="etag">
-      <fieldset v-for="group in [{ title: '会议与征文', keys: ['name', 'introduction', 'call_for_papers', 'writing_requirements'] }, { title: '参会指引', keys: ['venue', 'accommodation_info', 'transport_info'] }]" :key="group.title" class="form-section"><legend>{{ group.title }}</legend><template v-for="[key, label] in fields.filter(([key]) => group.keys.includes(key))" :key="key">
-        <label :for="`conference-edit-${key}`">{{ label }}{{ ['name','introduction','call_for_papers','writing_requirements','venue'].includes(key) ? '（发布必填）' : '（选填）' }}</label>
-        <input v-if="key === 'name' || key === 'venue'" :id="`conference-edit-${key}`" v-model="form[key]" :required="key === 'name'" :disabled="busy" />
-        <textarea v-else :id="`conference-edit-${key}`" v-model="form[key]" :disabled="busy" rows="4"></textarea>
-      </template></fieldset>
+      <fieldset
+        v-for="group in [
+          { title: '会议与征文', keys: ['name', 'introduction', 'call_for_papers', 'writing_requirements'] },
+          { title: '参会指引', keys: ['venue', 'accommodation_info', 'transport_info'] }
+        ]"
+        :key="group.title"
+        class="form-section"
+      >
+        <legend>{{ group.title }}</legend>
+        <template v-for="[key, label] in fields.filter(([key]) => group.keys.includes(key))" :key="key">
+          <label :for="`conference-edit-${key}`">
+            {{ label }}{{ ['name','introduction','call_for_papers','writing_requirements','venue'].includes(key) ? '（发布必填）' : '（选填）' }}
+          </label>
+          <input
+            v-if="key === 'name' || key === 'venue'"
+            :id="`conference-edit-${key}`"
+            v-model="form[key]"
+            :required="key === 'name'"
+            :disabled="busy"
+          />
+          <textarea
+            v-else
+            :id="`conference-edit-${key}`"
+            v-model="form[key]"
+            :disabled="busy"
+            rows="4"
+          ></textarea>
+        </template>
+      </fieldset>
     </template>
+
+    <!-- 底部操作按钮 -->
     <div class="actions form-actions">
       <button v-if="etag" :disabled="busy || conflict">保存资料</button>
-      <button v-if="conflict || !etag" type="button" class="secondary" :disabled="busy" @click="submit(true)">加载最新资料</button>
+      <button v-if="conflict || !etag" type="button" class="secondary" :disabled="busy" @click="submit(true)">
+        加载最新资料
+      </button>
       <button type="button" class="secondary" :disabled="busy" @click="emit('close')">关闭编辑</button>
     </div>
   </form>

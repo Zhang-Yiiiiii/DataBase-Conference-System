@@ -35,12 +35,12 @@ def poll_deadlines(service: PaperLifecycleService, stop: Event, interval: float 
             try:
                 reviews.check_due()
             except Exception as error:
-                logger.error('初审发布检查失败，将在下一轮重试：%s',type(error).__name__)
+                logger.error('初审发布检查失败，将在下一轮重试：%s', type(error).__name__)
         if decisions is not None:
             try:
                 decisions.check_due()
             except Exception as error:
-                logger.error('结果发布检查失败，将在下一轮重试：%s',type(error).__name__)
+                logger.error('结果发布检查失败，将在下一轮重试：%s', type(error).__name__)
 
 
 @asynccontextmanager
@@ -48,7 +48,7 @@ async def paper_lifespan(app: FastAPI) -> AsyncIterator[None]:
     """随应用启动后台检查线程，关闭时等待当前检查结束。"""
     stop = Event()
     task = asyncio.create_task(asyncio.to_thread(poll_deadlines, app.state.paper_lifecycle_service, stop, 30,
-                                                app.state.task_open_service,app.state.review_publication_service,app.state.decision_service))
+                                                app.state.task_open_service, app.state.review_publication_service, app.state.decision_service))
     try:
         yield
     finally:

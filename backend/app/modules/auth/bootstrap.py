@@ -12,8 +12,8 @@ class PlatformBootstrap:
         """
         self.auth.register(email)
         with self.auth.database.transaction() as connection:
-            candidate = self.auth.repository.find_by_email(connection,email)
+            candidate = self.auth.repository.find_by_email(connection, email)
             assert candidate is not None
-            self.auth.repository.lock_user(connection,candidate['id'])
+            self.auth.repository.lock_user(connection, candidate['id'])
             with connection.cursor() as cursor:
-                cursor.execute('UPDATE users SET is_platform_admin=TRUE,updated_at=clock_timestamp() WHERE id=%s',(candidate['id'],))
+                cursor.execute('UPDATE users SET is_platform_admin=TRUE,updated_at=clock_timestamp() WHERE id=%s', (candidate['id'],))

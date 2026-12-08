@@ -128,7 +128,7 @@ class ExpertImportRow(BaseModel):
 
 class ExpertImportRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    kind: Literal['reviewer','guest'] = 'reviewer'
+    kind: Literal['reviewer', 'guest'] = 'reviewer'
     rows: list[ExpertImportRow] = Field(min_length=1, max_length=500)
 
 

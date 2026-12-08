@@ -11,11 +11,11 @@ class GuestCreate(ReviewerImportData):
 
 
 class TopicForm(BaseModel):
-    model_config = ConfigDict(extra='forbid',str_strip_whitespace=True)
-    name: str = Field(min_length=1,max_length=200)
-    description: str | None = Field(default=None,min_length=1,max_length=50000)
-    planned_talk_count: int = Field(default=0,ge=0,le=2147483647,strict=True)
-    is_published: bool = Field(default=False,strict=True)
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, min_length=1, max_length=50000)
+    planned_talk_count: int = Field(default=0, ge=0, le=2147483647, strict=True)
+    is_published: bool = Field(default=False, strict=True)
 
 
 class Topic(TopicForm):
@@ -26,14 +26,14 @@ class Topic(TopicForm):
 
 
 class TalkForm(BaseModel):
-    model_config = ConfigDict(extra='forbid',str_strip_whitespace=True)
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     topic_id: FileId
     speaker_id: FileId
-    title: str = Field(min_length=1,max_length=500)
-    description: str | None = Field(default=None,min_length=1,max_length=50000)
+    title: str = Field(min_length=1, max_length=500)
+    description: str | None = Field(default=None, min_length=1, max_length=50000)
     slides_file_id: FileId | None = None
-    slides_public: bool = Field(default=False,strict=True)
-    is_published: bool = Field(default=False,strict=True)
+    slides_public: bool = Field(default=False, strict=True)
+    is_published: bool = Field(default=False, strict=True)
 
     @model_validator(mode='after')
     def slides_required(self) -> Self:

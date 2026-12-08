@@ -18,7 +18,7 @@ def get_import_service(request: Request) -> ExpertImportService:
 
 
 @router.get('/import-template')
-def template(conference_id: int = Path(ge=1, le=9223372036854775807), kind: Literal['reviewer','guest'] = Query(default='reviewer'),
+def template(conference_id: int = Path(ge=1, le=9223372036854775807), kind: Literal['reviewer', 'guest'] = Query(default='reviewer'),
              user: SessionUser = Depends(get_current_user), service: ExpertImportService = Depends(get_import_service)) -> Response:
     """提供本会议管理员可下载的UTF-8 BOM模板，支持审稿人与嘉宾导入。"""
     service.require_admin(conference_id, user['id'])
@@ -29,7 +29,7 @@ def template(conference_id: int = Path(ge=1, le=9223372036854775807), kind: Lite
 @router.post('/import-preview', response_model=ExpertImportResult,
              dependencies=[Depends(require_upload_origin), Depends(require_csrf)])
 def preview(response: Response, conference_id: int = Path(ge=1, le=9223372036854775807),
-            file: UploadFile = File(), kind: Literal['reviewer','guest'] = Form(default='reviewer'),
+            file: UploadFile = File(), kind: Literal['reviewer', 'guest'] = Form(default='reviewer'),
             user: SessionUser = Depends(get_current_user), service: ExpertImportService = Depends(get_import_service)) -> ExpertImportResult:
     """先验证管理权限，再限量读取CSV并返回逐行预检结果。"""
     service.require_admin(conference_id, user['id'])

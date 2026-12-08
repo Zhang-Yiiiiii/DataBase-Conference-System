@@ -20,8 +20,8 @@ class NotificationService:
 
         expires_at为提醒邮件的投递有效期，过期不影响站内消息和评审任务。
         """
-        self.enqueue_notice(connection,f'task-open:{task_id}',notification_id,email,
-                            '学术会议系统：评审任务已开放',content,expires_at)
+        self.enqueue_notice(connection, f'task-open:{task_id}', notification_id, email,
+                            '学术会议系统：评审任务已开放', content, expires_at)
 
     def enqueue_notice(self, connection: DatabaseConnection, event_key: str, notification_id: int | None,
                        email: str, subject: str, content: str, expires_at: datetime) -> None:

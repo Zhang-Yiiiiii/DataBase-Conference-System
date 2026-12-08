@@ -154,7 +154,7 @@ class ConferenceRepository:
             cursor.execute("""
             INSERT INTO conferences(name, is_published)
             VALUES (%s, FALSE) RETURNING id
-            """,(data.name,))
+            """, (data.name,))
 
             row = cursor.fetchone()
             assert row is not None
@@ -187,5 +187,5 @@ class ConferenceRepository:
             SELECT 1 
             FROM conference_admins  
             WHERE conference_id = %s AND user_id = %s        
-            """,(conference_id, user_id))
+            """, (conference_id, user_id))
             return cursor.fetchone() is not None

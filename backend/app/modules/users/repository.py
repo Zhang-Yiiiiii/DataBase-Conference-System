@@ -25,7 +25,7 @@ class UserRepository:
         for_update：为 True 时锁定用户行，供版本检查和修改资料使用。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
-            sql ="""
+            sql = """
                 SELECT id, email, name, gender, education, professional_title,
                        phone, institution, department, postal_code, address,
                        homepage, biography, photo_file_id, updated_at

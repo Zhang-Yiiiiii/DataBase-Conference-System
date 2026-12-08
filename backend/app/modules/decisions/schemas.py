@@ -1,24 +1,33 @@
 from datetime import datetime
 from typing import Literal
-from pydantic import BaseModel,ConfigDict,Field
+
+from pydantic import BaseModel, ConfigDict, Field
+
 from app.modules.reviews.discussion_schemas import DiscussionPaper
 from app.modules.reviews.reassessment import ReassessmentForm
 
 
 class DecisionForm(BaseModel):
-    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
-    decision: Literal['accept','reject']
-    reason: str = Field(min_length=1,max_length=10000)
-    acknowledge_missing: bool = Field(default=False,strict=True)
+    """管理员确认或修改录用决定的请求表单。"""
+
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    decision: Literal['accept', 'reject']
+    reason: str = Field(min_length=1, max_length=10000)
+    # 存在缺失复评时，管理员必须显式勾选确认已知晓才能提交决定
+    acknowledge_missing: bool = Field(default=False, strict=True)
 
 
 class ExitForm(BaseModel):
-    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
-    reason: str = Field(min_length=1,max_length=500)
+    """管理员办理录用后退出的请求表单。"""
+
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    reason: str = Field(min_length=1, max_length=500)
 
 
 class DecisionRecord(BaseModel):
-    decision: Literal['accept','reject']
+    """数据库 paper_decisions 表中的录用决定记录。"""
+
+    decision: Literal['accept', 'reject']
     reason: str
     confirmed_at: datetime
     published_at: datetime | None
@@ -26,6 +35,8 @@ class DecisionRecord(BaseModel):
 
 
 class ReviewSummary(BaseModel):
+    """单条评审任务的初审与复评完成汇总（供管理员决策参考）。"""
+
     task_id: str
     anonymous_code: str
     initial_submitted: bool
@@ -34,6 +45,8 @@ class ReviewSummary(BaseModel):
 
 
 class DecisionContext(BaseModel):
+    """内部业务上下文：汇总论文、有效期限、已有决定与全部评审进度。"""
+
     paper: DiscussionPaper
     eligibility: str
     reassessment_due_at: datetime
@@ -46,6 +59,8 @@ class DecisionContext(BaseModel):
 
 
 class DecisionResponse(BaseModel):
+    """管理端录用决定页面返回数据（包含统计计数与按钮可用状态）。"""
+
     paper_id: str
     paper_number: str
     decision: DecisionRecord | None
@@ -64,6 +79,8 @@ class DecisionResponse(BaseModel):
 
 
 class AuthorDecision(BaseModel):
+    """作者端查看已发布录用结果的返回数据。"""
+
     paper_id: str
     decision: DecisionRecord
     final_due_at: datetime

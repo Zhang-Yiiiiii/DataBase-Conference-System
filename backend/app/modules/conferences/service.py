@@ -85,9 +85,9 @@ class ConferenceService:
             with connection.cursor() as cursor:
                 cursor.execute('''SELECT 1 FROM schedule_events WHERE conference_id=%s
                     AND (%s::timestamptz IS NULL OR %s::timestamptz IS NULL OR starts_at<%s OR ends_at>%s) LIMIT 1''',
-                    (conference_id,data.starts_at,data.ends_at,data.starts_at,data.ends_at))
+                    (conference_id, data.starts_at, data.ends_at, data.starts_at, data.ends_at))
                 if cursor.fetchone() is not None:
-                    raise BusinessError('SCHEDULE_OUT_OF_RANGE','已有日程超出新的会议时间，请先调整日程',409)
+                    raise BusinessError('SCHEDULE_OUT_OF_RANGE', '已有日程超出新的会议时间，请先调整日程', 409)
             # 若原正文截止已过但新截止延至未来，将有效论文资格重置为 pending 待重查
             now = self.database.now(connection)
             if (current.paper_due_at is not None and data.paper_due_at is not None
