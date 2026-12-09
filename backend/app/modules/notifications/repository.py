@@ -1,3 +1,5 @@
+"""提供站内消息与业务邮件的数据库查询及写入。"""
+
 from datetime import datetime
 import math
 from typing import Literal, cast
@@ -9,11 +11,16 @@ from app.modules.notifications.types import ClaimedEmail
 
 
 class EmailTaskRepository:
+    """访问站内消息与业务邮件所需的数据库记录。"""
     def resend_wait(self, connection: DatabaseConnection, user_id: int) -> int:
         """计算再次申请初始密码需要等待的秒数，0 表示可以申请。
 
-        connection：当前事务连接，调用前应已锁定 user_id 对应的用户行。
-        user_id：申请账号编号，统计中包含注册时生成的邮件。
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
         """
         with connection.cursor() as cursor:
             # 统计近一小时内初始密码邮件的次数以及最早、最近生成时间
@@ -45,7 +52,12 @@ class EmailTaskRepository:
         connection: DatabaseConnection,
         user_id: int,
     ) -> None:
-        """在当前 connection 中取消 user_id 的未完成初始密码邮件，并清除正文。"""
+        """取消指定账号未完成投递的初始密码邮件。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -71,11 +83,16 @@ class EmailTaskRepository:
         expires_at: datetime,
         notification_id: int | None = None,
     ) -> None:
-        """保存一条待发送邮件任务。
+        """保存待发送邮件的投递资料并返回任务编号。
 
-        connection：由业务服务管理的事务连接；event_key：标识业务事件的唯一字符串。
-        recipient：收件邮箱；subject：邮件主题；ciphertext：加密后的正文。
-        expires_at：正文有效期，过期后不再发送；notification_id：对应站内消息，可为空。
+        Args:
+            connection: 调用方当前的数据库连接。
+            event_key: 识别同一通知或邮件事件的唯一业务键。
+            recipient: 接收本次邮件的目标邮箱地址。
+            subject: 邮件标题。
+            ciphertext: 已加密并可由邮件进程解密的邮件正文。
+            expires_at: 会话、凭证或任务的有效期截止时间。
+            notification_id: 关联的站内消息编号，空值表示独立邮件。
         """
         with connection.cursor() as cursor:
             cursor.execute(
@@ -100,7 +117,11 @@ class EmailTaskRepository:
             )
 
     def recover(self, connection: DatabaseConnection) -> None:
-        """在当前 connection 中清理过期邮件，并安排中断任务的重试。"""
+        """清理失效邮件并安排异常中断的投递任务重试。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+        """
         with connection.cursor() as cursor:
             # 第一步：取消已过期任务并清除加密正文，避免敏感信息滞留
             cursor.execute(
@@ -154,9 +175,13 @@ class EmailTaskRepository:
             )
 
     def claim(self, connection: DatabaseConnection) -> ClaimedEmail | None:
-        """在当前 connection 中领取一条到期任务，取得五分钟处理期限。
+        """领取一条可投递的邮件任务并保留五分钟处理期。
 
-        返回包含尝试次数和处理期限的任务；没有可领取任务或被其他进程抢先领取时返回 None。
+        Args:
+            connection: 调用方当前的数据库连接。
+
+        Returns:
+            已为当前进程保留处理期限的邮件任务。没有到期任务时返回 None。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 优先挑选最早到期的一条候选任务
@@ -217,10 +242,15 @@ class EmailTaskRepository:
         task: ClaimedEmail,
         user_id: int,
     ) -> bool:
-        """发送前检查任务是否仍有效。
+        """发送邮件前确认领取的任务仍具备投递资格。
 
-        connection：当前事务连接；task：领取时取得的任务记录。
-        user_id：邮件对应的用户编号。返回任务是否仍属于本次领取且密码仍有效。
+        Args:
+            connection: 调用方当前的数据库连接。
+            task: 与本次操作有关的审稿任务资料。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
         """
         with connection.cursor() as cursor:
             cursor.execute(
@@ -261,7 +291,17 @@ class EmailTaskRepository:
         task_id: int,
         check_claim: bool = True,
     ) -> bool:
-        """投递前核对任务仍开放、收件人及领取期限，撤稿后的提醒取消发送。"""
+        """投递前核对任务仍开放、收件人及领取期限，撤稿后的提醒取消发送。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task: 与本次操作有关的审稿任务资料。
+            task_id: 目标审稿任务的编号。
+            check_claim: True 时校验当前领取者仍持有邮件任务的投递权。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -309,7 +349,17 @@ class EmailTaskRepository:
         paper_id: int,
         check_claim: bool = True,
     ) -> bool:
-        """投递前检查论文仍有效、回复窗口和收件人，过期提醒取消发送。"""
+        """投递前检查论文仍有效、回复窗口和收件人，过期提醒取消发送。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task: 与本次操作有关的审稿任务资料。
+            paper_id: 目标论文的编号。
+            check_claim: True 时校验当前领取者仍持有邮件任务的投递权。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 '''
@@ -364,7 +414,17 @@ class EmailTaskRepository:
         paper_id: int,
         check_claim: bool = True,
     ) -> bool:
-        """结果邮件仅发给提交人，核对已发布结果及本次领取权。"""
+        """结果邮件仅发给提交人，核对已发布结果及本次领取权。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task: 与本次操作有关的审稿任务资料。
+            paper_id: 目标论文的编号。
+            check_claim: True 时校验当前领取者仍持有邮件任务的投递权。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 '''
@@ -411,7 +471,17 @@ class EmailTaskRepository:
         check_id: int,
         check_claim: bool = True,
     ) -> bool:
-        """只发送仍待修改的本轮退回提醒，重交、退出或期限已过后取消旧邮件。"""
+        """只发送仍待修改的本轮退回提醒，重交、退出或期限已过后取消旧邮件。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task: 与本次操作有关的审稿任务资料。
+            check_id: 对应定稿退回记录的编号。
+            check_claim: True 时校验当前领取者仍持有邮件任务的投递权。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 '''
@@ -471,10 +541,15 @@ class EmailTaskRepository:
     ) -> bool:
         """记录本次发送结果，返回是否成功更新任务。
 
-        connection：当前事务连接；task：领取时的任务记录，用于核对处理权。
-        status：发送结果，其中 sent 表示 SMTP 服务器已接受邮件。
-        error：错误说明；retry_seconds：下次尝试前等待的秒数，None 表示不安排重试。
-        任务已被取消或处理期限已过时返回 False。
+        Args:
+            connection: 调用方当前的数据库连接。
+            task: 与本次操作有关的审稿任务资料。
+            status: 记录所处的业务状态。
+            error: 本次捕获、需要返回给调用方的异常或投递错误。
+            retry_seconds: 再次投递前需要等待的秒数。
+
+        Returns:
+            本次结果已写回且仍持有处理权时返回 True。
         """
         with connection.cursor() as cursor:
             # 次数和租约共同防止旧进程覆盖新领取者的结果
@@ -523,7 +598,17 @@ class EmailTaskRepository:
         user_id: int,
         token_hash: str,
     ) -> bool:
-        """发送重置邮件前确认令牌仍有效且任务仍由本次领取持有。"""
+        """发送重置邮件前确认令牌仍有效且任务仍由本次领取持有。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task: 与本次操作有关的审稿任务资料。
+            user_id: 目标用户账号的编号。
+            token_hash: 认证凭证的哈希值。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 '''

@@ -1,3 +1,5 @@
+"""提供文件管理的 HTTP 接口。"""
+
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Path, Request, UploadFile
@@ -9,23 +11,46 @@ from app.modules.auth.service import AuthService
 from app.modules.auth.types import SessionUser
 from app.modules.files.schemas import FileUploaded
 from app.modules.files.service import FileService
+from app.core.constants import MAX_BIGINT
 
 router = APIRouter(prefix="/api", tags=["文件"])
 
 
 def get_file_service(request: Request) -> FileService:
-    """取得当前应用的文件服务。"""
+    """获取供文件上传和访问接口使用的文件服务。
+
+    Args:
+        request: 当前 HTTP 请求。
+
+    Returns:
+        应用为当前业务接口配置的服务实例。
+    """
     return request.app.state.file_service
 
 
 def require_upload_origin(request: Request) -> None:
-    """检查上传请求来源，multipart类型由文件参数解析处理。"""
+    """校验提交文件的请求是否来自受信任的站点。
+
+    Args:
+        request: 当前 HTTP 请求。
+
+    Raises:
+        BusinessError: 请求来源不允许。
+    """
     if request.headers.get('origin') not in request.app.state.settings.allowed_origins:
         raise BusinessError("INVALID_ORIGIN", "请求来源不允许", 403)
 
 
 def get_optional_user(request: Request, service: AuthService = Depends(get_auth_service)) -> SessionUser | None:
-    """文件读取允许访客；有效会话用于私有权限，过期Cookie不阻止公开图片读取。"""
+    """读取文件访问请求中的可选登录身份。
+
+    Args:
+        request: 当前 HTTP 请求。
+        service: 路由使用的业务服务。
+
+    Returns:
+        已识别的会话用户。凭证失效或未提供时返回 None。
+    """
     token = request.cookies.get(COOKIE_NAME)
     if not token:
         return None
@@ -41,26 +66,42 @@ def get_optional_user(request: Request, service: AuthService = Depends(get_auth_
 @router.post('/manage/conferences/{conference_id}/files/logo', response_model=FileUploaded, status_code=201,
              dependencies=[Depends(require_upload_origin), Depends(require_csrf)])
 def upload_logo(
-    conference_id: int = Path(ge=1, le=9223372036854775807),
+    conference_id: int = Path(ge=1, le=MAX_BIGINT),
     file: UploadFile = File(),
     user: SessionUser = Depends(get_current_user),
     service: FileService = Depends(get_file_service),
 ) -> FileUploaded:
-    """接收multipart图片，conference_id限定会议权限，file为上传内容，user来自会话。"""
+    """会议管理员上传主办或协办单位的标志图片。
+
+    Args:
+        conference_id: 目标会议的编号。
+        file: 用户上传的原始文件。
+        user: 当前认证用户或用于本次操作的用户资料。
+        service: 路由使用的业务服务。
+
+    Returns:
+        已上传文件的编号、原始文件名、实际格式及大小。
+    """
     return service.upload_logo(conference_id, user['id'], file.filename, file.file)
 
 
 @router.api_route('/files/{file_id}/content', methods=['GET', 'HEAD'], response_class=FileResponse)
 def get_file_content(
-    file_id: int = Path(ge=1, le=9223372036854775807),
+    file_id: int = Path(ge=1, le=MAX_BIGINT),
     disposition: Literal['inline', 'attachment'] = 'inline',
     user: SessionUser | None = Depends(get_optional_user),
     service: FileService = Depends(get_file_service),
 ) -> FileResponse:
-    """权限检查后返回文件，GET、HEAD与Range读取共用检查。
+    """按访问权限提供公开或私有文件的预览与下载。
 
-    file_id来自路径；disposition控制预览或下载；user为空表示访客。
-    FileResponse处理文件流和区间请求，磁盘目录不对外开放。
+    Args:
+        file_id: 关联的上传文件编号。
+        disposition: 文件的呈现方式，区分预览与下载。
+        user: 当前认证用户或用于本次操作的用户资料。
+        service: 路由使用的业务服务。
+
+    Returns:
+        供界面展示的业务详情和当前可执行的操作。
     """
     record, path = service.get_content(file_id, user['id'] if user else None)
     media_types = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'pdf': 'application/pdf',
@@ -81,5 +122,14 @@ def upload_photo(
     user: SessionUser = Depends(get_current_user),
     service: FileService = Depends(get_file_service),
 ) -> FileUploaded:
-    """上传个人照片，用户编号取自会话，返回文件编号供保存个人资料时关联。"""
+    """用户上传可关联到本人资料页面的个人照片。
+
+    Args:
+        file: 用户上传的原始文件。
+        user: 当前认证用户或用于本次操作的用户资料。
+        service: 路由使用的业务服务。
+
+    Returns:
+        已上传文件的编号、原始文件名、实际格式及大小。
+    """
     return service.upload_image(user['id'], file.filename, file.file)

@@ -1,3 +1,5 @@
+"""提供会议门户的业务操作。"""
+
 from psycopg2.extensions import connection as DatabaseConnection
 
 from app.core.database import Database
@@ -12,7 +14,23 @@ from app.modules.portal.schemas import (
 
 
 class PortalService:
+    """处理会议门户的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        conferences: 供当前业务查询会议配置及管理身份的依赖。
+        files: 提供上传文件校验、访问和清理安排的业务服务。
+    """
     def __init__(self, database: Database, repository: PortalRepository, conferences: ConferenceService, files: FileService) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+            conferences: 供当前业务查询会议配置及管理身份的依赖。
+            files: 提供上传文件校验、访问和清理安排的业务服务。
+        """
         self.database = database
         self.repository = repository
         self.conferences = conferences
@@ -22,10 +40,21 @@ class PortalService:
         self, connection: DatabaseConnection, conference_id: int, user_id: int,
         expected_etag: str | None = None,
     ) -> ConferenceTimeline:
-        """检查会议权限并读取版本，写操作传expected_etag时锁定会议并比较版本。
+        """读取会议管理员有权限维护的会议资料和版本。
 
-        connection：当前事务；conference_id：目标会议；user_id：会话用户。
-        返回的会议记录供同一事务内的发布或单位修改使用。
+        传入 expected_etag 时用于写操作，调用方须沿用当前事务保存修改。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Returns:
+            管理员可维护的会议资料与当前编辑版本。
+
+        Raises:
+            BusinessError: 会议不存在、会议资料已被修改，请重新加载。
         """
         self.conferences.require_admin(connection, conference_id, user_id)
         current = self.conferences.conference_repository.get_timeline(connection, conference_id, for_update=expected_etag is not None)
@@ -36,7 +65,15 @@ class PortalService:
         return current
 
     def get_organizations(self, conference_id: int, user_id: int) -> OrganizationList:
-        """检查当前用户管理权限后返回单位列表及会议版本。"""
+        """检查当前用户管理权限后返回单位列表及会议版本。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            当前会议的主办与协办单位列表及其共享编辑版本。
+        """
         with self.database.transaction() as connection:
             current = self.load_managed(connection, conference_id, user_id)
             return OrganizationList(items=self.repository.list_organizations(connection, conference_id), updated_at=current.updated_at)
@@ -45,21 +82,22 @@ class PortalService:
         self, conference_id: int, user_id: int, data: OrganizationInput,
         expected_etag: str, organization_id: int | None = None,
     ) -> OrganizationList:
-        """在会议行锁内新增或修改组织单位，并同步处理 Logo 文件关联与旧图清理。
+        """会议管理员新增或修改会议的主办或协办单位。
+
+        organization_id 为空时新增，传入已有编号时更新。已发布会议至少保留一个主办单位，替换或移除标志时安排回收旧图片。
 
         Args:
             conference_id: 目标会议编号。
             user_id: 当前操作的会议管理员用户编号。
             data: 单位资料与可选 Logo 文件编号表单。
             expected_etag: 页面加载时取得的会议乐观锁版本。
-            organization_id: 修改已有单位时传入编号；新增时传 None。
+            organization_id: 为空时新增，传入已有单位编号时修改。
 
         Returns:
             更新后的完整单位列表及最新会议 updated_at 版本。
 
         Raises:
-            BusinessError: 无权限(403)、单位不存在(404)、版本冲突或文件占用(409)、
-                已发布会议移除最后一个主办单位(422)时抛出。
+            BusinessError: 该会议中不存在此单位。
         """
         with self.database.transaction() as connection:
             current = self.load_managed(connection, conference_id, user_id, expected_etag)
@@ -86,9 +124,21 @@ class PortalService:
             return self.finish_organization_change(connection, conference_id, current)
 
     def delete_organization(self, conference_id: int, user_id: int, organization_id: int, expected_etag: str) -> OrganizationList:
-        """删除本会议的单位展示，检查失败时事务回滚。
+        """会议管理员移除指定会议的主办或协办单位。
 
-        conference_id和organization_id共同限定范围，user_id为会话用户，expected_etag为旧版本。
+        公开会议须保留至少一个主办单位。被移除的图片安排延迟清理。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            organization_id: 目标主办或协办单位的编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+
+        Raises:
+            BusinessError: 该会议中不存在此单位。
         """
         with self.database.transaction() as connection:
             current = self.load_managed(connection, conference_id, user_id, expected_etag)
@@ -103,7 +153,18 @@ class PortalService:
     def finish_organization_change(self, connection: DatabaseConnection, conference_id: int, current: ConferenceTimeline) -> OrganizationList:
         """检查公开会议仍有主办单位，再更新版本并返回列表。
 
-        connection保持调用方事务，current为修改前锁定的会议记录。
+        connection 保持调用方事务，current 为修改前锁定的会议记录。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            current: 调用方读取的当前业务记录或修改前的状态。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+
+        Raises:
+            BusinessError: 已发布会议至少保留一个主办单位。
         """
         items = self.repository.list_organizations(connection, conference_id)
         if current.is_published and not any(item.organization_type == "host" for item in items):
@@ -114,7 +175,16 @@ class PortalService:
         return OrganizationList(items=items, updated_at=latest.updated_at)
 
     def publication_status(self, connection: DatabaseConnection, conference_id: int, current: ConferenceTimeline) -> PublicationStatus:
-        """整理发布前缺失项，current为本事务读取的会议，connection用于读取内容及单位。"""
+        """汇总指定会议当前发布状态和缺失的必填资料。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            current: 调用方读取的当前业务记录或修改前的状态。
+
+        Returns:
+            当前的门户发布状态以及发布前尚需补齐的资料。
+        """
         details = self.conferences.conference_repository.find_by_id(connection, conference_id)
         assert details is not None
         missing = [label for field, label in REQUIRED_CONFERENCE_CONTENT if not getattr(details, field)]
@@ -134,16 +204,32 @@ class PortalService:
                                  published_at=current.published_at, updated_at=current.updated_at, missing_fields=missing)
 
     def get_publication(self, conference_id: int, user_id: int) -> PublicationStatus:
-        """返回当前用户所管理会议的发布状态和待补充内容。"""
+        """返回当前用户所管理会议的发布状态和待补充内容。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            会议的当前发布状态及提交发布前仍缺失的资料。
+        """
         with self.database.transaction() as connection:
             current = self.load_managed(connection, conference_id, user_id)
             return self.publication_status(connection, conference_id, current)
 
     def set_publication(self, conference_id: int, user_id: int, is_published: bool, expected_etag: str) -> PublicationStatus:
-        """发布或下架会议，保留首次发布时间和已有业务记录。
+        """会议管理员发布或下架会议的公开门户。
 
-        is_published是目标状态，expected_etag是加载时版本；conference_id和user_id限定权限。
-        发布前检查完整内容及时间顺序，下架只修改公开状态。
+        发布前必须补齐必填资料与时间配置。首次发布时间与已有业务记录继续保留。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            is_published: 该条内容是否已对外发布。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Returns:
+            保存后的门户发布状态以及当前发布条件。
         """
         with self.database.transaction() as connection:
             current = self.load_managed(connection, conference_id, user_id, expected_etag)
@@ -160,7 +246,18 @@ class PortalService:
             return self.publication_status(connection, conference_id, current)
 
     def list_public(self, page: int, page_size: int) -> PublicConferenceList:
-        """返回已发布会议，page从1开始，page_size范围1～100。"""
+        """按页查询公开门户当前可展示的已发布会议。
+
+        Args:
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+
+        Raises:
+            BusinessError: 分页参数不合法。
+        """
         if page < 1 or not 1 <= page_size <= 100:
             raise BusinessError("INVALID_PAGINATION", "分页参数不合法", 422)
         with self.database.transaction() as connection:
@@ -169,7 +266,17 @@ class PortalService:
         return PublicConferenceList(items=items, total=total, page=page, page_size=page_size)
 
     def get_public(self, conference_id: int) -> PublicConference:
-        """访客读取公开会议资料，未发布与不存在统一返回404。"""
+        """访客读取公开会议资料，未发布与不存在统一返回 404。
+
+        Args:
+            conference_id: 目标会议的编号。
+
+        Returns:
+            访客可以查看的会议正文、阶段时间和组织单位。
+
+        Raises:
+            BusinessError: 会议不存在或尚未公开。
+        """
         with self.database.transaction() as connection:
             result = self.repository.get_public(connection, conference_id)
             if result is None:

@@ -1,3 +1,5 @@
+"""提供站内消息与业务邮件的后台邮件投递。"""
+
 import logging
 import re
 import smtplib
@@ -13,6 +15,14 @@ from app.modules.notifications.smtp import SmtpSender
 
 
 class EmailWorker:
+    """领取并投递业务邮件，记录投递结果和重试安排。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        sender: 邮件使用的发件人地址。
+        cipher: 加密或解密待投递邮件正文的对象。
+    """
     def __init__(
         self,
         database: Database,
@@ -20,16 +30,26 @@ class EmailWorker:
         sender: SmtpSender,
         key_file: Path,
     ) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+            sender: 邮件使用的发件人地址。
+            key_file: 保存邮件正文加密密钥的文件路径。
+        """
         self.database = database
         self.repository = repository
         self.sender = sender
         self.cipher = Fernet(key_file.read_bytes().strip())  # 启动时加载本地 Fernet 对称加密密钥
 
     def run_once(self) -> bool:
-        """恢复超时租约并领取处理一条到期邮件任务，记录投递结果或下次重试时间。
+        """处理一项到期邮件任务并记录本轮投递结果。
 
-        SMTP 实际发送在数据库事务之外执行，避免外部网络超时长期占用连接或行锁。
-        返回 True 表示本轮处理了一条任务；返回 False 表示队列当前为空。
+        返回 True 表示处理了任务，返回 False 表示当前没有到期任务。
+
+        Returns:
+            处理一项到期任务时返回 True，暂时无任务时返回 False。
         """
         # 1. 短事务：回收崩溃进程留下的过期租约与过期密文，并原子领取一条待发任务
         with self.database.transaction() as connection:
@@ -98,7 +118,7 @@ class EmailWorker:
         return True
 
     def run_forever(self) -> None:
-        """独立进程常驻循环：持续轮询邮件队列，每轮结束后休眠 5 秒。"""
+        """持续处理到期邮件并记录投递结果，直到进程停止。"""
         while True:
             try:
                 self.run_once()

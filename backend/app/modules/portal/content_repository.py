@@ -1,3 +1,5 @@
+"""定义公告、下载资料及委员会成员的数据库查询及写入。"""
+
 from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
 
@@ -12,12 +14,21 @@ from app.modules.portal.content_schemas import (
 
 
 class ContentRepository:
+    """访问会议门户所需的数据库记录。"""
     def announcements(
         self,
         connection: DatabaseConnection,
         conference_id: int,
     ) -> list[Announcement]:
-        """读取本会议资料，排序字段由仓储固定。"""
+        """读取本会议资料，排序字段由仓储固定。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 紧急公告优先，其余按最近更新时间和编号倒序排列
             cursor.execute(
@@ -51,7 +62,20 @@ class ContentRepository:
         form: AnnouncementForm,
         item_id: int | None,
     ) -> int:
-        """在调用方事务中新增或修改；item_id为空表示新增。"""
+        """保存指定会议的公告、有效期和所关联的附件。
+
+        item_id 为 None 时新增，传入编号时修改。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+            item_id: 所操作的业务记录编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         with connection.cursor() as cursor:
             if item_id is None:
                 # 新增公告；若直接发布则记录当前时间为首次发布时间
@@ -140,7 +164,13 @@ class ContentRepository:
         conference_id: int,
         item_id: int,
     ) -> None:
-        """删除本会议指定资料。"""
+        """删除指定会议对应的公告内容和附件引用。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            item_id: 所操作的业务记录编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -155,7 +185,15 @@ class ContentRepository:
         connection: DatabaseConnection,
         conference_id: int,
     ) -> list[Resource]:
-        """读取本会议资料，排序字段由仓储固定。"""
+        """读取本会议资料，排序字段由仓储固定。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 """
@@ -185,7 +223,20 @@ class ContentRepository:
         form: ResourceForm,
         item_id: int | None,
     ) -> int:
-        """在调用方事务中新增或修改；item_id为空表示新增。"""
+        """保存公开下载资料的介绍、展示顺序和文件引用。
+
+        item_id 为 None 时新增，传入编号时修改。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+            item_id: 所操作的业务记录编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         with connection.cursor() as cursor:
             if item_id is None:
                 # 新增公开资料；若同时发布则写入发布时间
@@ -262,7 +313,13 @@ class ContentRepository:
         conference_id: int,
         item_id: int,
     ) -> None:
-        """删除本会议指定资料。"""
+        """删除指定会议的下载资料记录及对应文件引用。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            item_id: 所操作的业务记录编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -277,7 +334,15 @@ class ContentRepository:
         connection: DatabaseConnection,
         conference_id: int,
     ) -> list[Member]:
-        """读取本会议资料，排序字段由仓储固定。"""
+        """读取本会议资料，排序字段由仓储固定。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 1. 查询本会议的成员基础资料
             cursor.execute(
@@ -320,7 +385,20 @@ class ContentRepository:
         form: MemberForm,
         item_id: int | None,
     ) -> int:
-        """在调用方事务中新增或修改；item_id为空表示新增。"""
+        """保存会议主席或委员会成员的资料及所任职务。
+
+        item_id 为 None 时新增，传入编号时修改。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+            item_id: 所操作的业务记录编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         with connection.cursor() as cursor:
             # 1. 新增或更新成员主表记录
             if item_id is None:
@@ -397,7 +475,13 @@ class ContentRepository:
         conference_id: int,
         item_id: int,
     ) -> None:
-        """删除本会议指定资料。"""
+        """删除指定会议门户中的成员资料及关联职务。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            item_id: 所操作的业务记录编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """

@@ -1,3 +1,5 @@
+"""提供会议管理的阶段与待办统计。"""
+
 from fastapi import APIRouter, Depends, Path, Request, Response
 from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
@@ -7,9 +9,21 @@ from app.modules.auth.dependencies import get_current_user
 from app.modules.auth.types import SessionUser
 from app.modules.papers.lifecycle import PaperLifecycleService
 from app.modules.schedule.service import ScheduleService
+from app.core.constants import MAX_BIGINT
 
 
 class ConferenceOverview(BaseModel):
+    """汇总会议的当前阶段、审稿缺额及待办事项。
+
+    Attributes:
+        phase: 会议当前所处的业务阶段。
+        paper_count: 会议当前纳入统计的论文数量。
+        assignment_shortage: 会议尚未满足计划的审稿任务缺额。
+        initial_reviews_pending: 尚待审稿人提交初审的任务数。
+        finals_pending: 等待管理员检查的定稿数量。
+        registration_count: 当前会议有效的参会报名数量。
+        mail_attention: 需要管理员核查或重试的邮件数量。
+    """
     phase: str = ''
     paper_count: int
     assignment_shortage: int
@@ -20,12 +34,21 @@ class ConferenceOverview(BaseModel):
 
 
 class OverviewRepository:
+    """访问会议管理所需的数据库记录。"""
     def counts(
         self,
         connection: DatabaseConnection,
         conference_id: int,
     ) -> ConferenceOverview:
-        """按当前有效论文统计缺额、待初审和待定稿检查，报名只计有效记录。"""
+        """按当前有效论文统计缺额、待初审和待定稿检查，报名只计有效记录。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            会议当前阶段及论文、评审、报名和邮件的待办统计。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 一次查询汇总各项待办计数，保证同一事务快照口径一致
             cursor.execute(
@@ -111,17 +134,38 @@ class OverviewRepository:
 
 
 class OverviewService:
+    """处理会议管理的业务操作。
+
+    Attributes:
+        schedule: 提供会议日程及活动冲突检查的服务。
+        papers: 本次业务操作涉及的论文资料或分配候选论文。
+        repository: 负责当前模块与数据库读写的业务仓储。
+    """
     def __init__(
         self,
         schedule: ScheduleService,
         papers: PaperLifecycleService,
     ) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            schedule: 提供会议日程及活动冲突检查的服务。
+            papers: 本次业务操作涉及的论文资料或分配候选论文。
+        """
         self.schedule = schedule
         self.papers = papers
         self.repository = OverviewRepository()
 
     def read(self, conference_id: int, user_id: int) -> ConferenceOverview:
-        """权限通过后读取阶段和待办数量；报名窗口独立于论文阶段。"""
+        """权限通过后读取阶段和待办数量；报名窗口独立于论文阶段。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            当前会议所处阶段、参会报名窗口和各类待办数量。
+        """
         with self.schedule.database.transaction() as connection:
             # 校验管理权限并锁定会议行，确保截稿检查与计数一致
             current = self.schedule.lock_conference(connection, conference_id, user_id)
@@ -161,10 +205,20 @@ router = APIRouter(prefix='/api/manage/conferences', tags=['会议概览'])
 def overview(
     request: Request,
     response: Response,
-    conference_id: int = Path(ge=1, le=9223372036854775807),
+    conference_id: int = Path(ge=1, le=MAX_BIGINT),
     user: SessionUser = Depends(get_current_user),
 ) -> ConferenceOverview:
-    """会议管理首页读取阶段和待办统计。"""
+    """会议管理首页读取阶段和待办统计。
+
+    Args:
+        request: 当前 HTTP 请求。
+        response: 当前 HTTP 响应，用于设置会话、版本和缓存控制。
+        conference_id: 目标会议的编号。
+        user: 当前认证用户或用于本次操作的用户资料。
+
+    Returns:
+        会议当前阶段及论文、评审、报名和邮件的待办统计。
+    """
     response.headers['Cache-Control'] = 'no-store'  # 禁止缓存实时待办计数
     service: OverviewService = request.app.state.overview_service
     return service.read(conference_id, user['id'])

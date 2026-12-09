@@ -1,3 +1,5 @@
+"""提供会议专题与报告的数据库查询及写入。"""
+
 from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
 
@@ -5,12 +7,21 @@ from app.modules.program.schemas import Guest, Talk, TalkForm, Topic, TopicForm
 
 
 class ProgramRepository:
+    """访问会议专题与报告所需的数据库记录。"""
     def topics(
         self,
         connection: DatabaseConnection,
         conference_id: int,
     ) -> list[Topic]:
-        """读取专题及实际报告数，实际数由关联报告计算。"""
+        """读取专题及实际报告数，实际数由关联报告计算。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 """
@@ -41,7 +52,17 @@ class ProgramRepository:
         form: TopicForm,
         topic_id: int | None,
     ) -> int:
-        """新增或修改专题，更新时间单调递增供版本检查。"""
+        """新增或修改专题，更新时间单调递增供版本检查。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            form: 本次新增或更新所使用的业务表单。
+            topic_id: 目标会议专题的编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         values = (
             form.name,
             form.description,
@@ -94,7 +115,15 @@ class ProgramRepository:
         connection: DatabaseConnection,
         conference_id: int,
     ) -> list[Talk]:
-        """报告名称、所属专题、嘉宾、讲稿及日程在同一查询中组装。"""
+        """报告名称、所属专题、嘉宾、讲稿及日程在同一查询中组装。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 关联专题、嘉宾、会议、讲稿文件与日程，同时计算对外公开可见性
             cursor.execute(
@@ -134,7 +163,17 @@ class ProgramRepository:
         form: TalkForm,
         talk_id: int | None,
     ) -> int:
-        """保存报告内容，时间地点仍由关联日程维护。"""
+        """保存报告内容，时间地点仍由关联日程维护。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            form: 本次新增或更新所使用的业务表单。
+            talk_id: 目标主题报告的编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         values = (
             int(form.topic_id),
             int(form.speaker_id),
@@ -196,7 +235,15 @@ class ProgramRepository:
         connection: DatabaseConnection,
         conference_id: int,
     ) -> list[Guest]:
-        """读取会议嘉宾身份及其账号资料，删除引用数由报告表计算。"""
+        """读取会议嘉宾身份及其账号资料，删除引用数由报告表计算。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 """
@@ -234,7 +281,13 @@ class ProgramRepository:
         conference_id: int,
         user_id: int,
     ) -> None:
-        """只增加会议嘉宾身份，不自动赋予审稿或管理权限。"""
+        """只增加会议嘉宾身份，不自动赋予审稿或管理权限。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -250,7 +303,13 @@ class ProgramRepository:
         conference_id: int,
         topic_id: int,
     ) -> None:
-        """删除无报告引用的专题，引用检查由服务完成。"""
+        """删除无报告引用的专题，引用检查由服务完成。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            topic_id: 目标会议专题的编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -266,7 +325,13 @@ class ProgramRepository:
         conference_id: int,
         talk_id: int,
     ) -> None:
-        """删除未排入日程的报告。"""
+        """删除指定会议中尚未排入活动日程的主题报告。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            talk_id: 目标主题报告的编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -282,7 +347,13 @@ class ProgramRepository:
         conference_id: int,
         user_id: int,
     ) -> None:
-        """移除无报告引用的嘉宾身份，保留用户账号。"""
+        """移除无报告引用的嘉宾身份，保留用户账号。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """

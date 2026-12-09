@@ -1,3 +1,5 @@
+"""定义论文例外期限与审稿补交的业务操作。"""
+
 import hashlib
 from datetime import datetime
 
@@ -15,18 +17,44 @@ from app.modules.reviews.deadline_schemas import (
 
 
 class PaperDeadlineService:
+    """处理论文评审的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+    """
     def __init__(self, database: Database, repository: PaperDeadlineRepository) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+        """
         self.database = database
         self.repository = repository
 
     @staticmethod
     def etag(state: PaperDeadlineState) -> str:
-        """把会议默认时间、例外覆盖值与各任务提交状态共同纳入 SHA-256 版本检查。"""
+        """生成覆盖会议默认和论文例外期限的编辑版本。
+
+        Args:
+            state: 用于本次判断的业务状态和关联资料。
+
+        Returns:
+            根据当前业务状态生成的编辑版本。
+        """
         return '"' + hashlib.sha256(state.model_dump_json().encode()).hexdigest() + '"'
 
     @staticmethod
     def response(state: PaperDeadlineState) -> PaperDeadlineResponse:
-        """计算前端权限标志：结果发布后锁定评审期限，但仍允许单独延长定稿截止。"""
+        """汇总论文期限及会议管理员目前可调整的项目。
+
+        Args:
+            state: 用于本次判断的业务状态和关联资料。
+
+        Returns:
+            论文阶段期限、各任务补交期限及管理员可编辑的范围。
+        """
         return PaperDeadlineResponse(
             **state.model_dump(),
             can_edit_review=not state.stopped and state.decision_published_at is None,  # 录用发布前可调评审期
@@ -35,13 +63,32 @@ class PaperDeadlineService:
 
     @staticmethod
     def require_state(state: PaperDeadlineState | None) -> PaperDeadlineState:
-        """隐藏无权访问或不存在的会议/论文，统一返回 404。"""
+        """隐藏无权访问或不存在的会议/论文，统一返回 404。
+
+        Args:
+            state: 用于本次判断的业务状态和关联资料。
+
+        Returns:
+            已确认可由当前管理员访问的论文期限快照。
+
+        Raises:
+            BusinessError: 论文不存在或无本会议管理权限。
+        """
         if state is None:
             raise BusinessError('PAPER_NOT_FOUND', '论文不存在或无本会议管理权限', 404)
         return state
 
     def read(self, conference_id: int, paper_id: int, user_id: int) -> tuple[PaperDeadlineResponse, str]:
-        """读取单篇论文的默认期限、例外覆盖值及各评审任务状态。"""
+        """读取单篇论文的默认期限、例外覆盖值及各评审任务状态。
+
+        Args:
+            conference_id: 目标会议的编号。
+            paper_id: 目标论文的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            二元组，依次为本次操作的业务结果及其编辑版本。
+        """
         with self.database.transaction() as connection:
             state = self.require_state(self.repository.load(connection, conference_id, paper_id, user_id))
             return self.response(state), self.etag(state)
@@ -55,7 +102,21 @@ class PaperDeadlineService:
         task_id: int | None,
         extension: datetime | None,
     ) -> None:
-        """校验单任务补交及论文后续例外期限的合法性，保障回复≥48小时、复评≥24小时。"""
+        """校验单篇论文例外期限与评审任务补交的时间顺序。
+
+        作者回复至少 48 小时，审稿人复评至少 24 小时。
+
+        Args:
+            state: 用于本次判断的业务状态和关联资料。
+            data: 此次请求中待校验并处理的业务表单。
+            effective: 应用默认值和例外配置后实际生效的评审期限。
+            now: 判定业务窗口所使用的当前时间。
+            task_id: 目标审稿任务的编号。
+            extension: 为单项审稿任务设置的补交截止时间。
+
+        Raises:
+            BusinessError: 论文已停止评审，不能修改期限、录用结果已发布，本轮评审期限已锁定、结果发布后定稿截止只能延长。
+        """
         # 1. 检查论文是否已停止评审；若录用结果已发布，则冻结评审期仅允许延长定稿截止
         if state.stopped:
             raise BusinessError('DEADLINES_LOCKED', '论文已停止评审，不能修改期限', 409)
@@ -114,7 +175,24 @@ class PaperDeadlineService:
         paper_id: int | None = None,
         task_id: int | None = None,
     ) -> tuple[PaperDeadlineResponse, str]:
-        """在同一事务内校验权限、乐观锁版本与时间链条后，保存任务补交或论文例外期限。"""
+        """会议管理员保存论文例外期限或审稿任务补交期限。
+
+        传入 paper_id 时调整论文后续期限，传入 task_id 时还需设置该任务的补交截止时间。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            data: 此次请求中待校验并处理的业务表单。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+            paper_id: 目标论文的编号。
+            task_id: 传入时设置此项任务的补交截止以及所属论文的例外期限。
+
+        Returns:
+            二元组，依次为本次操作的业务结果及其编辑版本。
+
+        Raises:
+            BusinessError: 论文或任务不存在、期限或评审状态已变化，请重新加载。
+        """
         with self.database.transaction() as connection:
             # 1. 若按任务补交进入，先通过 task_id 反查所属 paper_id
             if task_id is not None:

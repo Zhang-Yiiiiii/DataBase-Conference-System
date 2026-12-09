@@ -1,3 +1,5 @@
+"""组装会议系统的服务、路由和应用生命周期。"""
+
 import secrets
 
 from fastapi import FastAPI
@@ -112,8 +114,13 @@ from app.modules.notifications.task_open import TaskOpenRepository, TaskOpenServ
 def create_app(settings: Settings | None = None) -> FastAPI:
     """创建应用，组装业务服务并注册路由。
 
-    settings：应用配置；未传入时读取本地默认配置和环境变量。
     返回配置完成的 FastAPI 应用。
+
+    Args:
+        settings: 实例使用的配置，传入后应用按其设置初始化。
+
+    Returns:
+        本次应用启动与服务组装操作取得的 FastAPI 结果。
     """
     app = FastAPI(title="学术会议系统", version="0.1.0", lifespan=paper_lifespan)
     settings = settings or Settings.load()

@@ -1,3 +1,5 @@
+"""提供录用决定的数据库查询及写入。"""
+
 from datetime import datetime
 
 from psycopg2.extensions import connection as DatabaseConnection
@@ -9,10 +11,16 @@ from app.modules.reviews.reassessment import ReassessmentForm
 
 
 class DecisionRepository:
+    """访问录用决定所需的数据库记录。"""
     def load(self, connection: DatabaseConnection, paper: DiscussionPaper) -> DecisionContext:
-        """读取论文的有效期限、已有决定及各评审任务的初审/复评进度。
+        """查询论文的有效期限、录用决定和各任务的复评进度。
 
-        调用前外层事务已按固定顺序锁定会议和论文。
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper: 本次处理的论文及其业务状态。
+
+        Returns:
+            论文的评审数据、有效期限、已记录决定和复评进度。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 1. 读取论文资格、退出状态与三个有效截止时间（优先取论文例外延期，否则沿用会议默认时间）
@@ -88,7 +96,16 @@ class DecisionRepository:
         now: datetime,
         exists: bool,
     ) -> None:
-        """保存或修改人工录用决定（修改仅作用于尚未发布的决定）。"""
+        """保存或修改人工录用决定（修改仅作用于尚未发布的决定）。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+            now: 判定业务窗口所使用的当前时间。
+            exists: 是否已存在匹配的业务记录。
+        """
         with connection.cursor() as cursor:
             if exists:
                 # 使用 GREATEST 保证即使同微秒内连续修改，updated_at 仍严格递增
@@ -114,7 +131,14 @@ class DecisionRepository:
                 )
 
     def due_papers(self, connection: DatabaseConnection) -> list[int]:
-        """扫描已到结果发布时间、但尚未发布决定的有效论文（供后台定时任务调用）。"""
+        """扫描已到结果发布时间、但尚未发布决定的有效论文（供后台定时任务调用）。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 '''
@@ -134,7 +158,13 @@ class DecisionRepository:
             return [row[0] for row in cursor.fetchall()]
 
     def publish(self, connection: DatabaseConnection, paper_id: int, now: datetime) -> None:
-        """写入结果发布时间，仅在尚未发布时生效，不覆盖人工决定内容。"""
+        """写入结果发布时间，仅在尚未发布时生效，不覆盖人工决定内容。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            now: 判定业务窗口所使用的当前时间。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 'UPDATE paper_decisions SET published_at = GREATEST(%s, confirmed_at) WHERE paper_id = %s AND published_at IS NULL',
@@ -142,7 +172,15 @@ class DecisionRepository:
             )
 
     def notify_author(self, connection: DatabaseConnection, state: DecisionContext) -> int:
-        """首次发布结果时向投稿人创建站内消息，使用唯一 event_key 防止重复发送。"""
+        """向论文提交者写入首次发布录用决定的站内通知。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            state: 用于本次判断的业务状态和关联资料。
+
+        Returns:
+            所创建记录的内部编号。
+        """
         assert state.record is not None
         label = '录用' if state.record.decision == 'accept' else '未录用'
 
@@ -175,7 +213,15 @@ class DecisionRepository:
         reason: str,
         now: datetime,
     ) -> None:
-        """记录录用后退出状态与原因，保留原有决定和评审历史供审计。"""
+        """记录录用后退出状态与原因，保留原有决定和评审历史供审计。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            user_id: 目标用户账号的编号。
+            reason: 产生当前业务状态或执行操作的具体原因。
+            now: 判定业务窗口所使用的当前时间。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """

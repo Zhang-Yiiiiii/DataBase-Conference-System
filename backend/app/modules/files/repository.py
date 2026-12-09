@@ -1,3 +1,5 @@
+"""提供文件管理的数据库查询及写入。"""
+
 from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
 
@@ -5,13 +7,23 @@ from app.modules.files.schemas import FileRecord
 
 
 class FileRepository:
+    """访问文件管理所需的数据库记录。"""
     def can_read_photo(
         self,
         connection: DatabaseConnection,
         file_id: int,
         user_id: int | None,
     ) -> bool:
-        """本人及所属会议管理员可查看专家照片，公开展示仍由报告发布条件控制。"""
+        """本人及所属会议管理员可查看专家照片，公开展示仍由报告发布条件控制。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -56,8 +68,16 @@ class FileRepository:
     ) -> int:
         """保存上传记录并设为一天后可清理，返回编号。
 
-        connection为当前事务，name为原文件名，key为随机存储标识，size为实际字节数。
-        user_id记录上传者，正式关联时取消清理时间。
+        Args:
+            connection: 调用方当前的数据库连接。
+            name: 展示在页面上的名称。
+            key: 服务器生成的文件内部存储标识。
+            file_type: 经过校验的实际文件类型。
+            size: 上传文件的实际长度，以字节为单位。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            所创建记录的内部编号。
         """
         with connection.cursor() as cursor:
             cursor.execute(
@@ -85,7 +105,18 @@ class FileRepository:
         file_id: int,
         for_update: bool = False,
     ) -> FileRecord | None:
-        """读取文件记录；关联和清理时用for_update锁定同一文件行。"""
+        """查询指定上传文件的归属、存储位置和清理状态。
+
+        for_update 为 True 时供关联文件或清理任务在当前事务内独占修改记录。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+            for_update: True 时保留该记录的写锁至当前事务结束。
+
+        Returns:
+            文件的上传归属、磁盘定位标识和清理信息。文件不存在时返回 None。
+        """
         query = """
             SELECT id,
                    original_name,
@@ -118,11 +149,18 @@ class FileRepository:
     ) -> bool:
         """检查所有已有业务表的文件引用。
 
-        exclude_organization_id用于单位保持原Logo时排除自身，其他引用仍算占用。
-        exclude_paper_id用于修改论文时排除本论文正文及原稿附件引用。
-        exclude_final_id用于重新提交定稿，原送审稿引用仍算占用。
-        exclude_talk_id、exclude_announcement_id、exclude_resource_id排除当前讲稿、公告或资料自身。
-        SQL中的表名与字段固定，file_id始终通过参数绑定。
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+            exclude_organization_id: 更换会标时需要排除的单位旧引用。
+            exclude_paper_id: 修改原稿时需要排除的原稿旧引用。
+            exclude_final_id: 更新定稿时需要排除的现有定稿引用。
+            exclude_talk_id: 更换讲稿时需要排除的报告旧引用。
+            exclude_announcement_id: 更新公告时需要排除的现有公告引用。
+            exclude_resource_id: 更换会议资料时需要排除的旧资料引用。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
         """
         with connection.cursor() as cursor:
             cursor.execute(
@@ -192,7 +230,16 @@ class FileRepository:
         file_id: int,
         user_id: int | None,
     ) -> bool:
-        """讲稿按会议管理身份或完整公开条件读取，公开报告中的嘉宾照片供访客展示。"""
+        """讲稿按会议管理身份或完整公开条件读取，公开报告中的嘉宾照片供访客展示。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -236,7 +283,16 @@ class FileRepository:
         file_id: int,
         user_id: int | None,
     ) -> bool:
-        """定稿文件仅向提交人和所属会议管理员开放，审稿身份不授予定稿权限。"""
+        """定稿文件仅向提交人和所属会议管理员开放，审稿身份不授予定稿权限。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -276,7 +332,13 @@ class FileRepository:
     ) -> bool:
         """原稿仅向提交人、所属会议管理员及已发布且开始评审的任务审稿人开放。
 
-        撤稿或退出停止审稿人访问，提交人和会议管理员仍可读取；会议公开不公开论文。
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
         """
         with connection.cursor() as cursor:
             cursor.execute(
@@ -329,7 +391,13 @@ class FileRepository:
     ) -> bool:
         """检查是否以审稿身份读取论文文件，提交人和会议管理员保留原文件名。
 
-        调用前已完成文件权限检查，通用下载入口也隐藏可能包含作者姓名的原文件名。
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
         """
         with connection.cursor() as cursor:
             cursor.execute(
@@ -364,7 +432,16 @@ class FileRepository:
         file_id: int,
         user_id: int | None,
     ) -> bool:
-        """公开会议Logo允许访客读；未公开会议仅允许所属会议管理员读。"""
+        """检查访客或会议管理员是否可以读取单位标志。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -388,7 +465,12 @@ class FileRepository:
             return cursor.fetchone() is not None
 
     def keep(self, connection: DatabaseConnection, file_id: int) -> None:
-        """文件关联成功后取消清理计划。"""
+        """保留已被业务记录引用的文件并取消清理计划。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -402,7 +484,12 @@ class FileRepository:
             )
 
     def schedule_cleanup(self, connection: DatabaseConnection, file_id: int) -> None:
-        """文件解除关联后延迟一天清理，清理时仍需再次检查引用。"""
+        """文件解除关联后延迟一天清理，清理时仍需再次检查引用。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -414,7 +501,15 @@ class FileRepository:
             )
 
     def expired_ids(self, connection: DatabaseConnection, limit: int) -> list[int]:
-        """返回到期候选编号，limit限制单次清理数量。"""
+        """查询到达预定清理时间的文件编号供后台处理。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            limit: 最多返回或处理的记录数。
+
+        Returns:
+            已过清理等待时间的文件编号，供实际删除前重新核验。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -429,7 +524,12 @@ class FileRepository:
             return [int(row[0]) for row in cursor.fetchall()]
 
     def delete(self, connection: DatabaseConnection, file_id: int) -> None:
-        """物理文件删除成功后移除元数据，外键继续保护业务引用。"""
+        """物理文件删除成功后移除元数据，外键继续保护业务引用。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -444,7 +544,12 @@ class FileRepository:
         connection: DatabaseConnection,
         file_id: int,
     ) -> None:
-        """清理失败记录次数并延迟重试，避免把本机路径写入错误信息。"""
+        """清理失败记录次数并延迟重试，避免把本机路径写入错误信息。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -463,7 +568,16 @@ class FileRepository:
         file_id: int,
         user_id: int | None,
     ) -> bool:
-        """资料按发布状态开放，公告在开始生效后开放PDF并保留历史访问。"""
+        """判断公开资料和已生效公告的附件能否访问。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """

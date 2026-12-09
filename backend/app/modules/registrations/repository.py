@@ -1,3 +1,5 @@
+"""提供参会报名的数据库查询及写入。"""
+
 from datetime import datetime
 from uuid import uuid4
 
@@ -35,13 +37,23 @@ JOIN conferences c ON c.id = r.conference_id
 
 
 class RegistrationRepository:
+    """访问参会报名所需的数据库记录。"""
     def find(
         self,
         connection: DatabaseConnection,
         conference_id: int,
         user_id: int,
     ) -> RegistrationRecord | None:
-        """按会议与账号读取唯一报名记录。"""
+        """按会议与账号读取唯一报名记录。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            用户在该会议的报名记录。尚未报名时返回 None。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 SELECT_RECORD + ' WHERE r.conference_id = %s AND r.user_id = %s',
@@ -62,8 +74,14 @@ class RegistrationRepository:
     ) -> None:
         """保存报名快照，恢复报名复用原主键及首次登记时间。
 
-        current是会议锁下读取的原记录；status由本人操作或管理员表单确定。
-        同一事务内仅首次激活或取消后恢复产生报名确认消息。
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+            status: 记录所处的业务状态。
+            now: 判定业务窗口所使用的当前时间。
+            current: 调用方读取的当前业务记录或修改前的状态。
         """
         values = (
             form.name,
@@ -169,7 +187,19 @@ class RegistrationRepository:
         page: int,
         page_size: int,
     ) -> RegistrationPage:
-        """复用相同条件统计与分页；conference_id用于管理名单，user_id用于本人列表。"""
+        """分页查询指定用户或指定会议的参会报名记录。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            status: 记录所处的业务状态。
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+        """
         where = ' WHERE (%s = 0 OR r.conference_id = %s) AND (%s = 0 OR r.user_id = %s)'
         scope = (conference_id or 0, conference_id or 0, user_id or 0, user_id or 0)
 

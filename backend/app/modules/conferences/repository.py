@@ -1,3 +1,5 @@
+"""提供会议管理的数据库查询及写入。"""
+
 from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
 from app.modules.conferences.schemas import ConferenceCreate, ConferenceListItem, ConferenceUpdate, ConferenceDetail
@@ -5,8 +7,17 @@ from app.modules.conferences.schemas import ConferenceTimeline, ConferenceTimeli
 
 class ConferenceRepository:
 
+    """访问会议管理所需的数据库记录。"""
     def has_published_assignments(self, connection: DatabaseConnection, conference_id: int) -> bool:
-        """检查会议是否发布过分配方案或评审任务，connection为当前事务连接。"""
+        """检查会议是否已经发布评审方案或审稿任务。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute("""
                 SELECT 1 FROM review_assignment_plans
@@ -21,8 +32,9 @@ class ConferenceRepository:
     def reset_submission_eligibility(self, connection: DatabaseConnection, conference_id: int) -> None:
         """正文重新开放后，将有效论文的送审资格改为待检查。
 
-        connection：与时间调整共用的事务；conference_id：重新开放的会议。
-        保留论文内容及撤稿等事实，新的正文截止后由投稿模块重新检查资格。
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
         """
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -35,10 +47,17 @@ class ConferenceRepository:
     def get_timeline(
         self, connection: DatabaseConnection, conference_id: int, for_update: bool = False,
     ) -> ConferenceTimeline | None:
-        """读取会议时间配置，不存在时返回None。
+        """查询指定会议的投稿、评审及活动时间配置。
 
-        connection：当前事务连接；conference_id：会议编号。
-        for_update：保存前锁定会议行，供服务层检查版本及发布状态。
+        for_update 为 True 时供调用方在当前事务内修改时间配置。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            for_update: True 时保留该记录的写锁至当前事务结束。
+
+        Returns:
+            该会议的投稿、评审、活动和报名时间配置。未找到时返回 None。
         """
         query = """
             SELECT id, name, is_published, published_at, updated_at,
@@ -62,7 +81,10 @@ class ConferenceRepository:
     ) -> None:
         """保存完整时间配置及新版本，保留会议其他字段。
 
-        connection：服务层事务连接；conference_id：会议编号；data：校验后的时间表单。
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            data: 此次请求中待校验并处理的业务表单。
         """
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -82,10 +104,17 @@ class ConferenceRepository:
     def find_by_id(
         self, connection: DatabaseConnection, conference_id: int, for_update: bool = False,
     ) -> ConferenceDetail | None:
-        """读取会议基本资料，不存在时返回None。
+        """根据会议编号查询会议资料及当前的发布状态。
 
-        connection：服务层事务连接；conference_id：会议编号。
-        for_update：修改时锁住会议记录，供服务层在锁内比较版本。
+        for_update 为 True 时保留会议记录的写锁至事务结束。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            for_update: True 时保留该记录的写锁至当前事务结束。
+
+        Returns:
+            指定会议已保存的基本资料及发布状态。未找到时返回 None。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             query = """
@@ -104,7 +133,10 @@ class ConferenceRepository:
     def update_details(self, connection: DatabaseConnection, conference_id: int, data: ConferenceUpdate) -> None:
         """更新基本资料及版本，事务由调用方提交。
 
-        conference_id：会议编号；data：已校验的编辑表单；connection：当前事务连接。
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            data: 此次请求中待校验并处理的业务表单。
         """
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -120,8 +152,14 @@ class ConferenceRepository:
     ) -> list[ConferenceListItem]:
         """分页查询用户负责的会议，包含未发布会议。
 
-        connection：服务层的事务连接；user_id：当前登录用户编号。
-        limit：本页数量；offset：跳过的数量。按编号倒序返回，未匹配时返回空列表。
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+            limit: 最多返回或处理的记录数。
+            offset: 分页查询时跳过的记录数。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute("""
@@ -137,7 +175,15 @@ class ConferenceRepository:
                     for row in cursor.fetchall()]
 
     def count_managed(self, connection: DatabaseConnection, user_id: int) -> int:
-        """统计user_id负责的会议总数，connection由服务层传入。"""
+        """统计指定用户当前负责管理的全部会议数量。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         with connection.cursor() as cursor:
             cursor.execute("SELECT COUNT(*) FROM conference_admins WHERE user_id = %s", (user_id,))
             row = cursor.fetchone()
@@ -147,8 +193,12 @@ class ConferenceRepository:
     def create(self, connection: DatabaseConnection, data: ConferenceCreate) -> int:
         """创建未发布的会议，返回数据库生成的会议编号。
 
-        connection：服务层传入的事务连接，由服务层统一提交或回滚。
-        data：创建会议的请求模型，这一步使用其中的会议名称。
+        Args:
+            connection: 调用方当前的数据库连接。
+            data: 此次请求中待校验并处理的业务表单。
+
+        Returns:
+            所创建记录的内部编号。
         """
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -163,9 +213,13 @@ class ConferenceRepository:
     def add_admin(self, connection: DatabaseConnection, conference_id: int, admin_id: int) -> int:
         """为会议添加一位管理员，成功时返回插入行数 1。
 
-        connection：与创建会议共用的事务连接。
-        conference_id：会议编号；admin_id：要添加的管理员用户编号。
-        返回的数量表示当前事务内已插入的记录数，最终保存由服务层提交事务。
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            admin_id: 当前执行会议管理操作的管理员账号编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
         """
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -176,11 +230,15 @@ class ConferenceRepository:
         return cursor.rowcount
 
     def is_admin(self, connection: DatabaseConnection, conference_id: int, user_id: int) -> bool:
-        """
-        检查用户是否是某一个会议的管理员
-        conference_id：会议编号
-        user_id：用户编号
-        返回bool类型
+        """判断指定用户是否具有目标会议的管理身份。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
         """
         with connection.cursor() as cursor:
             cursor.execute("""

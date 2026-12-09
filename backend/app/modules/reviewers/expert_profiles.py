@@ -21,10 +21,23 @@ from app.modules.papers.schemas import FileId
 from app.modules.users.repository import UserRepository
 from app.modules.users.schemas import ProfileResponse
 from app.modules.users.service import ProfileService
+from app.core.constants import MAX_BIGINT
 
 
 class ExpertPersonalForm(BaseModel):
-    """专家基本资料；邮箱、密码和评审容量由各自业务入口管理。"""
+    """专家基本资料；邮箱、密码和评审容量由各自业务入口管理。
+
+    Attributes:
+        name: 展示在页面上的名称。
+        gender: 用户资料中填写的性别选项。
+        institution: 账号或论文署名使用的工作单位。
+        department: 工作单位下的二级单位或部门。
+        address: 用于通信的联系地址。
+        postal_code: 用于通信或署名单位的邮政编码。
+        homepage: 账号本人填写的个人主页链接。
+        biography: 会议成员或专家的简要介绍。
+        photo_file_id: 用户或专家照片对应的文件编号。
+    """
 
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
 
@@ -48,11 +61,19 @@ class ExpertPersonalForm(BaseModel):
     )
     @classmethod
     def empty_to_none(cls, value: str | None) -> str | None:
-        """可选文本留空时统一保存为空值。"""
+        """可选文本留空时统一保存为空值。
+
+        Args:
+            value: 待校验或清洗的输入值。
+
+        Returns:
+            满足条件的业务记录或处理结果，无法取得时返回 None。
+        """
         return value or None
 
 
 class ExpertPersonalRepository:
+    """访问会议专家管理所需的数据库记录。"""
     def can_manage(
         self,
         connection: DatabaseConnection,
@@ -60,7 +81,17 @@ class ExpertPersonalRepository:
         admin_id: int,
         expert_id: int,
     ) -> bool:
-        """只有本会议管理员可以维护本会议嘉宾或审稿人，普通用户不在此范围。"""
+        """只有本会议管理员可以维护本会议嘉宾或审稿人，普通用户不在此范围。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            admin_id: 当前执行会议管理操作的管理员账号编号。
+            expert_id: 待查询或更新资料的专家账号编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -93,7 +124,13 @@ class ExpertPersonalRepository:
         expert_id: int,
         form: ExpertPersonalForm,
     ) -> None:
-        """只更新专家表单字段，保留账号凭据及未在此表单编辑的其他个人资料。"""
+        """只更新专家表单字段，保留账号凭据及未在此表单编辑的其他个人资料。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            expert_id: 待查询或更新资料的专家账号编号。
+            form: 本次新增或更新所使用的业务表单。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -126,7 +163,21 @@ class ExpertPersonalRepository:
 
 
 class ExpertPersonalService:
+    """处理会议专家管理的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        files: 提供上传文件校验、访问和清理安排的业务服务。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        users: 查询用户账号和个人资料的数据仓储。
+    """
     def __init__(self, database: Database, files: FileService) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            files: 提供上传文件校验、访问和清理安排的业务服务。
+        """
         self.database = database
         self.files = files
         self.repository = ExpertPersonalRepository()
@@ -139,7 +190,17 @@ class ExpertPersonalService:
         admin_id: int,
         expert_id: int,
     ) -> None:
-        """先锁会议再检查身份，避免移除专家身份与保存资料同时发生。"""
+        """校验管理员是否有权限维护本会议专家的个人资料。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            admin_id: 当前执行会议管理操作的管理员账号编号。
+            expert_id: 待查询或更新资料的专家账号编号。
+
+        Raises:
+            BusinessError: 专家不存在或无管理权限。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 'SELECT id FROM conferences WHERE id = %s FOR UPDATE',
@@ -157,9 +218,9 @@ class ExpertPersonalService:
         form: ExpertPersonalForm | None = None,
         expected_etag: str | None = None,
     ) -> ProfileResponse:
-        """读取或保存本会议专家（嘉宾/审稿人）的共享个人资料及照片关联。
+        """会议管理员查看或修改本会议专家的共享资料。
 
-        写入时按先会议后用户顺序加锁并比对共享资料版本，旧照片安排延迟清理。
+        form 为 None 时仅读取。传入 form 时须提供资料版本，替换照片后安排回收旧图。
 
         Args:
             conference_id: 目标会议编号。
@@ -172,7 +233,7 @@ class ExpertPersonalService:
             专家最新共享资料 ProfileResponse。
 
         Raises:
-            BusinessError: 非本会议专家或无管理权限(404)、版本冲突或照片被占用(409)时抛出。
+            BusinessError: 专家资料已变化，请重新加载后修改。
         """
         with self.database.transaction() as connection:
             # 1. 锁定会议并校验管理员及专家身份
@@ -233,7 +294,14 @@ router = APIRouter(
 
 
 def get_service(request: Request) -> ExpertPersonalService:
-    """复用应用中的数据库和文件服务。"""
+    """复用应用中的数据库和文件服务。
+
+    Args:
+        request: 当前 HTTP 请求。
+
+    Returns:
+        应用为当前业务接口配置的服务实例。
+    """
     files: FileService = request.app.state.file_service
     return ExpertPersonalService(files.database, files)
 
@@ -241,12 +309,23 @@ def get_service(request: Request) -> ExpertPersonalService:
 @router.get('/{expert_id}', response_model=ProfileResponse)
 def get_profile(
     response: Response,
-    conference_id: int = Path(ge=1, le=9223372036854775807),
-    expert_id: int = Path(ge=1, le=9223372036854775807),
+    conference_id: int = Path(ge=1, le=MAX_BIGINT),
+    expert_id: int = Path(ge=1, le=MAX_BIGINT),
     user: SessionUser = Depends(get_current_user),
     service: ExpertPersonalService = Depends(get_service),
 ) -> ProfileResponse:
-    """读取本会议专家资料，返回供保存时比对的版本。"""
+    """读取本会议专家资料，返回供保存时比对的版本。
+
+    Args:
+        response: 当前 HTTP 响应，用于设置会话、版本和缓存控制。
+        conference_id: 目标会议的编号。
+        expert_id: 待查询或更新资料的专家账号编号。
+        user: 当前认证用户或用于本次操作的用户资料。
+        service: 路由使用的业务服务。
+
+    Returns:
+        供界面展示的业务详情和当前可执行的操作。
+    """
     result = service.process(conference_id, user['id'], expert_id)
     response.headers['ETag'] = f'"{result.updated_at.isoformat()}"'
     response.headers['Cache-Control'] = 'no-store'
@@ -261,13 +340,26 @@ def get_profile(
 def save_profile(
     data: ExpertPersonalForm,
     response: Response,
-    conference_id: int = Path(ge=1, le=9223372036854775807),
-    expert_id: int = Path(ge=1, le=9223372036854775807),
+    conference_id: int = Path(ge=1, le=MAX_BIGINT),
+    expert_id: int = Path(ge=1, le=MAX_BIGINT),
     expected_etag: str = Header(alias='If-Match'),
     user: SessionUser = Depends(get_current_user),
     service: ExpertPersonalService = Depends(get_service),
 ) -> ProfileResponse:
-    """管理员保存专家基本资料，If-Match使用读取时的个人资料版本。"""
+    """管理员保存专家基本资料，If-Match 使用读取时的个人资料版本。
+
+    Args:
+        data: 此次请求中待校验并处理的业务表单。
+        response: 当前 HTTP 响应，用于设置会话、版本和缓存控制。
+        conference_id: 目标会议的编号。
+        expert_id: 待查询或更新资料的专家账号编号。
+        expected_etag: 调用方上次读取记录时得到的编辑版本。
+        user: 当前认证用户或用于本次操作的用户资料。
+        service: 路由使用的业务服务。
+
+    Returns:
+        供界面展示的业务详情和当前可执行的操作。
+    """
     result = service.process(conference_id, user['id'], expert_id, data, expected_etag)
     response.headers['ETag'] = f'"{result.updated_at.isoformat()}"'
     response.headers['Cache-Control'] = 'no-store'
@@ -281,13 +373,24 @@ def save_profile(
     dependencies=[Depends(require_upload_origin), Depends(require_csrf)],
 )
 def upload_photo(
-    conference_id: int = Path(ge=1, le=9223372036854775807),
-    expert_id: int = Path(ge=1, le=9223372036854775807),
+    conference_id: int = Path(ge=1, le=MAX_BIGINT),
+    expert_id: int = Path(ge=1, le=MAX_BIGINT),
     file: UploadFile = File(),
     user: SessionUser = Depends(get_current_user),
     service: ExpertPersonalService = Depends(get_service),
 ) -> FileUploaded:
-    """检查会议及专家身份后上传照片；保存表单时再次校验权限并关联。"""
+    """检查会议及专家身份后上传照片；保存表单时再次校验权限并关联。
+
+    Args:
+        conference_id: 目标会议的编号。
+        expert_id: 待查询或更新资料的专家账号编号。
+        file: 用户上传的原始文件。
+        user: 当前认证用户或用于本次操作的用户资料。
+        service: 路由使用的业务服务。
+
+    Returns:
+        已上传文件的编号、名称、实际格式及大小。
+    """
     with service.database.transaction() as connection:
         service.check_access(connection, conference_id, user['id'], expert_id)
     return service.files.upload_image(user['id'], file.filename, file.file)

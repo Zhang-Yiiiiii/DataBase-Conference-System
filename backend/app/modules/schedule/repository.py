@@ -1,3 +1,5 @@
+"""提供会议日程的数据库查询及写入。"""
+
 from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
 
@@ -5,12 +7,21 @@ from app.modules.schedule.schemas import ScheduleEvent, ScheduleForm, TalkOption
 
 
 class ScheduleRepository:
+    """访问会议日程所需的数据库记录。"""
     def events(
         self,
         connection: DatabaseConnection,
         conference_id: int,
     ) -> list[ScheduleEvent]:
-        """按时间读取日程，报告标题和嘉宾从关联报告取得；父项下架时隐藏公开内容。"""
+        """按时间读取日程，报告标题和嘉宾从关联报告取得；父项下架时隐藏公开内容。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 关联会议、报告、专题和主讲人，实时计算日程项的公开可见状态
             cursor.execute(
@@ -54,7 +65,15 @@ class ScheduleRepository:
         connection: DatabaseConnection,
         conference_id: int,
     ) -> list[TalkOption]:
-        """选择器只提供本会议报告，发布日程前要求报告和专题均已发布。"""
+        """选择器只提供本会议报告，发布日程前要求报告和专题均已发布。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 """
@@ -86,8 +105,15 @@ class ScheduleRepository:
     ) -> list[str]:
         """查询重叠且地点或嘉宾相同的活动，返回用于提示的活动名称。
 
-        区间按左闭右开处理，相邻活动允许衔接；exclude_id用于修改时排除自身。
-        未发布的安排也占用时段，查询在服务取得会议锁之后执行。
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            form: 本次新增或更新所使用的业务表单。
+            speaker_id: 担任主题报告主讲人的账号编号。
+            exclude_id: 修改时应从查询或冲突检查中排除的记录编号。
+
+        Returns:
+            与该时段重叠且使用同一场地或嘉宾的活动名称。
         """
         with connection.cursor() as cursor:
             # 最多取 5 条冲突活动名称，便于前端提示而不致信息过长
@@ -125,7 +151,17 @@ class ScheduleRepository:
         form: ScheduleForm,
         event_id: int | None,
     ) -> int:
-        """写入已通过校验的日程；新增返回数据库编号，修改保持原编号。"""
+        """写入已通过校验的日程；新增返回数据库编号，修改保持原编号。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            form: 本次新增或更新所使用的业务表单。
+            event_id: 目标会议日程活动的编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         values = (
             form.event_type,
             int(form.talk_id) if form.talk_id else None,
@@ -184,7 +220,13 @@ class ScheduleRepository:
         conference_id: int,
         event_id: int,
     ) -> None:
-        """删除当前会议活动，关联报告资料保留。"""
+        """删除当前会议活动，关联报告资料保留。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            event_id: 目标会议日程活动的编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """

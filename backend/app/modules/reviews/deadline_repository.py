@@ -1,3 +1,5 @@
+"""定义论文例外期限与审稿补交的数据库查询及写入。"""
+
 from datetime import datetime
 
 from psycopg2.extensions import connection as DatabaseConnection
@@ -20,13 +22,23 @@ DEADLINE_FIELDS = (
 
 
 class PaperDeadlineRepository:
+    """访问论文评审所需的数据库记录。"""
     def task_paper(
         self,
         connection: DatabaseConnection,
         conference_id: int,
         task_id: int,
     ) -> int | None:
-        """查找本会议任务所属论文，后续统一走论文锁和管理员校验。"""
+        """查找本会议任务所属论文，后续统一走论文锁和管理员校验。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            task_id: 目标审稿任务的编号。
+
+        Returns:
+            满足条件的业务记录或处理结果，无法取得时返回 None。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -46,9 +58,16 @@ class PaperDeadlineRepository:
         paper_id: int,
         user_id: int,
     ) -> PaperDeadlineState | None:
-        """按会议、论文、任务加锁，读取时间和提交状态；无本会议管理权限返回None。
+        """查询论文的有效期限和各审稿任务的提交状态。
 
-        保存和读取使用同一快照结构，版本包括默认期限及所有任务的提交状态。
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            paper_id: 目标论文的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            可管理论文的期限快照及审稿提交状态。无可管理的匹配论文时返回 None。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 1. 校验本会议管理员权限并锁定会议行
@@ -178,7 +197,13 @@ class PaperDeadlineRepository:
         paper_id: int,
         data: PaperDeadlineUpdate,
     ) -> None:
-        """保存单篇例外时间，不修改会议默认值或已有评审意见。"""
+        """保存单篇例外时间，不修改会议默认值或已有评审意见。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            data: 此次请求中待校验并处理的业务表单。
+        """
         assignments = ', '.join(f'special_{field} = %s' for field in DEADLINE_FIELDS)
         values = [getattr(data, f'special_{field}') for field in DEADLINE_FIELDS]
 
@@ -202,7 +227,13 @@ class PaperDeadlineRepository:
         task_id: int,
         due_at: datetime,
     ) -> None:
-        """只更新原任务的补交期限，保留审稿人和任务编号。"""
+        """只更新原任务的补交期限，保留审稿人和任务编号。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+            due_at: 当前操作适用的截止时间。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """

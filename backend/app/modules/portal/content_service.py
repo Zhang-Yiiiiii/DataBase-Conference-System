@@ -1,3 +1,5 @@
+"""定义公告、下载资料及委员会成员的业务操作。"""
+
 import hashlib
 from typing import BinaryIO, Literal
 
@@ -19,7 +21,21 @@ from app.modules.program.service import ProgramService
 
 
 class ContentService:
+    """处理会议门户的业务操作。
+
+    Attributes:
+        program: 维护会议专题、主题报告和嘉宾身份的服务。
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        files: 提供上传文件校验、访问和清理安排的业务服务。
+    """
     def __init__(self, program: ProgramService, repository: ContentRepository) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            program: 维护会议专题、主题报告和嘉宾身份的服务。
+            repository: 负责当前模块与数据库读写的业务仓储。
+        """
         self.program = program
         self.database = program.database
         self.repository = repository
@@ -27,7 +43,14 @@ class ContentService:
 
     @staticmethod
     def version(item: Announcement | Resource | Member) -> str:
-        """根据资料内容生成 SHA-256 乐观锁版本，供编辑和删除时核对。"""
+        """根据资料内容生成 SHA-256 乐观锁版本，供编辑和删除时核对。
+
+        Args:
+            item: 要计算当前编辑版本的会议、公告、资料或成员记录。
+
+        Returns:
+            根据当前业务状态生成的编辑版本。
+        """
         return '"' + hashlib.sha256(item.model_dump_json(exclude={'etag'}).encode()).hexdigest() + '"'
 
     def link_file(
@@ -39,7 +62,19 @@ class ContentService:
         kind: Literal['announcements', 'resources'],
         item_id: int,
     ) -> None:
-        """与公告/资料保存共用事务：按序锁定新旧文件并校验归属、占用及真实格式。"""
+        """校验会议公告或下载资料的附件是否可以关联。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+            new_id: 此次操作要关联的新记录编号。
+            old_id: 此次操作前已关联的旧记录编号。
+            kind: reviewer 导入审稿人，guest 导入报告嘉宾。
+            item_id: 所操作的业务记录编号。
+
+        Raises:
+            BusinessError: 文件不存在、请关联自己上传的文件、文件已用于其他资料，请重新上传。
+        """
         # 按文件编号升序加锁，避免并发更换附件时发生死锁
         for file_id in sorted({int(value) for value in (new_id, old_id) if value}):
             record = self.files.repository.find(connection, file_id, for_update=True)
@@ -85,7 +120,18 @@ class ContentService:
         stream: BinaryIO,
         kind: Literal['announcement', 'resource'],
     ) -> FileUploaded:
-        """管理端预上传公告 PDF 或公开资料，保存表单时再真正建立业务关联。"""
+        """管理端预上传公告 PDF 或公开资料，保存表单时再真正建立业务关联。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            name: 展示在页面上的名称。
+            stream: 用户上传的公告附件或公开下载资料的二进制流。
+            kind: reviewer 导入审稿人，guest 导入报告嘉宾。
+
+        Returns:
+            已上传文件的编号、原始文件名、实际格式及大小。
+        """
         return self.files.store_upload(user_id, name, stream, kind, conference_id)
 
     def public(
@@ -93,7 +139,20 @@ class ContentService:
         conference_id: int,
         scope: Literal['current', 'history'] = 'current',
     ) -> tuple[list[Announcement], list[Resource], list[PublicMember]]:
-        """公开门户读取公告、下载资料和组委会成员；公告按有效期区分当前与历史，未来公告隐藏。"""
+        """访客查看公开会议的公告、下载资料或委员会成员。
+
+        公告按有效期区分当前和历史，尚未生效的公告暂不展示。
+
+        Args:
+            conference_id: 目标会议的编号。
+            scope: 选择展示当前公告还是历史公告的筛选范围。
+
+        Returns:
+            三元组，依次为可公开的公告、下载资料与委员会成员列表。
+
+        Raises:
+            BusinessError: 会议未公开。
+        """
         with self.database.transaction() as connection:
             # 1. 未发布会议对外统一返回 404
             conference = self.program.schedule.conferences.get_timeline(connection, conference_id)
@@ -118,7 +177,15 @@ class ContentService:
             return announcements, resources, members
 
     def announcements(self, conference_id: int, user_id: int) -> list[Announcement]:
-        """管理员读取本会议全部公告并附带乐观锁版本。"""
+        """管理员读取本会议全部公告并附带乐观锁版本。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with self.database.transaction() as connection:
             self.program.schedule.lock_conference(connection, conference_id, user_id)
             items = self.repository.announcements(connection, conference_id)
@@ -134,7 +201,23 @@ class ContentService:
         item_id: int | None = None,
         expected_etag: str | None = None,
     ) -> Announcement:
-        """在会议行锁内新增或修改公告，并同事务绑定/回收 PDF 附件。"""
+        """会议管理员新增或修改指定会议的公告。
+
+        item_id 为空时新增，传入编号时修改。替换或移除 PDF 附件时安排清理旧文件。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+            item_id: 所操作的业务记录编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Returns:
+            保存后的会议公告，包含此时的发布状态和编辑版本。
+
+        Raises:
+            BusinessError: 资料不存在、资料已变化，请重新加载。
+        """
         with self.database.transaction() as connection:
             self.program.schedule.lock_conference(connection, conference_id, user_id)  # 锁会议并验管理权限
             old = next((item for item in self.repository.announcements(connection, conference_id) if item.id == str(item_id)), None)
@@ -155,7 +238,17 @@ class ContentService:
             return result
 
     def delete_announcements(self, conference_id: int, user_id: int, item_id: int, expected_etag: str) -> None:
-        """核对最新版本后删除公告，并安排清理原 PDF 附件。"""
+        """核对最新版本后删除公告，并安排清理原 PDF 附件。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            item_id: 所操作的业务记录编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Raises:
+            BusinessError: 资料不存在、资料已变化，请重新加载。
+        """
         with self.database.transaction() as connection:
             self.program.schedule.lock_conference(connection, conference_id, user_id)
             old = next((item for item in self.repository.announcements(connection, conference_id) if item.id == str(item_id)), None)
@@ -168,7 +261,15 @@ class ContentService:
             self.repository.delete_announcements(connection, conference_id, item_id)
 
     def resources(self, conference_id: int, user_id: int) -> list[Resource]:
-        """管理员读取本会议全部公开下载资料并附带乐观锁版本。"""
+        """管理员读取本会议全部公开下载资料并附带乐观锁版本。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with self.database.transaction() as connection:
             self.program.schedule.lock_conference(connection, conference_id, user_id)
             items = self.repository.resources(connection, conference_id)
@@ -184,7 +285,23 @@ class ContentService:
         item_id: int | None = None,
         expected_etag: str | None = None,
     ) -> Resource:
-        """在会议行锁内新增或修改公开资料，并同事务绑定/回收附件。"""
+        """会议管理员新增或修改门户的公开下载资料。
+
+        item_id 为空时新增，传入编号时修改。替换下载附件时安排清理旧文件。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+            item_id: 所操作的业务记录编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Returns:
+            保存后的下载资料，包含更新后的文件引用和编辑版本。
+
+        Raises:
+            BusinessError: 资料不存在、资料已变化，请重新加载。
+        """
         with self.database.transaction() as connection:
             self.program.schedule.lock_conference(connection, conference_id, user_id)
             old = next((item for item in self.repository.resources(connection, conference_id) if item.id == str(item_id)), None)
@@ -203,7 +320,17 @@ class ContentService:
             return result
 
     def delete_resources(self, conference_id: int, user_id: int, item_id: int, expected_etag: str) -> None:
-        """核对最新版本后删除资料，并安排清理关联文件。"""
+        """核对最新版本后删除资料，并安排清理关联文件。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            item_id: 所操作的业务记录编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Raises:
+            BusinessError: 资料不存在、资料已变化，请重新加载。
+        """
         with self.database.transaction() as connection:
             self.program.schedule.lock_conference(connection, conference_id, user_id)
             old = next((item for item in self.repository.resources(connection, conference_id) if item.id == str(item_id)), None)
@@ -216,7 +343,15 @@ class ContentService:
             self.repository.delete_resources(connection, conference_id, item_id)
 
     def members(self, conference_id: int, user_id: int) -> list[Member]:
-        """管理员读取本会议组委会成员名单并附带乐观锁版本。"""
+        """管理员读取本会议组委会成员名单并附带乐观锁版本。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with self.database.transaction() as connection:
             self.program.schedule.lock_conference(connection, conference_id, user_id)
             items = self.repository.members(connection, conference_id)
@@ -232,7 +367,23 @@ class ContentService:
         item_id: int | None = None,
         expected_etag: str | None = None,
     ) -> Member:
-        """在会议行锁内新增或修改组委会成员展示项（若关联系统账号则校验唯一性）。"""
+        """会议管理员新增或修改主席与委员会成员资料。
+
+        item_id 为空时新增，传入编号时修改。同一账号在同一会议只关联一条公开成员记录。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+            item_id: 所操作的业务记录编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Returns:
+            保存后的门户成员资料、职务和编辑版本。
+
+        Raises:
+            BusinessError: 资料不存在、资料已变化，请重新加载、关联账号不存在。
+        """
         with self.database.transaction() as connection:
             self.program.schedule.lock_conference(connection, conference_id, user_id)
             old = next((item for item in self.repository.members(connection, conference_id) if item.id == str(item_id)), None)
@@ -264,7 +415,17 @@ class ContentService:
             return result
 
     def delete_members(self, conference_id: int, user_id: int, item_id: int, expected_etag: str) -> None:
-        """核对最新版本后删除组委会成员记录。"""
+        """核对最新版本后删除组委会成员记录。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            item_id: 所操作的业务记录编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Raises:
+            BusinessError: 资料不存在、资料已变化，请重新加载。
+        """
         with self.database.transaction() as connection:
             self.program.schedule.lock_conference(connection, conference_id, user_id)
             old = next((item for item in self.repository.members(connection, conference_id) if item.id == str(item_id)), None)

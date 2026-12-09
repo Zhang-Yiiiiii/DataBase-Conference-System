@@ -1,3 +1,5 @@
+"""提供会议管理的业务操作。"""
+
 from app.core.database import Database
 from app.modules.conferences.repository import ConferenceRepository
 from psycopg2.extensions import connection as DatabaseConnection
@@ -10,12 +12,26 @@ from datetime import datetime
 
 
 class ConferenceService:
+    """处理会议管理的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        conference_repository: 会议资料、阶段配置与管理身份的数据仓储。
+        user_repository: 账号及个人资料的数据仓储。
+    """
     def __init__(
         self,
         database: Database,
         conference_repository: ConferenceRepository,
         user_repository: UserRepository,
     ) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            conference_repository: 会议资料、阶段配置与管理身份的数据仓储。
+            user_repository: 账号及个人资料的数据仓储。
+        """
         self.database = database
         self.conference_repository = conference_repository
         self.user_repository = user_repository
@@ -28,9 +44,15 @@ class ConferenceService:
     ) -> None:
         """检查用户是否有权管理指定会议，无权限时抛出异常。
 
-        connection：调用方的事务连接，本方法不单独提交事务。
-        conference_id：要操作的会议编号；user_id：当前登录用户编号。
         检查通过后正常返回，调用方继续处理业务。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Raises:
+            BusinessError: 需要该会议的管理员权限。
         """
         if not self.conference_repository.is_admin(connection, conference_id, user_id):
             raise BusinessError(
@@ -40,7 +62,18 @@ class ConferenceService:
             )
 
     def get_timeline(self, conference_id: int, user_id: int) -> ConferenceTimeline:
-        """检查user_id的会议管理权限后，读取conference_id对应的时间配置。"""
+        """允许本会议管理员查询当前各阶段时间配置。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            管理员当前可以查看的时间配置与评审分配发布状态。
+
+        Raises:
+            BusinessError: 会议不存在。
+        """
         with self.database.transaction() as connection:
             self.require_admin(connection, conference_id, user_id)
             result = self.conference_repository.get_timeline(connection, conference_id)
@@ -52,10 +85,9 @@ class ConferenceService:
     def update_timeline(
         self, conference_id: int, user_id: int, data: ConferenceTimelineUpdate, expected_etag: str,
     ) -> ConferenceTimeline:
-        """校验管理权限、乐观锁版本、阶段顺序与已有日程范围后保存会议时间线。
+        """会议管理员调整投稿、评审及会务活动的时间配置。
 
-        已发布会议在评审分配发布前仅允许延长摘要与正文截止时间；若正文截止被重新打开，
-        会同步将已判定论文恢复为 pending 以便在新截止时刻复查。
+        已发布会议在分配发布前仅可延长摘要和正文截止时间。正文重新开放后，有效论文须重新检查送审资格。
 
         Args:
             conference_id: 目标会议编号。
@@ -67,8 +99,7 @@ class ConferenceService:
             保存后的最新 ConferenceTimeline（附带 assignment_published 标记）。
 
         Raises:
-            BusinessError: 无权限(403)、会议不存在(404)、版本冲突/日程越界/不允许调整(409)、
-                时间顺序非法或缩短截止时间(422)时抛出。
+            BusinessError: 会议不存在、会议资料已被修改，请加载最新资料后重试、已有日程超出新的会议时间，请先调整日程。
         """
         with self.database.transaction() as connection:
             self.require_admin(connection, conference_id, user_id)
@@ -110,7 +141,8 @@ class ConferenceService:
             assignment_published: 该会议是否已发布评审分配。
 
         Raises:
-            BusinessError: 分配已发布或修改了非允许字段(409)、缩短或清空截止时间(422)时抛出。
+            BusinessError: 评审分配已发布，当前不支持调整会议时间线、当前仅支持延长摘要和正文截止时间、已发布会议的投稿截止时间只能延
+                长，不能清空或提前。
         """
         for field in ConferenceTimelineUpdate.model_fields:
             previous: datetime | None = getattr(current, field)
@@ -125,13 +157,12 @@ class ConferenceService:
                 raise BusinessError("DEADLINE_EXTENSION_REQUIRED", "已发布会议的投稿截止时间只能延长，不能清空或提前", 422)
 
     def validate_timeline(self, data: ConferenceTimelineUpdate) -> None:
-        """校验已填写的各阶段时间顺序（初审截止与回复开始、复评截止与结果发布允许相等）。
+        """校验会议已配置的投稿、评审及参会时段顺序。
+
+        初审截止可等于作者回复开始，复评截止可等于结果发布时间。
 
         Args:
             data: 待校验的会议时间线表单（时间字段已由模型校验带时区）。
-
-        Raises:
-            BusinessError: 任意相邻阶段顺序倒挂或起止时间非法(422)时抛出。
         """
         self.validate_submission_timeline(
             data.submission_opens_at, data.abstract_due_at, data.paper_due_at, data.review_starts_at,
@@ -162,7 +193,18 @@ class ConferenceService:
                 raise BusinessError("INVALID_TIMELINE", f"{end_label}必须晚于{start_label}", 422)
 
     def get_details(self, conference_id: int, user_id: int) -> ConferenceDetail:
-        """检查会议管理权限后读取资料，user_id来自当前登录会话。"""
+        """允许本会议管理员查询指定会议的基础资料。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            供界面展示的业务详情和当前可执行的操作。
+
+        Raises:
+            BusinessError: 会议不存在。
+        """
         with self.database.transaction() as connection:
             self.require_admin(connection, conference_id, user_id)
             result = self.conference_repository.find_by_id(connection, conference_id)
@@ -173,7 +215,9 @@ class ConferenceService:
     def update_details(
         self, conference_id: int, user_id: int, data: ConferenceUpdate, expected_etag: str,
     ) -> ConferenceDetail:
-        """校验管理权限、乐观锁版本与已发布必填项后更新会议基本资料。
+        """会议管理员保存会议的介绍、征文和会务资料。
+
+        已发布会议的必填资料须保持完整。
 
         Args:
             conference_id: 目标会议编号。
@@ -185,7 +229,7 @@ class ConferenceService:
             更新后的最新 ConferenceDetail。
 
         Raises:
-            BusinessError: 无权限(403)、会议不存在(404)、版本冲突(409)或已发布会议清空必填项(422)时抛出。
+            BusinessError: 会议不存在、会议资料已被修改，请加载最新资料后重试。
         """
         with self.database.transaction() as connection:
             self.require_admin(connection, conference_id, user_id)
@@ -206,9 +250,18 @@ class ConferenceService:
     def list_managed(self, user_id: int, page: int = 1, page_size: int = 20) -> ConferenceListResponse:
         """查询当前用户负责的会议，并组装分页结果。
 
-        user_id：路由从登录会话取得的用户编号。
-        page：从1开始的页码；page_size：每页1～100条。
         列表和总数使用同一个事务连接查询。
+
+        Args:
+            user_id: 目标用户账号的编号。
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+
+        Raises:
+            BusinessError: 页码必须大于等于1，每页数量须为1～100。
         """
         if page < 1 or not 1 <= page_size <= 100:
             raise BusinessError("INVALID_PAGINATION", "页码必须大于等于1，每页数量须为1～100", 422)
@@ -220,8 +273,16 @@ class ConferenceService:
     def create_conference(self, data: ConferenceCreate) -> int:
         """创建会议及管理员关联，事务提交后返回会议编号。
 
-        data：会议名称和选中的管理员用户编号。
         调用入口负责检查平台管理权限，本方法处理创建业务。
+
+        Args:
+            data: 此次请求中待校验并处理的业务表单。
+
+        Returns:
+            所创建记录的内部编号。
+
+        Raises:
+            BusinessError: 会议至少需要一个管理员。
         """
         if len(data.admin_user_ids) < 1:
             raise BusinessError("ADMIN_REQUIRED", "会议至少需要一个管理员", 422)
@@ -241,9 +302,12 @@ class ConferenceService:
     ) -> None:
         """检查所选账号并逐个添加会议管理员。
 
-        connection：调用方传入的事务连接，本方法不创建或提交事务。
-        conference_id：会议编号；admin_ids：要添加的用户编号列表。
         账号不存在时抛出业务异常，由外层事务回滚。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            admin_ids: 需要加入指定会议管理名单的账号编号。
         """
         # 所有账号检查通过后，再写入管理员关联
         for user_id in admin_ids:
@@ -267,9 +331,13 @@ class ConferenceService:
     ) -> None:
         """检查已填写的投稿阶段时间是否按顺序排列。
 
-        submission_opens_at：投稿开始；abstract_due_at：摘要截止。
-        paper_due_at：正文截止；review_starts_at：评审开始。
         未填写的时间暂时跳过，顺序不合法时抛出业务异常。
+
+        Args:
+            submission_opens_at: 开始接收论文登记的时间。
+            abstract_due_at: 登记新论文及修改作者身份的截止时间。
+            paper_due_at: 保存完整原稿及正文的截止时间。
+            review_starts_at: 已发布审稿任务向审稿人开放的时间。
         """
         timeline = [
             ("投稿开始", submission_opens_at),

@@ -1,3 +1,5 @@
+"""提供会议专题与报告的业务操作。"""
+
 import hashlib
 from datetime import timedelta
 from typing import BinaryIO
@@ -31,6 +33,15 @@ from app.modules.schedule.service import ScheduleService
 
 
 class ProgramService:
+    """处理会议专题与报告的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        schedule: 提供会议日程及活动冲突检查的服务。
+        files: 提供上传文件校验、访问和清理安排的业务服务。
+        auth: 负责账号认证和新专家开户的服务。
+    """
     def __init__(
         self,
         database: Database,
@@ -39,6 +50,15 @@ class ProgramService:
         files: FileService,
         auth: AuthService,
     ) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+            schedule: 提供会议日程及活动冲突检查的服务。
+            files: 提供上传文件校验、访问和清理安排的业务服务。
+            auth: 负责账号认证和新专家开户的服务。
+        """
         self.database = database
         self.repository = repository
         self.schedule = schedule
@@ -47,11 +67,26 @@ class ProgramService:
 
     @staticmethod
     def version(record: Topic | Talk) -> str:
-        """将专题或报告的内容与关联信息算 SHA-256 作为乐观锁版本。"""
+        """将专题或报告的内容与关联信息算 SHA-256 作为乐观锁版本。
+
+        Args:
+            record: 当前关联的业务记录，空值表示尚未建立。
+
+        Returns:
+            根据当前业务状态生成的编辑版本。
+        """
         return '"' + hashlib.sha256(record.model_dump_json(exclude={'etag'}).encode()).hexdigest() + '"'
 
     def topics(self, conference_id: int, user_id: int) -> list[Topic]:
-        """管理员读取本会议全部专题（含计划与实际报告数）并附带 ETag。"""
+        """管理员读取本会议全部专题（含计划与实际报告数）并附带 ETag。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with self.database.transaction() as connection:
             self.schedule.lock_conference(connection, conference_id, user_id)
             items = self.repository.topics(connection, conference_id)
@@ -60,7 +95,15 @@ class ProgramService:
             return items
 
     def talks(self, conference_id: int, user_id: int) -> list[Talk]:
-        """管理员读取本会议全部主题报告（含关联日程与讲稿信息）并附带 ETag。"""
+        """管理员读取本会议全部主题报告（含关联日程与讲稿信息）并附带 ETag。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with self.database.transaction() as connection:
             self.schedule.lock_conference(connection, conference_id, user_id)
             items = self.repository.talks(connection, conference_id)
@@ -69,14 +112,38 @@ class ProgramService:
             return items
 
     def topic(self, connection: DatabaseConnection, conference_id: int, topic_id: int) -> Topic:
-        """按本会议范围查找专题，防止跨会议引用其他会议的专题编号。"""
+        """按本会议范围查找专题，防止跨会议引用其他会议的专题编号。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            topic_id: 目标会议专题的编号。
+
+        Returns:
+            属于指定会议的专题及其当前展示信息。
+
+        Raises:
+            BusinessError: 专题不存在或不属于本会议。
+        """
         item = next((item for item in self.repository.topics(connection, conference_id) if item.id == str(topic_id)), None)
         if item is None:
             raise BusinessError('TOPIC_NOT_FOUND', '专题不存在或不属于本会议', 404)
         return item
 
     def talk(self, connection: DatabaseConnection, conference_id: int, talk_id: int) -> Talk:
-        """按本会议范围查找主题报告，防止跨会议越权操作。"""
+        """按本会议范围查找主题报告，防止跨会议越权操作。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            talk_id: 目标主题报告的编号。
+
+        Returns:
+            属于指定会议的主题报告及其专题和嘉宾资料。
+
+        Raises:
+            BusinessError: 报告不存在或不属于本会议。
+        """
         item = next((item for item in self.repository.talks(connection, conference_id) if item.id == str(talk_id)), None)
         if item is None:
             raise BusinessError('TALK_NOT_FOUND', '报告不存在或不属于本会议', 404)
@@ -90,7 +157,23 @@ class ProgramService:
         topic_id: int | None = None,
         expected_etag: str | None = None,
     ) -> Topic:
-        """在会议行锁内新增或修改专题（实际报告数允许超过计划数）。"""
+        """会议管理员新增或修改会议专题及报告计划。
+
+        计划数量用于提示，实际报告数可超过计划。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+            topic_id: 目标会议专题的编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Returns:
+            保存后的专题资料与实际报告数量。
+
+        Raises:
+            BusinessError: 专题或报告数量已变化，请重新加载。
+        """
         with self.database.transaction() as connection:
             self.schedule.lock_conference(connection, conference_id, user_id)
 
@@ -109,7 +192,17 @@ class ProgramService:
         file_id: str | None,
         current: Talk | None,
     ) -> None:
-        """按序锁定新旧讲稿文件并校验归属、跨业务占用与文件格式，旧文件安排延迟清理。"""
+        """检查主题报告所选讲稿是否可关联并处理旧附件。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+            file_id: 关联的上传文件编号。
+            current: 调用方读取的当前业务记录或修改前的状态。
+
+        Raises:
+            BusinessError: 讲稿文件不存在、只能关联自己上传的讲稿、文件已被其他资料使用，请重新上传。
+        """
         old = current.slides_file_id if current else None
 
         # 按文件编号升序加锁，避免并发更换讲稿产生死锁
@@ -147,7 +240,23 @@ class ProgramService:
         talk_id: int | None = None,
         expected_etag: str | None = None,
     ) -> Talk:
-        """在会议行锁内校验专题、嘉宾、已排期日程冲突与讲稿文件后保存主题报告。"""
+        """会议管理员新增或修改专题下的主题报告。
+
+        报告须归属于本会议专题，主讲人须为本会议嘉宾。修改已有日程的报告时检查调整后的安排是否冲突。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+            talk_id: 目标主题报告的编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Returns:
+            保存后的报告详情，包含关联专题、主讲嘉宾和讲稿。
+
+        Raises:
+            BusinessError: 报告或关联资料已变化，请重新加载、请选择本会议的报告嘉宾、发布报告前请先发布所属专题。
+        """
         with self.database.transaction() as connection:
             # 1. 锁会议、验权限；修改时核对乐观锁版本
             self.schedule.lock_conference(connection, conference_id, user_id)
@@ -178,7 +287,17 @@ class ProgramService:
             return result
 
     def delete_topic(self, conference_id: int, user_id: int, topic_id: int, expected_etag: str) -> None:
-        """核对版本后删除专题；若专题下仍有主题报告则禁止删除。"""
+        """核对版本后删除专题；若专题下仍有主题报告则禁止删除。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            topic_id: 目标会议专题的编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Raises:
+            BusinessError: 专题已变化，请重新加载、专题仍有报告，请先移动或删除报告。
+        """
         with self.database.transaction() as connection:
             self.schedule.lock_conference(connection, conference_id, user_id)
             item = self.topic(connection, conference_id, topic_id)
@@ -190,7 +309,17 @@ class ProgramService:
             self.repository.delete_topic(connection, conference_id, topic_id)
 
     def delete_talk(self, conference_id: int, user_id: int, talk_id: int, expected_etag: str) -> None:
-        """核对版本后删除主题报告；若已关联日程须先删日程，同时回收旧讲稿文件。"""
+        """核对版本后删除主题报告；若已关联日程须先删日程，同时回收旧讲稿文件。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            talk_id: 目标主题报告的编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Raises:
+            BusinessError: 报告已变化，请重新加载、报告已有日程，请先删除日程安排。
+        """
         with self.database.transaction() as connection:
             self.schedule.lock_conference(connection, conference_id, user_id)
             item = self.talk(connection, conference_id, talk_id)
@@ -203,7 +332,18 @@ class ProgramService:
             self.repository.delete_talk(connection, conference_id, talk_id)
 
     def guests(self, conference_id: int, user_id: int, page: int, page_size: int, q: str = '') -> GuestPage:
-        """按姓名、邮箱或工作单位关键词筛选本会议嘉宾并分页返回。"""
+        """按姓名、邮箱或工作单位关键词筛选本会议嘉宾并分页返回。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+            q: 按页面检索条件输入的查询词。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+        """
         with self.database.transaction() as connection:
             self.schedule.lock_conference(connection, conference_id, user_id)
             items = self.repository.guests(connection, conference_id)
@@ -212,7 +352,19 @@ class ProgramService:
             return GuestPage(items=items[(page - 1) * page_size : page * page_size], total=len(items), page=page, page_size=page_size)
 
     def guest_detail(self, conference_id: int, user_id: int, guest_id: int) -> Guest:
-        """管理员查看本会议指定报告嘉宾详情。"""
+        """管理员查看本会议指定报告嘉宾详情。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            guest_id: 目标报告嘉宾的用户编号。
+
+        Returns:
+            本会议报告嘉宾的个人资料与关联报告数量。
+
+        Raises:
+            BusinessError: 嘉宾不存在。
+        """
         with self.database.transaction() as connection:
             self.schedule.lock_conference(connection, conference_id, user_id)
             item = next((item for item in self.repository.guests(connection, conference_id) if item.user_id == str(guest_id)), None)
@@ -221,7 +373,22 @@ class ProgramService:
             return item
 
     def add_guest(self, conference_id: int, user_id: int, form: ReviewerImportData) -> GuestAdded:
-        """添加报告嘉宾：新邮箱同事务开户、填资料、绑照片并发初始密码邮件；已有邮箱复用原账号。"""
+        """会议管理员为指定会议添加主题报告嘉宾。
+
+        已有邮箱沿用原有账号。新邮箱开户并安排发送初始密码邮件。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+
+        Returns:
+            嘉宾资料及本次是否新建账号、是否新增嘉宾身份的标记。
+
+        Raises:
+            BusinessError: 该邮箱已有账号，请先添加嘉宾身份，再在个人资料编辑中更换照片、账号或嘉宾身份已变化，请刷新后重试。
+            AssertionError: 嘉宾开户未返回结果。
+        """
         # 外层最多重试 2 次：防止不同会议并发为同一新邮箱开户时触发唯一约束冲突
         for attempt in range(2):
             try:
@@ -264,7 +431,16 @@ class ProgramService:
         raise AssertionError('嘉宾开户未返回结果')
 
     def delete_guest(self, conference_id: int, user_id: int, guest_id: int) -> None:
-        """移除无报告引用的会议嘉宾身份（保留其用户账号及其他会议角色）。"""
+        """移除无报告引用的会议嘉宾身份（保留其用户账号及其他会议角色）。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            guest_id: 目标报告嘉宾的用户编号。
+
+        Raises:
+            BusinessError: 嘉宾不存在、嘉宾仍有关联报告，不能移除。
+        """
         with self.database.transaction() as connection:
             self.schedule.lock_conference(connection, conference_id, user_id)
             guest = next((item for item in self.repository.guests(connection, conference_id) if item.user_id == str(guest_id)), None)
@@ -276,11 +452,31 @@ class ProgramService:
             self.repository.delete_guest(connection, conference_id, guest_id)
 
     def upload(self, conference_id: int, user_id: int, name: str | None, source: BinaryIO) -> FileUploaded:
-        """管理员预上传主题报告 PPT/PDF 讲稿，保存报告表单时再正式关联。"""
+        """管理员预上传主题报告 PPT/PDF 讲稿，保存报告表单时再正式关联。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            name: 展示在页面上的名称。
+            source: 文件上传的数据流。
+
+        Returns:
+            已上传文件的编号、原始文件名、实际格式及大小。
+        """
         return self.files.store_upload(user_id, name, source, 'slides', conference_id)
 
     def public(self, conference_id: int) -> tuple[list[PublicTopic], list[PublicTalk]]:
-        """公开门户读取已发布的专题和主题报告（隐藏嘉宾邮箱等管理端隐私字段）。"""
+        """公开门户读取已发布的专题和主题报告（隐藏嘉宾邮箱等管理端隐私字段）。
+
+        Args:
+            conference_id: 目标会议的编号。
+
+        Returns:
+            二元组，依次包含公开专题列表和公开主题报告列表。
+
+        Raises:
+            BusinessError: 会议未公开。
+        """
         with self.database.transaction() as connection:
             conference = self.schedule.conferences.get_timeline(connection, conference_id)
             if conference is None or not conference.is_published:
@@ -319,7 +515,14 @@ class ProgramService:
             return topics, talks
 
     def own_guests(self, user_id: int) -> list[GuestConference]:
-        """列出当前用户受邀担任报告嘉宾的所有会议（含是否已是该会议审稿人的标记）。"""
+        """查询当前用户受邀担任报告嘉宾及可加入审稿的会议。
+
+        Args:
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with self.database.transaction() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -343,7 +546,21 @@ class ProgramService:
                 ]
 
     def join_reviewer(self, conference_id: int, user_id: int, form: ReviewerProfileUpdate) -> ReviewerProfile:
-        """报告嘉宾自助勾选加入本会议评审专家身份（对应任务书要求），重复申请幂等返回。"""
+        """报告嘉宾自愿加入当前会议的审稿人名单。
+
+        重复加入时返回已有审稿身份。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+
+        Returns:
+            嘉宾加入后的审稿人会议资料，包括容量和领域关键词。
+
+        Raises:
+            BusinessError: 当前账号不是本会议嘉宾。
+        """
         with self.database.transaction() as connection:
             # 1. 先锁会议行，确认当前用户确实是本会议的报告嘉宾
             self.schedule.conferences.get_timeline(connection, conference_id, for_update=True)

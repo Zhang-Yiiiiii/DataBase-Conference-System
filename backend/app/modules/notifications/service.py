@@ -1,3 +1,5 @@
+"""提供站内消息与业务邮件的业务操作。"""
+
 from datetime import datetime
 from pathlib import Path
 import secrets
@@ -10,22 +12,53 @@ from app.modules.notifications.repository import EmailTaskRepository
 
 
 class NotificationService:
+    """处理站内消息与业务邮件的业务操作。
+
+    Attributes:
+        repository: 负责当前模块与数据库读写的业务仓储。
+        key_file: 保存邮件正文加密密钥的文件路径。
+    """
     def __init__(self, repository: EmailTaskRepository, key_file: Path | None) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            repository: 负责当前模块与数据库读写的业务仓储。
+            key_file: 保存邮件正文加密密钥的文件路径。
+        """
         self.repository = repository
         self.key_file = key_file
 
     def enqueue_task_open(self, connection: DatabaseConnection, task_id: int, notification_id: int,
                           email: str, content: str, expires_at: datetime) -> None:
-        """在消息所在事务内保存任务开放邮件，notification_id用于关联站内消息。
+        """为新开放的评审任务安排发给审稿人的邮件。
 
-        expires_at为提醒邮件的投递有效期，过期不影响站内消息和评审任务。
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+            notification_id: 关联的站内消息编号，空值表示独立邮件。
+            email: 用户邮箱地址。
+            content: 用于存储或展示的当前内容。
+            expires_at: 会话、凭证或任务的有效期截止时间。
         """
         self.enqueue_notice(connection, f'task-open:{task_id}', notification_id, email,
                             '学术会议系统：评审任务已开放', content, expires_at)
 
     def enqueue_notice(self, connection: DatabaseConnection, event_key: str, notification_id: int | None,
                        email: str, subject: str, content: str, expires_at: datetime) -> None:
-        """加密业务提醒并关联站内消息，和业务事实共用事务。"""
+        """加密业务提醒并关联站内消息，和业务事实共用事务。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            event_key: 识别同一通知或邮件事件的唯一业务键。
+            notification_id: 关联的站内消息编号，空值表示独立邮件。
+            email: 用户邮箱地址。
+            subject: 邮件标题。
+            content: 用于存储或展示的当前内容。
+            expires_at: 会话、凭证或任务的有效期截止时间。
+
+        Raises:
+            BusinessError: 通知服务暂不可用。
+        """
         try:
             if self.key_file is None:
                 raise ValueError('缺少邮件密钥')
@@ -41,10 +74,18 @@ class NotificationService:
     ) -> None:
         """加密初始密码邮件正文，并写入待发送任务。
 
-        connection：创建或修改账号时使用的同一个事务连接。
-        user_id：收件账号编号；email：收件邮箱；password：明文初始密码。
-        created_at、expires_at：密码生成时间和过期时间。
-        本方法只保存任务，后台进程负责实际发送。
+        created_at、expires_at：密码生成时间和过期时间。本方法只保存任务，后台进程负责实际发送。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+            email: 用户邮箱地址。
+            password: 用户输入的登录密码。
+            created_at: 该记录首次建立的时间。
+            expires_at: 会话、凭证或任务的有效期截止时间。
+
+        Raises:
+            BusinessError: 注册服务暂不可用，请稍后重试。
         """
         try:
             if self.key_file is None:

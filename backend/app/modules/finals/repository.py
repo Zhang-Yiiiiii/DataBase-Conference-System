@@ -1,3 +1,5 @@
+"""提供论文定稿的数据库查询及写入。"""
+
 from datetime import datetime
 
 from psycopg2.extensions import connection as DatabaseConnection
@@ -13,12 +15,21 @@ from app.modules.reviews.discussion_schemas import DiscussionPaper
 
 
 class FinalRepository:
+    """访问论文定稿所需的数据库记录。"""
     def find(
         self,
         connection: DatabaseConnection,
         paper_id: int,
     ) -> FinalRecord | None:
-        """读取当前提交轮次，历史检查由checks读取。调用方已锁定论文。"""
+        """查询论文目前提交的定稿内容、轮次和修改期限。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+
+        Returns:
+            已提交的定稿及其当前轮次。尚未提交时返回 None。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 加行锁读取定稿主记录，避免提交与检查并发修改
             cursor.execute(
@@ -66,7 +77,15 @@ class FinalRepository:
         connection: DatabaseConnection,
         paper_id: int,
     ) -> list[FinalCheck]:
-        """按提交轮次倒序返回检查记录，管理员与作者读取同一份历史。"""
+        """按提交轮次倒序返回检查记录，管理员与作者读取同一份历史。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+
+        Returns:
+            定稿检查历史，按提交轮次倒序排列。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 """
@@ -92,8 +111,11 @@ class FinalRepository:
     ) -> None:
         """正式提交当前内容，首次建记录，退回后重交递增轮次并进入待检查。
 
-        form已经服务层检查可提交状态；expected_version为0表示首次提交。
-        文件关联与正文共用事务，原送审内容保持原样。
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            form: 本次新增或更新所使用的业务表单。
+            now: 判定业务窗口所使用的当前时间。
         """
         values = (
             form.title_zh,
@@ -163,7 +185,18 @@ class FinalRepository:
         form: FinalCheckInput,
         now: datetime,
     ) -> int:
-        """保存当前轮次检查并设置本次退回期限，返回检查编号供通知去重。"""
+        """保存当前轮次检查并设置本次退回期限，返回检查编号供通知去重。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+            now: 判定业务窗口所使用的当前时间。
+
+        Returns:
+            新增的定稿检查记录编号，可用于关联退回通知。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -207,7 +240,16 @@ class FinalRepository:
         paper: DiscussionPaper,
         check_id: int,
     ) -> int:
-        """退回产生一条站内消息，消息与检查记录一起提交。"""
+        """退回产生一条站内消息，消息与检查记录一起提交。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper: 本次处理的论文及其业务状态。
+            check_id: 对应定稿退回记录的编号。
+
+        Returns:
+            新建的定稿退回站内通知编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """

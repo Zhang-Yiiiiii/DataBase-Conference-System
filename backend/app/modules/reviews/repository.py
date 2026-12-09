@@ -1,3 +1,5 @@
+"""提供论文评审的数据库查询及写入。"""
+
 from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
 
@@ -44,6 +46,7 @@ TASK_QUERY = """
 
 
 class ReviewTaskRepository:
+    """访问论文评审所需的数据库记录。"""
     def list_tasks(
         self,
         connection: DatabaseConnection,
@@ -51,7 +54,17 @@ class ReviewTaskRepository:
         page: int,
         page_size: int,
     ) -> ReviewTaskPage:
-        """分页读取当前用户已开放的任务，停止的任务保留在列表中。"""
+        """分页读取当前用户已开放的任务，停止的任务保留在列表中。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 统计已开放任务总数
             cursor.execute(
@@ -82,9 +95,15 @@ class ReviewTaskRepository:
         user_id: int,
         task_id: int,
     ) -> ReviewPaper | None:
-        """读取本人任务的匿名论文资料；未开放、已停止或其他人的任务返回None。
+        """查询审稿人已开放任务所对应的匿名论文资料。
 
-        文件名按论文编号重新生成，接口不读取作者资料及上传时的文件名。
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+            task_id: 目标审稿任务的编号。
+
+        Returns:
+            任务对应的匿名稿件和文件信息。任务不属于本人、未开放或已停止时返回 None。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 1. 校验任务归属、开放条件及论文是否已停止

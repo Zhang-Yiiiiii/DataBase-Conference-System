@@ -18,11 +18,25 @@ PaperStatus = Literal['registered', 'ineligible', 'awaiting_assignment', 'under_
 
 
 class ManagedPaperItem(PaperListItem):
+    """表示会议管理员查询到的一篇论文及其状态。
+
+    Attributes:
+        status: 记录所处的业务状态。
+        body_file_id: 论文正文对应的已上传文件编号。
+    """
     status: PaperStatus
     body_file_id: str | None
 
 
 class ManagedPaperPage(BaseModel):
+    """表示会议论文管理列表的当前页与查询总数。
+
+    Attributes:
+        items: 当前页的业务记录。
+        total: 符合查询条件的记录总数。
+        page: 从 1 开始的页码。
+        page_size: 每页最多返回的记录数。
+    """
     items: list[ManagedPaperItem]
     total: int
     page: int
@@ -60,6 +74,7 @@ PAPER_FILTER = """ WHERE (%s='' OR paper_number ILIKE %s OR title_zh ILIKE %s OR
 
 
 class ManagedPaperRepository:
+    """访问论文投稿所需的数据库记录。"""
     def search(self, connection: DatabaseConnection, conference_id: int, keyword: str,
                status: PaperStatus | None, page: int, page_size: int) -> ManagedPaperPage:
         """按会议、编号/中英文标题关键词与计算状态分页查询论文总表。
@@ -91,7 +106,16 @@ class ManagedPaperRepository:
         return ManagedPaperPage(items=items, total=total, page=page, page_size=page_size)
 
     def submitter(self, connection: DatabaseConnection, conference_id: int, paper_id: int) -> int | None:
-        """按会议限定论文后锁定原稿，返回内部提交人编号供复用详情查询。"""
+        """查询指定会议论文的提交者，供读取完整稿件。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            paper_id: 目标论文的编号。
+
+        Returns:
+            满足条件的业务记录或处理结果，无法取得时返回 None。
+        """
         with connection.cursor() as cursor:
             cursor.execute('SELECT submitter_id FROM papers WHERE conference_id=%s AND id=%s AND deleted_at IS NULL FOR UPDATE',
                            (conference_id, paper_id))
@@ -100,20 +124,53 @@ class ManagedPaperRepository:
 
 
 class ManagedPaperService:
+    """处理论文投稿的业务操作。
+
+    Attributes:
+        papers: 本次业务操作涉及的论文资料或分配候选论文。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        permissions: 提供文件访问与上传关联权限检查的仓储。
+    """
     def __init__(self, papers: PaperService) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            papers: 本次业务操作涉及的论文资料或分配候选论文。
+        """
         self.papers = papers
         self.repository = ManagedPaperRepository()
         self.permissions = DiscussionRepository()
 
     def check_access(self, connection: DatabaseConnection, conference_id: int, admin_id: int) -> None:
-        """先检查会议管理身份，再锁定会议，与投稿保存使用一致的锁顺序。"""
+        """校验当前用户是否有权管理指定会议的论文。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            admin_id: 当前执行会议管理操作的管理员账号编号。
+
+        Raises:
+            BusinessError: 会议不存在或无管理权限。
+        """
         if not self.permissions.is_admin(connection, conference_id, admin_id):
             raise BusinessError('CONFERENCE_NOT_FOUND', '会议不存在或无管理权限', 404)
         self.papers.conferences.get_timeline(connection, conference_id, for_update=True)
 
     def search(self, conference_id: int, admin_id: int, keyword: str, status: PaperStatus | None,
                page: int, page_size: int) -> ManagedPaperPage:
-        """查询本会议全部有效记录；正文截止后先补查资格，列表和筛选使用相同状态。"""
+        """查询本会议全部有效记录；正文截止后先补查资格，列表和筛选使用相同状态。
+
+        Args:
+            conference_id: 目标会议的编号。
+            admin_id: 当前执行会议管理操作的管理员账号编号。
+            keyword: 用于筛选业务记录的搜索词。
+            status: 记录所处的业务状态。
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+        """
         with self.papers.database.transaction() as connection:
             self.check_access(connection, conference_id, admin_id)
             conference = self.papers.conferences.get_timeline(connection, conference_id)
@@ -123,7 +180,19 @@ class ManagedPaperService:
             return self.repository.search(connection, conference_id, keyword.strip(), status, page, page_size)
 
     def detail(self, conference_id: int, paper_id: int, admin_id: int) -> PaperDetail:
-        """读取本会议原稿详情，管理员可查看材料但不能代作者编辑原稿。"""
+        """读取本会议原稿详情，管理员可查看材料但不能代作者编辑原稿。
+
+        Args:
+            conference_id: 目标会议的编号。
+            paper_id: 目标论文的编号。
+            admin_id: 当前执行会议管理操作的管理员账号编号。
+
+        Returns:
+            供界面展示的业务详情和当前可执行的操作。
+
+        Raises:
+            BusinessError: 论文不存在或不属于本会议。
+        """
         with self.papers.database.transaction() as connection:
             self.check_access(connection, conference_id, admin_id)
             submitter_id = self.repository.submitter(connection, conference_id, paper_id)

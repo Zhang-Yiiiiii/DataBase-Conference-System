@@ -1,3 +1,5 @@
+"""提供论文定稿的业务操作。"""
+
 from datetime import datetime, timedelta
 from typing import BinaryIO, Literal
 from psycopg2.extensions import connection as DatabaseConnection
@@ -16,8 +18,26 @@ from app.modules.reviews.discussion_schemas import DiscussionPaper
 
 
 class FinalService:
+    """处理论文定稿的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        files: 提供上传文件校验、访问和清理安排的业务服务。
+        notifications: 记录站内通知并生成业务邮件任务的服务。
+        papers: 本次业务操作涉及的论文资料或分配候选论文。
+        decisions: 处理论文录用决定发布的业务服务。
+    """
     def __init__(self, database: Database, repository: FinalRepository, files: FileService,
                  notifications: NotificationService) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+            files: 提供上传文件校验、访问和清理安排的业务服务。
+            notifications: 记录站内通知并生成业务邮件任务的服务。
+        """
         self.database = database
         self.repository = repository
         self.files = files
@@ -27,7 +47,9 @@ class FinalService:
 
     def context(self, connection: DatabaseConnection, paper_id: int, user_id: int,
                 conference_id: int | None = None) -> DiscussionPaper:
-        """锁定会议与论文并校验定稿入口权限，仅对已发布录用的论文开放。
+        """查询有权限查看或处理的已录用论文定稿资料。
+
+        conference_id 为空时按作者入口查找，传入时按管理员入口查找。仅已公开录用结果的论文可进入定稿流程。
 
         Args:
             connection: 外层事务连接。
@@ -39,7 +61,7 @@ class FinalService:
             锁定后的论文上下文对象 DiscussionPaper（退出后仍保留只读访问）。
 
         Raises:
-            BusinessError: 论文不存在、无权访问或尚未发布录用结果(404)时抛出。
+            BusinessError: 论文不存在或无权访问定稿、录用结果发布后开放定稿。
         """
         paper = self.papers.paper(connection, paper_id)
         allowed = paper is not None and (paper.submitter_id == user_id if conference_id is None else
@@ -52,7 +74,9 @@ class FinalService:
         return paper
 
     def response(self, connection: DatabaseConnection, paper: DiscussionPaper, now: datetime) -> FinalResponse:
-        """组装定稿内容、原稿锁定署名与历史检查记录，并计算当前可提交/可检查状态。
+        """整理定稿内容、署名和检查历史供作者或管理员查看。
+
+        同时返回当前可提交或可检查的状态。
 
         Args:
             connection: 当前事务连接。
@@ -94,19 +118,40 @@ class FinalService:
             attachments=[self.file_info(connection, file_id) for file_id in content.attachment_file_ids], checks=checks)
 
     def file_info(self, connection: DatabaseConnection, file_id: str) -> FileUploaded:
-        """返回文件展示信息，磁盘路径保留在服务端。"""
+        """返回文件展示信息，磁盘路径保留在服务端。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+
+        Returns:
+            已上传文件的编号、原始文件名、实际格式及大小。
+        """
         record = self.files.repository.find(connection, int(file_id))
         assert record is not None
         return FileUploaded(id=file_id, original_name=record.original_name, file_type=record.file_type, size_bytes=record.size_bytes)
 
     def read(self, paper_id: int, user_id: int, conference_id: int | None = None) -> FinalResponse:
-        """读取定稿页面，conference_id有值时使用管理员入口。"""
+        """查看指定论文当前定稿内容与各轮检查结果。
+
+        conference_id 有值时使用管理员入口，否则使用作者入口。
+
+        Args:
+            paper_id: 目标论文的编号。
+            user_id: 目标用户账号的编号。
+            conference_id: 为空时按作者权限查看，传入编号时按管理员权限查看。
+
+        Returns:
+            供界面展示的业务详情和当前可执行的操作。
+        """
         with self.database.transaction() as connection:
             paper = self.context(connection, paper_id, user_id, conference_id)
             return self.response(connection, paper, self.database.now(connection))
 
     def upload(self, paper_id: int, user_id: int, purpose: PaperFilePurpose, filename: str | None, source: BinaryIO) -> FileUploaded:
-        """在可提交状态下上传定稿暂存文件（不修改当前已提交定稿，正式提交时复查归属）。
+        """录用作者上传待提交的定稿正文或补充材料。
+
+        此处上传的文件供后续提交选择，已提交的定稿仍保持原状。
 
         Args:
             paper_id: 目标论文编号。
@@ -117,9 +162,6 @@ class FinalService:
 
         Returns:
             上传完成的文件元数据（含文件编号）。
-
-        Raises:
-            BusinessError: 论文不可访问(404)或当前定稿已锁定不可提交(409)时抛出。
         """
         state = self.read(paper_id, user_id)
         self.require_submit(state)
@@ -127,13 +169,25 @@ class FinalService:
 
     @staticmethod
     def require_submit(state: FinalResponse) -> None:
-        """只有未提交或已退回且期限有效时允许提交。"""
+        """只有未提交或已退回且期限有效时允许提交。
+
+        Args:
+            state: 用于本次判断的业务状态和关联资料。
+        """
         if not state.can_submit:
             raise BusinessError('FINAL_LOCKED', state.lock_reason or '当前不能提交定稿', 409)
 
     @staticmethod
     def same_content(left: FinalContent, right: FinalContent) -> bool:
-        """附件顺序不影响定稿内容，用于识别同一次提交的网络重试。"""
+        """附件顺序不影响定稿内容，用于识别同一次提交的网络重试。
+
+        Args:
+            left: 用于比较的当前定稿版本。
+            right: 用于比较的此次提交内容。
+
+        Returns:
+            比较结果，相同稿件以不同顺序列出附件时也视为一致。
+        """
         a = left.model_dump()
         b = right.model_dump()
         a['attachment_file_ids'] = sorted(left.attachment_file_ids)
@@ -141,7 +195,9 @@ class FinalService:
         return a == b
 
     def submit(self, paper_id: int, user_id: int, form: FinalSubmit) -> FinalResponse:
-        """正式提交并锁定定稿，每次有效提交递增 content_version 轮次。
+        """录用作者首次提交定稿或补交退回后修改的版本。
+
+        每次有效提交产生新的轮次，沿用原稿的作者及署名单位。
 
         Args:
             paper_id: 目标论文编号。
@@ -152,7 +208,7 @@ class FinalService:
             提交后的最新定稿状态 FinalResponse。
 
         Raises:
-            BusinessError: 论文不可访问(404)、版本冲突或当前不允许提交(409)时抛出。
+            BusinessError: 定稿已有新的提交，请重新加载。
         """
         with self.database.transaction() as connection:
             paper = self.context(connection, paper_id, user_id)
@@ -175,7 +231,9 @@ class FinalService:
             return self.response(connection, paper, now)
 
     def check(self, conference_id: int, paper_id: int, user_id: int, form: FinalCheckInput) -> FinalResponse:
-        """管理员检查当前待检定稿轮次：通过则锁定，退回则开放修改并同事务通知作者。
+        """会议管理员检查当前轮次定稿并给出处理结果。
+
+        通过后定稿锁定。退回时开放作者修改并发送站内通知。
 
         Args:
             conference_id: 目标会议编号。
@@ -187,8 +245,7 @@ class FinalService:
             检查完成后的最新定稿状态 FinalResponse。
 
         Raises:
-            BusinessError: 无权访问(404)、轮次变化/已退出/非待检查(409)、
-                退回期限非法或截止后退回未设新期限(422)时抛出。
+            BusinessError: 论文已退出，不能检查定稿、当前提交轮次已变化，请重新查看定稿、当前定稿已检查或尚未提交。
         """
         with self.database.transaction() as connection:
             paper = self.context(connection, paper_id, user_id, conference_id)

@@ -1,3 +1,5 @@
+"""提供论文投稿的资格判定、删除与撤稿。"""
+
 from pydantic import ValidationError
 from psycopg2.extensions import connection as DatabaseConnection
 
@@ -8,25 +10,33 @@ from app.modules.files.documents import BODY_MAX_BYTES
 
 
 class PaperLifecycleService:
-    """处理删除、撤稿和正文截止检查，复用投稿服务的仓储与文件依赖。"""
+    """处理删除、撤稿和正文截止检查，复用投稿服务的仓储与文件依赖。
+
+    Attributes:
+        papers: 本次业务操作涉及的论文资料或分配候选论文。
+    """
 
     def __init__(self, papers: PaperService) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            papers: 本次业务操作涉及的论文资料或分配候选论文。
+        """
         self.papers = papers
 
     def close(self, paper_id: int, user_id: int, expected_etag: str, reason: str | None = None) -> None:
-        """执行论文逻辑删除或撤稿（在会议锁与论文锁内校验版本及阶段）。
+        """允许论文提交人在规定阶段删除或撤回本人论文。
 
-        删除会解除文件关联并安排延迟清理；撤稿仅记录撤稿事实，保留原稿及历史评审任务。
+        reason 为 None 时删除并解除文件关联，传入原因时记录撤稿并保留稿件及历史任务。
 
         Args:
             paper_id: 目标论文编号。
             user_id: 当前登录提交人用户编号。
             expected_etag: 页面读取详情时取得的乐观锁版本。
-            reason: 为 None 时执行删除；非空时作为撤稿原因执行撤稿。
+            reason: None 表示删除论文，传入原因表示撤稿并保留原稿和历史任务。
 
         Raises:
-            BusinessError: 论文不存在/非本人(404)、版本冲突或当前阶段不允许操作(409)、
-                撤稿原因为空白(422)时抛出。
+            BusinessError: 论文不存在或无权访问、论文已发生变化，请刷新详情后重试。
         """
         service = self.papers
         with service.database.transaction() as connection:
@@ -55,12 +65,12 @@ class PaperLifecycleService:
             service.repository.close_paper(connection, paper_id, reason)
 
     def check_due(self, user_id: int | None = None) -> int:
-        """扫描已过正文截止时间的会议，批量判定其中 pending 论文的送审资格。
+        """为已到正文截止时间的会议更新论文送审资格。
 
-        每个会议使用独立事务并锁定时间线后复查截止时间，避免跨会议长事务。
+        user_id 有值时仅处理该用户投过稿的会议，为 None 时检查所有到期会议。
 
         Args:
-            user_id: 可选；传入时仅检查该用户投稿过的会议，为 None 时检查全部会议。
+            user_id: 为空时扫描全部到期会议，传入编号时只检查该用户投稿过的会议。
 
         Returns:
             本次实际完成资格判定的论文篇数。
@@ -79,7 +89,17 @@ class PaperLifecycleService:
         return checked
 
     def check_pending(self, connection: DatabaseConnection, conference_id: int) -> int:
-        """在调用方已持会议锁的事务内，逐篇判定 pending 论文的送审资格。"""
+        """对指定会议内尚未检查的论文逐篇判定送审资格。
+
+        调用方须持有会议锁并确认正文已截止。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         pending = self.papers.repository.pending_papers(connection, conference_id)
         for paper_id, submitter_id in pending:
             detail = self.papers.repository.find_owned(connection, paper_id, submitter_id)
@@ -88,9 +108,9 @@ class PaperLifecycleService:
         return len(pending)
 
     def is_complete(self, connection: DatabaseConnection, detail: PaperDetail, submitter_id: int) -> bool:
-        """依据已保存原稿校验必填信息、本人署名与正文 PDF 实体，判定是否具备送审资格。
+        """检查原稿材料、提交人署名和正文是否满足送审要求。
 
-        不复查提交人后续修改的个人资料；任何校验失败或文件不可读均返回 False。
+        按已保存的原稿判断。正文文件必须是合法且可读取的 PDF。
 
         Args:
             connection: 与截止判定共用的事务连接。

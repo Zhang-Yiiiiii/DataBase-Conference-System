@@ -1,3 +1,5 @@
+"""提供论文评审的初审意见发布。"""
+
 from datetime import datetime, timedelta
 
 from psycopg2.extensions import connection as DatabaseConnection
@@ -10,8 +12,16 @@ from app.modules.reviews.discussion_schemas import DiscussionPaper
 
 
 class ReviewPublicationRepository:
+    """访问论文评审所需的数据库记录。"""
     def due_papers(self, connection: DatabaseConnection) -> list[int]:
-        """找出已到回复开始时间、且仍存在未发布正式初审的有效论文编号列表。"""
+        """找出已到回复开始时间、且仍存在未发布正式初审的有效论文编号列表。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 '''
@@ -33,7 +43,13 @@ class ReviewPublicationRepository:
             return [row[0] for row in cursor.fetchall()]
 
     def publish(self, connection: DatabaseConnection, task_id: int, now: datetime) -> None:
-        """为指定任务的初审意见写入发布时间，保留原初审内容不变。"""
+        """为指定任务的初审意见写入发布时间，保留原初审内容不变。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+            now: 判定业务窗口所使用的当前时间。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -55,7 +71,20 @@ class ReviewPublicationRepository:
         content: str,
         kind: str,
     ) -> int | None:
-        """在已锁定论文的事务内按 (recipient_id, event_key) 幂等写入站内消息，重复时返回 None。"""
+        """为指定用户写入一条尚未记录的业务站内消息。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper: 本次处理的论文及其业务状态。
+            user_id: 目标用户账号的编号。
+            event_key: 识别同一通知或邮件事件的唯一业务键。
+            title: 页面列表中展示的标题。
+            content: 用于存储或展示的当前内容。
+            kind: reviewer 导入审稿人，guest 导入报告嘉宾。
+
+        Returns:
+            新建站内消息的编号。已有相同接收者和事件时返回 None。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 'SELECT 1 FROM notifications WHERE recipient_id = %s AND event_key = %s',
@@ -77,7 +106,13 @@ class ReviewPublicationRepository:
             return int(row[0])
 
     def remind_admins(self, connection: DatabaseConnection, paper: DiscussionPaper, task_id: int) -> None:
-        """剩余回复时间不足 48 小时而暂缓发布时，向本会议每位管理员发送一次站内提醒。"""
+        """作者回复时间不足时通知本会议管理员调整期限。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper: 本次处理的论文及其业务状态。
+            task_id: 目标审稿任务的编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 'SELECT user_id FROM conference_admins WHERE conference_id = %s',
@@ -98,6 +133,14 @@ class ReviewPublicationRepository:
 
 
 class ReviewPublicationService:
+    """处理论文评审的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        discussions: 读写论文评审意见及回复的仓储。
+        notifications: 记录站内通知并生成业务邮件任务的服务。
+    """
     def __init__(
         self,
         database: Database,
@@ -105,15 +148,31 @@ class ReviewPublicationService:
         discussions: DiscussionRepository,
         notifications: NotificationService,
     ) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+            discussions: 读写论文评审意见及回复的仓储。
+            notifications: 记录站内通知并生成业务邮件任务的服务。
+        """
         self.database = database
         self.repository = repository
         self.discussions = discussions
         self.notifications = notifications
 
     def publish_paper(self, connection: DatabaseConnection, paper: DiscussionPaper, now: datetime) -> int:
-        """在到达回复开始时间后发布单篇论文的已提交初审意见，并同事务生成作者通知。
+        """向论文作者发布已提交的初审意见并发送通知。
 
-        不等待全部审稿人交齐；若某份意见发布时剩余回复时间不足 48 小时，则先暂缓发布并提醒管理员延期。
+        初审意见可以分批开放。剩余回复时间不足 48 小时时暂缓发布并提醒管理员。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper: 本次处理的论文及其业务状态。
+            now: 判定业务窗口所使用的当前时间。
+
+        Returns:
+            本次操作统计或处理的记录数量。
         """
         # 1. 论文已停止评审或尚未到 rebuttal 开始时间，直接返回 0
         if paper.stopped or now < paper.starts_at:
@@ -156,7 +215,11 @@ class ReviewPublicationService:
         return published
 
     def check_due(self) -> int:
-        """后台定时扫描入口：逐篇独立事务补查到期初审发布。"""
+        """后台定时扫描入口：逐篇独立事务补查到期初审发布。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         with self.database.transaction() as connection:
             papers = self.repository.due_papers(connection)
 

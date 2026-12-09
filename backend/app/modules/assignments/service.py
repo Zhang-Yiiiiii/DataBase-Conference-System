@@ -1,3 +1,5 @@
+"""提供论文与审稿人分配的业务操作。"""
+
 from collections import Counter
 from dataclasses import asdict, replace
 from datetime import datetime
@@ -16,7 +18,17 @@ from app.modules.assignments.types import Assignment, AssignmentSnapshot, Assign
 
 
 def serialize_version(value: object) -> object:
-    """版本计算时把时间和集合转换为稳定的JSON值。"""
+    """版本计算时把时间和集合转换为稳定的 JSON 值。
+
+    Args:
+        value: 待校验或清洗的输入值。
+
+    Returns:
+        可以参与分配方案版本计算的可序列化值。
+
+    Raises:
+        TypeError: 版本数据类型不支持。
+    """
     if isinstance(value, datetime):
         return value.isoformat()
     if isinstance(value, (set, frozenset)):
@@ -25,8 +37,24 @@ def serialize_version(value: object) -> object:
 
 
 class AssignmentService:
+    """处理论文与审稿人分配的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        conferences: 供当前业务查询会议配置及管理身份的依赖。
+        lifecycle: 推进投稿送审资格判定的业务服务。
+    """
     def __init__(self, database: Database, repository: AssignmentRepository,
                  conferences: ConferenceService, lifecycle: PaperLifecycleService) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+            conferences: 供当前业务查询会议配置及管理身份的依赖。
+            lifecycle: 推进投稿送审资格判定的业务服务。
+        """
         self.database = database
         self.repository = repository
         self.conferences = conferences
@@ -34,9 +62,9 @@ class AssignmentService:
 
     def add_task(self, conference_id: int, operator_id: int, paper_id: int, reviewer_id: int,
                  note: str, expected_etag: str) -> AssignmentPlan:
-        """在当前会议分配方案中人工新增一条待发布审稿草案。
+        """会议管理员为指定论文手动添加待发布的评审任务。
 
-        允许跨领域指派（无关键词交集），但仍受送审资格、回避关系、每篇人数与审稿容量约束。
+        人工分配允许跨领域，须填写选择原因并满足回避、人数和容量约束。
 
         Args:
             conference_id: 目标会议编号。
@@ -50,8 +78,7 @@ class AssignmentService:
             保存成功后的最新完整分配方案及新版本 ETag。
 
         Raises:
-            BusinessError: 原因长度不合法(422)、无权限(403)，或版本冲突、未到正文截止、
-                违反回避/容量/人数约束(409)时抛出。
+            BusinessError: 当前用户无管理权限、正文未截止、方案版本已变化，或指派不满足回避、人数和容量规则。
         """
         if not note.strip() or len(note.strip()) > 500:
             raise BusinessError('ASSIGNMENT_NOTE_REQUIRED', '人工选择原因须为1～500字', 422)
@@ -67,7 +94,9 @@ class AssignmentService:
             return self.describe(conference_id, saved, version)
 
     def remove_task(self, conference_id: int, operator_id: int, task_id: int, expected_etag: str) -> AssignmentPlan:
-        """移除本会议的一条未发布草案，已发布任务与历史记录禁止删除。
+        """会议管理员从分配方案移除一项待发布的任务。
+
+        已发布任务和历史记录继续保留。
 
         Args:
             conference_id: 目标会议编号。
@@ -79,7 +108,7 @@ class AssignmentService:
             移除后的最新完整分配方案及新版本 ETag。
 
         Raises:
-            BusinessError: 任务不存在(404)、版本冲突或任务已发布/为历史记录(409)时抛出。
+            BusinessError: 本会议没有该任务、已发布任务和历史记录不能移除。
         """
         with self.database.transaction() as connection:
             snapshot, etag = self.load(connection, conference_id, operator_id)
@@ -94,10 +123,9 @@ class AssignmentService:
             return self.describe(conference_id, saved, version)
 
     def publish(self, conference_id: int, operator_id: int, expected_etag: str) -> AssignmentPlan:
-        """重新校验当前方案并发布全部有效未发布草案。
+        """会议管理员发布分配方案中仍有效的待确认任务。
 
-        首次发布人和发布时间仅记录一次；允许存在缺额并随结果返回提醒。
-        若无待发布任务则保持原状，不改写已发布任务的时间与匿名代号。
+        方案允许保留缺额，并返回缺额提醒。已发布任务的发布时间和匿名代号保持原样。
 
         Args:
             conference_id: 目标会议编号。
@@ -105,10 +133,10 @@ class AssignmentService:
             expected_etag: 前端读取方案时取得的乐观锁版本。
 
         Returns:
-            发布后的最新完整分配方案（含缺额提醒与新版本 ETag）。
+            发布后的分配方案，包括已发布任务、缺额和编辑版本。
 
         Raises:
-            BusinessError: 未到正文截止、版本冲突、配对失效、自动任务关键词失配或人工任务缺原因(409)时抛出。
+            BusinessError: 正文未截止、编辑版本冲突或待发布任务不再符合分配规则。
         """
         with self.database.transaction() as connection:
             snapshot, etag = self.load(connection, conference_id, operator_id, generating=True)
@@ -134,13 +162,30 @@ class AssignmentService:
 
     @staticmethod
     def check_version(current: str, expected: str) -> None:
-        """版本变化时要求主动加载，防止旧页面调整新方案。"""
+        """版本变化时要求主动加载，防止旧页面调整新方案。
+
+        Args:
+            current: 调用方读取的当前业务记录或修改前的状态。
+            expected: 调用方上次读取业务数据时取得的版本。
+
+        Raises:
+            BusinessError: 方案或分配依据已变化，请重新加载。
+        """
         if current != expected:
             raise BusinessError('ASSIGNMENT_CONFLICT', '方案或分配依据已变化，请重新加载', 409)
 
     @staticmethod
     def validate_pairs(conference_id: int, snapshot: AssignmentSnapshot, pairs: tuple[Assignment, ...]) -> None:
-        """复用算法的任务校验，只检查给定配对，不生成新任务。"""
+        """复用算法的任务校验，只检查给定配对，不生成新任务。
+
+        Args:
+            conference_id: 目标会议的编号。
+            snapshot: 本会议的论文、评审人员、已有任务及分配约束。
+            pairs: 需要检查资格、回避和容量的论文与审稿人配对。
+
+        Raises:
+            BusinessError: 任务不满足论文资格、会议身份、回避、容量或每篇人数要求，也不能重复分配。
+        """
         try:
             AssignmentMatcher(conference_id, snapshot.target).validate(snapshot.papers, snapshot.reviewers, pairs)
         except ValueError:
@@ -148,7 +193,9 @@ class AssignmentService:
 
     def load(self, connection: DatabaseConnection, conference_id: int, operator_id: int,
              generating: bool = False) -> tuple[AssignmentSnapshot, str]:
-        """校验管理员权限，锁定会议并补查送审资格，读取分配快照及乐观锁版本。
+        """读取会议管理员可管理的评审分配数据及版本。
+
+        generating 为 True 时要求正文已截止，适用于生成或发布方案。读取快照前补判到期论文的送审资格。
 
         Args:
             connection: 外层事务连接。
@@ -157,12 +204,11 @@ class AssignmentService:
             generating: 为 True 时强制要求会议已过正文截止时间。
 
         Returns:
-            二元组 (snapshot, etag)：
-                - snapshot: 锁内读取的论文、审稿人、回避及任务完整快照。
-                - etag: 覆盖会议时间与全部快照数据的带双引号 SHA-256 版本号。
+            二元组 (snapshot, etag)： - snapshot: 锁内读取的论文、审稿人、回避及任务完整快照。 - etag: 覆盖会
+            议时间与全部快照数据的带双引号 SHA-256 版本号。
 
         Raises:
-            BusinessError: 非本会议管理员(403)或 generating 为真但尚未正文截止(409)时抛出。
+            BusinessError: 正文截止后才能生成评审分配方案。
         """
         self.conferences.require_admin(connection, conference_id, operator_id)
         # 先锁会议时间线，保证后续资格补查与快照读取遵循统一锁顺序
@@ -180,15 +226,23 @@ class AssignmentService:
         return snapshot, '"' + hashlib.sha256(content.encode()).hexdigest() + '"'
 
     def get_plan(self, conference_id: int, operator_id: int) -> AssignmentPlan:
-        """读取真实已保存的方案及缺额；不存在方案时返回空任务和当前版本。"""
+        """读取真实已保存的方案及缺额；不存在方案时返回空任务和当前版本。
+
+        Args:
+            conference_id: 目标会议的编号。
+            operator_id: 执行本次操作的登录用户编号。
+
+        Returns:
+            当前会议的任务分配方案、缺额以及编辑版本。
+        """
         with self.database.transaction() as connection:
             snapshot, etag = self.load(connection, conference_id, operator_id)
             return self.describe(conference_id, snapshot, etag)
 
     def generate(self, conference_id: int, operator_id: int, expected_etag: str) -> AssignmentPlan:
-        """在同一事务内重新生成并保存待确认分配方案。
+        """会议管理员重新生成并保存待确认的评审方案。
 
-        有效论文的已发布任务保持固定，未发布草案全部重建，历史撤稿任务原样保留且不占容量。
+        正文截止后可运行。已发布的有效任务继续占用容量，历史任务保留，待发布任务全部重建。
 
         Args:
             conference_id: 目标会议编号。
@@ -196,10 +250,10 @@ class AssignmentService:
             expected_etag: 前端从 get_plan 获取的乐观锁版本。
 
         Returns:
-            保存后的最新完整分配方案及新版本 ETag。
+            保存后的待确认方案，包括保留任务、新生成任务、缺额和编辑版本。
 
         Raises:
-            BusinessError: 未到正文截止、版本冲突或已发布任务与最新资料冲突(409)时抛出。
+            BusinessError: 正文未截止、编辑版本冲突或固定任务不再满足资格与容量规则。
         """
         with self.database.transaction() as connection:
             snapshot, etag = self.load(connection, conference_id, operator_id, generating=True)
@@ -219,7 +273,7 @@ class AssignmentService:
 
     @staticmethod
     def describe(conference_id: int, snapshot: AssignmentSnapshot, etag: str) -> AssignmentPlan:
-        """基于数据库已保存任务汇总缺额原因、共同关键词与配对合法性。
+        """汇总评审方案中的缺额、匹配依据及配对有效性。
 
         Args:
             conference_id: 目标会议编号。

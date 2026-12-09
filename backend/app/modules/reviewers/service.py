@@ -1,3 +1,5 @@
+"""提供会议专家管理的业务操作。"""
+
 from datetime import timedelta
 import hashlib
 import json
@@ -15,8 +17,24 @@ from app.modules.reviewers.schemas import ReviewerImportData
 
 
 class ReviewerService:
+    """处理会议专家管理的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        conferences: 供当前业务查询会议配置及管理身份的依赖。
+        auth: 负责账号认证和新专家开户的服务。
+    """
     def __init__(self, database: Database, repository: ReviewerRepository,
                  conferences: ConferenceService, auth: AuthService) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+            conferences: 供当前业务查询会议配置及管理身份的依赖。
+            auth: 负责账号认证和新专家开户的服务。
+        """
         self.database = database
         self.repository = repository
         self.conferences = conferences
@@ -24,12 +42,35 @@ class ReviewerService:
 
     @staticmethod
     def profile_etag(conference_id: int, user_id: int, data: ReviewerProfile) -> str:
-        """按身份、容量及关键词生成内容版本；任务数变化通过保存时重新检查处理。"""
+        """按身份、容量及关键词生成内容版本；任务数变化通过保存时重新检查处理。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            data: 此次请求中待校验并处理的业务表单。
+
+        Returns:
+            经过本次处理得到的文本值。
+        """
         content = [conference_id, user_id, data.review_capacity, [item.model_dump() for item in data.keywords]]
         return '"' + hashlib.sha256(json.dumps(content, ensure_ascii=False, sort_keys=True).encode()).hexdigest() + '"'
 
     def profile(self, conference_id: int, user_id: int, operator_id: int | None = None) -> ReviewerProfile:
-        """读取本人资料；管理端传operator_id，先检查其会议管理权限。"""
+        """查看审稿人在指定会议的审稿容量及领域关键词。
+
+        operator_id 为 None 时本人查看，传入用户编号时按会议管理员权限查看。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            operator_id: 为 None 时由本人查看，传入编号时按会议管理员权限查询。
+
+        Returns:
+            该审稿人在指定会议的领域关键词、容量与已占用任务数。
+
+        Raises:
+            BusinessError: 没有该会议的审稿身份。
+        """
         with self.database.transaction() as connection:
             if operator_id is not None:
                 self.conferences.require_admin(connection, conference_id, operator_id)
@@ -39,22 +80,22 @@ class ReviewerService:
             return result
 
     def update_profile(self, conference_id: int, user_id: int, data: ReviewerProfileUpdate, expected_etag: str, operator_id: int | None = None) -> ReviewerProfile:
-        """保存审稿人的会议领域关键词与评审容量（按先会议后身份顺序加锁）。
+        """保存审稿人在指定会议的容量和评审领域。
 
-        未发布草案同样占用容量，撤稿、删除和退出论文不占容量；任一步失败整体回滚。
+        operator_id 为 None 时由本人编辑，传入用户编号时由会议管理员代改。容量不得低于实际占用数，待发布草案也计入占用。
 
         Args:
             conference_id: 目标会议编号。
             user_id: 目标审稿人用户编号。
             data: 完整的容量与关键词更新表单。
             expected_etag: 页面加载时取得的乐观锁版本。
-            operator_id: 本人操作传 None；会议管理员代为修改时传入管理员编号。
+            operator_id: 为 None 时由本人编辑，传入编号时按会议管理员权限代改。
 
         Returns:
             更新后的最新审稿人会议资料 ReviewerProfile。
 
         Raises:
-            BusinessError: 无管理权限(403)、无该会议审稿身份(404)、版本冲突或容量低于已占用数(409)时抛出。
+            BusinessError: 没有该会议的审稿身份、会议资料已修改，请重新加载后再保存。
         """
         with self.database.transaction() as connection:
             # 先锁会议再查/改审稿身份，与自动分配保持一致的锁顺序防死锁
@@ -74,7 +115,19 @@ class ReviewerService:
             return result
 
     def own_conferences(self, user_id: int, page: int, page_size: int) -> ReviewerConferenceList:
-        """分页列出本人审稿会议，为填写会议资料提供入口。"""
+        """分页列出本人审稿会议，为填写会议资料提供入口。
+
+        Args:
+            user_id: 目标用户账号的编号。
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+
+        Raises:
+            BusinessError: 分页参数不合法。
+        """
         if page < 1 or not 1 <= page_size <= 100:
             raise BusinessError('INVALID_PAGINATION', '分页参数不合法', 422)
         with self.database.transaction() as connection:
@@ -82,9 +135,9 @@ class ReviewerService:
         return ReviewerConferenceList(items=items, total=total, page=page, page_size=page_size)
 
     def add(self, conference_id: int, operator_id: int, data: ReviewerCreate) -> ReviewerAdded:
-        """为会议添加审稿人：新邮箱同事务开户并入队初始密码邮件，已有邮箱复用原账号与资料。
+        """会议管理员按邮箱添加审稿人并设置会议身份。
 
-        若不同会议并发为同一新邮箱开户触发唯一约束冲突，会自动重试一次复用已建账号。
+        已有邮箱沿用原账号和资料。新邮箱开户并安排发送初始密码邮件。
 
         Args:
             conference_id: 目标会议编号。
@@ -95,7 +148,8 @@ class ReviewerService:
             包含审稿人信息及 account_created/membership_created 标记的 ReviewerAdded。
 
         Raises:
-            BusinessError: 无管理权限(403)或重试后仍发生并发冲突(409)时抛出。
+            BusinessError: 账号或会议身份已发生变化，请刷新后重试。
+            AssertionError: 添加审稿人未返回结果。
         """
         for attempt in range(2):
             try:
@@ -131,7 +185,20 @@ class ReviewerService:
         raise AssertionError('添加审稿人未返回结果')
 
     def list_page(self, conference_id: int, operator_id: int, page: int, page_size: int) -> ReviewerList:
-        """检查会议管理权限后分页查询；页码从1开始。"""
+        """检查会议管理权限后分页查询；页码从 1 开始。
+
+        Args:
+            conference_id: 目标会议的编号。
+            operator_id: 执行本次操作的登录用户编号。
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+
+        Raises:
+            BusinessError: 分页参数不合法。
+        """
         if page < 1 or not 1 <= page_size <= 100:
             raise BusinessError('INVALID_PAGINATION', '分页参数不合法', 422)
         with self.database.transaction() as connection:

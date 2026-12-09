@@ -1,3 +1,5 @@
+"""提供会议日程的业务操作。"""
+
 import hashlib
 
 from psycopg2.extensions import connection as DatabaseConnection
@@ -12,14 +14,40 @@ from app.modules.schedule.schemas import PublicEvent, ScheduleEvent, ScheduleFor
 
 
 class ScheduleService:
+    """处理会议日程的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        conferences: 供当前业务查询会议配置及管理身份的依赖。
+        permissions: 提供文件访问与上传关联权限检查的仓储。
+    """
     def __init__(self, database: Database, repository: ScheduleRepository) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+        """
         self.database = database
         self.repository = repository
         self.conferences = ConferenceRepository()
         self.permissions = DiscussionRepository()
 
     def lock_conference(self, connection: DatabaseConnection, conference_id: int, user_id: int) -> ConferenceTimeline:
-        """先锁会议行再校验会议管理权限（被日程、专题、门户内容、概览等模块共同复用）。"""
+        """取得会务管理操作所需的会议及管理员访问权限。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            当前管理员可以维护的会议时间与会务配置。
+
+        Raises:
+            BusinessError: 会议不存在或无管理权限。
+        """
         conference = self.conferences.get_timeline(connection, conference_id, for_update=True)
         if conference is None or not self.permissions.is_admin(connection, conference_id, user_id):
             raise BusinessError('CONFERENCE_NOT_FOUND', '会议不存在或无管理权限', 404)
@@ -27,12 +55,28 @@ class ScheduleService:
 
     @staticmethod
     def version(event: ScheduleEvent, conference: ConferenceTimeline) -> str:
-        """以日程内容与会议时间线共同生成 SHA-256 乐观锁版本，防止旧页面覆盖新安排。"""
+        """生成包含活动资料与会议时间线的日程编辑版本。
+
+        Args:
+            event: 待计算编辑版本的日程活动。
+            conference: 当前业务所依据的会议资料和有效阶段时间。
+
+        Returns:
+            根据当前业务状态生成的编辑版本。
+        """
         content = event.model_dump_json(exclude={'etag'}) + conference.model_dump_json()
         return '"' + hashlib.sha256(content.encode()).hexdigest() + '"'
 
     def list_managed(self, conference_id: int, user_id: int) -> ScheduleList:
-        """管理员读取本会议全部日程安排、可关联报告选项及会议举办时间范围。"""
+        """管理员读取本会议全部日程安排、可关联报告选项及会议举办时间范围。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+        """
         with self.database.transaction() as connection:
             conference = self.lock_conference(connection, conference_id, user_id)
             events = self.repository.events(connection, conference_id)
@@ -47,14 +91,35 @@ class ScheduleService:
             )
 
     def find(self, connection: DatabaseConnection, conference_id: int, event_id: int) -> ScheduleEvent:
-        """在指定会议范围内查找单条日程，跨会议编号统一按 404 处理。"""
+        """查询管理员所负责会议中的一项指定日程活动。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            event_id: 目标会议日程活动的编号。
+
+        Returns:
+            属于当前会议的指定日程活动及其编辑版本。
+
+        Raises:
+            BusinessError: 日程不存在。
+        """
         event = next((item for item in self.repository.events(connection, conference_id) if item.id == str(event_id)), None)
         if event is None:
             raise BusinessError('SCHEDULE_NOT_FOUND', '日程不存在', 404)
         return event
 
     def read(self, conference_id: int, user_id: int, event_id: int) -> ScheduleEvent:
-        """管理员读取单条日程及其乐观锁版本，供编辑表单回填。"""
+        """管理员读取单条日程及其乐观锁版本，供编辑表单回填。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            event_id: 目标会议日程活动的编号。
+
+        Returns:
+            指定活动的时间、场地、关联报告及发布状态。
+        """
         with self.database.transaction() as connection:
             conference = self.lock_conference(connection, conference_id, user_id)
             event = self.find(connection, conference_id, event_id)
@@ -69,7 +134,23 @@ class ScheduleService:
         event_id: int | None = None,
         expected_etag: str | None = None,
     ) -> ScheduleEvent:
-        """在会议行锁内完成时间范围、报告状态及地点/嘉宾时间冲突校验并保存日程。"""
+        """会议管理员新增或调整活动的时间、场地和嘉宾。
+
+        活动须在会议举办期间，同一场地或同一嘉宾的活动时段不可重叠。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            form: 本次新增或更新所使用的业务表单。
+            event_id: 目标会议日程活动的编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Returns:
+            保存后的日程活动、关联报告及编辑版本。
+
+        Raises:
+            BusinessError: 日程或会议安排已变化，请重新加载、活动时间必须位于会议举办时间内、报告不存在或不属于本会议。
+        """
         with self.database.transaction() as connection:
             # 1. 锁会议行（保证并发排期冲突检测串行化）；修改时先核对乐观锁 ETag
             conference = self.lock_conference(connection, conference_id, user_id)
@@ -111,7 +192,17 @@ class ScheduleService:
             return result
 
     def delete(self, conference_id: int, user_id: int, event_id: int, expected_etag: str) -> None:
-        """核对最新版本后删除日程，释放对应地点与嘉宾时间段。"""
+        """核对最新版本后删除日程，释放对应地点与嘉宾时间段。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            event_id: 目标会议日程活动的编号。
+            expected_etag: 调用方上次读取记录时得到的编辑版本。
+
+        Raises:
+            BusinessError: 日程已变化，请重新加载后删除。
+        """
         with self.database.transaction() as connection:
             conference = self.lock_conference(connection, conference_id, user_id)
             event = self.find(connection, conference_id, event_id)
@@ -121,7 +212,20 @@ class ScheduleService:
             self.repository.delete(connection, conference_id, event_id)
 
     def public(self, conference_id: int, event_id: int | None = None) -> list[PublicEvent]:
-        """公开门户读取已发布会议的可见日程（若传 event_id 则只返回单条）。"""
+        """访客查询公开会议当前可展示的日程安排。
+
+        event_id 有值时仅读取指定活动。
+
+        Args:
+            conference_id: 目标会议的编号。
+            event_id: 目标会议日程活动的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+
+        Raises:
+            BusinessError: 会议不存在或未发布、日程不存在或未发布。
+        """
         with self.database.transaction() as connection:
             conference = self.conferences.get_timeline(connection, conference_id)
             if conference is None or not conference.is_published:

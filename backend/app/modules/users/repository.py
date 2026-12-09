@@ -1,3 +1,5 @@
+"""提供个人资料管理的数据库查询及写入。"""
+
 from typing import cast
 from psycopg2.extensions import connection as DatabaseConnection
 from app.modules.users.types import ProfileRecord
@@ -7,8 +9,17 @@ from app.modules.users.schemas import UserOption
 
 
 class UserRepository:
+    """访问个人资料管理所需的数据库记录。"""
     def find_verified_ids_by_emails(self, connection: DatabaseConnection, emails: list[str]) -> dict[str, int]:
-        """按规范化邮箱查询已验证账号，返回邮箱到ID的映射，未注册或未验证的邮箱不加入。"""
+        """根据署名邮箱查找可关联的已验证用户账号。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            emails: 待查找关联账号的规范化署名邮箱。
+
+        Returns:
+            字典，键为已验证的邮箱地址，值为对应的账号编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute('SELECT email,id FROM users WHERE email=ANY(%s) AND email_verified_at IS NOT NULL', (emails,))
             return {str(row[0]): int(row[1]) for row in cursor.fetchall()}
@@ -19,10 +30,17 @@ class UserRepository:
         user_id: int,
         for_update: bool = False
     ) -> ProfileRecord | None:
-        """查询用户的个人资料，未找到返回 None。
+        """查询指定账号的基本资料和用于编辑的更新时间。
 
-        connection：服务层当前事务的连接；user_id：用户编号。
-        for_update：为 True 时锁定用户行，供版本检查和修改资料使用。
+        for_update 为 True 时供调用方在当前事务内修改资料。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+            for_update: True 时保留该记录的写锁至当前事务结束。
+
+        Returns:
+            账号资料及更新时间。没有匹配账号时返回 None。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             sql = """
@@ -43,8 +61,12 @@ class UserRepository:
     ) -> list[ProfileRecord]:
         """按完整姓名查询个人资料，返回所有同名用户，未找到返回空列表。
 
-        connection：服务层当前事务的连接；user_name：需要精确匹配的姓名。
-        返回记录可以通过字段名访问，例如 user["email"]。
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_name: 需要精确匹配的完整用户姓名。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute("""
@@ -61,11 +83,17 @@ class UserRepository:
         user_email: str,
         for_update: bool = False,
     ) -> ProfileRecord | None:
-        """按完整邮箱查询一位用户的个人资料，未找到返回 None。
+        """查询指定邮箱对应账号的个人资料和联系方式。
 
-        connection：服务层当前事务的连接。
-        user_email：已去除首尾空白并转为小写的邮箱，由调用方整理。
-        for_update：为 True 时锁定用户行，锁保留到当前事务结束。
+        for_update 为 True 时保留账号记录的写锁至事务结束。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_email: 需要精确匹配的规范化账号邮箱。
+            for_update: True 时保留该记录的写锁至当前事务结束。
+
+        Returns:
+            邮箱对应的账号和当前个人资料。查不到账号时返回 None。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             sql = """
@@ -88,8 +116,14 @@ class UserRepository:
     ) -> list[UserOption]:
         """按姓名或邮箱搜索用户，返回当前页的用户列表。
 
-        connection：当前事务连接；keyword：搜索关键词。
-        limit：本页最多返回的数量；offset：跳过的记录数。
+        Args:
+            connection: 调用方当前的数据库连接。
+            keyword: 用于筛选业务记录的搜索词。
+            limit: 最多返回或处理的记录数。
+            offset: 分页查询时跳过的记录数。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
@@ -115,8 +149,12 @@ class UserRepository:
     ) -> int:
         """统计姓名或邮箱符合搜索条件的用户总数。
 
-        connection：当前事务连接；keyword：与search使用相同的关键词。
-        返回全部匹配人数，不受分页限制，没有匹配用户时返回0。
+        Args:
+            connection: 调用方当前的数据库连接。
+            keyword: 用于筛选业务记录的搜索词。
+
+        Returns:
+            本次操作统计或处理的记录数量。
         """
         with connection.cursor() as cursor:
             cursor.execute(
@@ -139,7 +177,10 @@ class UserRepository:
     ) -> None:
         """保存服务层整理后的资料，并更新资料修改时间。
 
-        connection：当前事务连接；user_id：用户编号；data：整理后的资料模型。
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+            data: 此次请求中待校验并处理的业务表单。
         """
         with connection.cursor() as cursor:
             cursor.execute(

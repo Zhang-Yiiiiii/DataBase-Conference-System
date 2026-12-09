@@ -1,27 +1,56 @@
+"""提供论文与审稿人分配的关键词匹配、回避及容量算法。"""
+
 from collections import Counter
 
 from app.modules.assignments.types import Assignment, AssignmentShortage, MatchingPaper, MatchingReviewer, MatchingResult
 
 
 def normalize_keywords(values: tuple[str, ...]) -> set[str]:
-    """英文词去首尾空白、转小写并去重，与现有关键词保存规则一致。"""
+    """英文词去首尾空白、转小写并去重，与现有关键词保存规则一致。
+
+    Args:
+        values: 导入记录的原始列值。
+
+    Returns:
+        去除首尾空白、统一小写并去重后的非空英文关键词集合。
+    """
     return {value.strip().lower() for value in values if value.strip()}
 
 
 class AssignmentMatcher:
-    """按候选稀缺程度及关键词匹配进行贪心分配，只处理内存数据。"""
+    """按候选稀缺程度及关键词匹配进行贪心分配，只处理内存数据。
+
+    Attributes:
+        conference_id: 目标会议的编号。
+        target: 每篇论文计划分配的审稿人数。
+    """
 
     def __init__(self, conference_id: int, reviewers_per_paper: int = 3) -> None:
-        """conference_id限定本次会议，reviewers_per_paper是每篇所需人数。"""
+        """初始化指定会议的评审匹配规则和目标人数。
+
+        Args:
+            conference_id: 目标会议的编号。
+            reviewers_per_paper: 每篇论文计划分配的审稿人数。
+
+        Raises:
+            ValueError: 会议编号和每篇评审人数必须为正数。
+        """
         if conference_id <= 0 or reviewers_per_paper <= 0:
             raise ValueError('会议编号和每篇评审人数必须为正数')
         self.conference_id = conference_id
         self.target = reviewers_per_paper
 
     def allowed(self, paper: MatchingPaper, reviewer: MatchingReviewer) -> bool:
-        """检查资格、会议归属及本人/人工回避；容量在每次选择时单独检查。
+        """判断论文和审稿人是否满足分配资格与回避要求。
 
-        作者既按账号编号检查，也按全部署名邮箱检查，未注册作者也参与回避。
+        署名账号和规范化邮箱均参与回避检查，未注册作者也适用。容量由分配环节单独校验。
+
+        Args:
+            paper: 本次处理的论文及其业务状态。
+            reviewer: 审稿人的账号资料和会议审稿身份。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
         """
         author_emails = {email.strip().lower() for email in paper.author_emails}
         return (paper.eligible and paper.conference_id == self.conference_id
@@ -32,19 +61,35 @@ class AssignmentMatcher:
 
     @staticmethod
     def shared_keywords(paper: MatchingPaper, reviewer: MatchingReviewer) -> set[str]:
-        """计算论文与专家共同的英文关键词，供打分和方案展示使用。"""
+        """计算论文与专家共同的英文关键词，供打分和方案展示使用。
+
+        Args:
+            paper: 本次处理的论文及其业务状态。
+            reviewer: 审稿人的账号资料和会议审稿身份。
+
+        Returns:
+            论文关键词和审稿人领域关键词规范化后的交集。
+        """
         return normalize_keywords(paper.keywords) & normalize_keywords(reviewer.keywords)
 
     @staticmethod
     def score(paper: MatchingPaper, reviewer: MatchingReviewer) -> int:
-        """共同英文关键词越多，自动分配时越优先。"""
+        """共同英文关键词越多，自动分配时越优先。
+
+        Args:
+            paper: 本次处理的论文及其业务状态。
+            reviewer: 审稿人的账号资料和会议审稿身份。
+
+        Returns:
+            双方规范化后共同关键词的个数。
+        """
         return len(AssignmentMatcher.shared_keywords(paper, reviewer))
 
     def validate(self, papers: list[MatchingPaper], reviewers: list[MatchingReviewer],
                  fixed: tuple[Assignment, ...]) -> tuple[Counter[int], Counter[int]]:
-        """校验给定评审配对的合法性，并统计审稿人负担与论文已分配人数。
+        """校验整组论文与审稿人的配对，并统计任务负担。
 
-        仅执行校验，不生成新任务；人工跨领域任务允许通过，原因由服务层检查。
+        fixed 表示参与本次校验的全部有效任务，撤稿等历史任务不计入。人工跨领域配对仍须满足资格、回避和容量约束。
 
         Args:
             papers: 本次校验涉及的有效论文快照列表。
@@ -52,12 +97,10 @@ class AssignmentMatcher:
             fixed: 待校验的全部有效任务配对（不包含撤稿等历史任务）。
 
         Returns:
-            二元组 (loads, counts)：
-                - loads: 审稿人当前负担，映射为 {reviewer_id: 已分配任务数}。
-                - counts: 论文当前人数，映射为 {paper_id: 已分配审稿人数}。
+            二元组，依次按审稿人、按论文统计当前的任务数量。
 
         Raises:
-            ValueError: 编号重复、容量为负，或配对违反资格、回避、重复及容量上限时抛出。
+            ValueError: 论文或审稿人编号重复、审稿容量不能为负数、已有任务重复。
         """
         paper_map = {paper.id: paper for paper in papers}
         reviewer_map = {reviewer.id: reviewer for reviewer in reviewers}
@@ -86,20 +129,20 @@ class AssignmentMatcher:
 
     def generate(self, papers: list[MatchingPaper], reviewers: list[MatchingReviewer],
                  fixed: tuple[Assignment, ...] = ()) -> MatchingResult:
-        """按稀缺优先与关键词匹配生成待确认评审分配方案（不修改入参）。
+        """根据候选稀缺程度和领域匹配生成待确认方案。
 
-        固定任务优先占用容量并允许保留跨领域配对；自动新增仅选择有关键词交集的审稿人。
+        fixed 表示必须保留的有效配对，并优先占用容量。自动分配仅使用有共同关键词的候选人。
 
         Args:
             papers: 本次会议的论文快照列表，须包含 fixed 涉及的全部有效论文。
             reviewers: 本次会议的审稿人快照列表，须包含 fixed 涉及的全部审稿人。
-            fixed: 已发布且不可变动的有效任务配对（撤稿等历史任务不传入）。
+            fixed: 必须保留且仍占用容量的有效配对，历史任务不计入。
 
         Returns:
             包含完整分配配对（含 fixed 与自动新增）及各篇缺额诊断的 MatchingResult。
 
         Raises:
-            ValueError: 入参编号重复、容量为负，或 fixed 违反回避/容量约束时抛出。
+            ValueError: 固定配对存在重复、超出容量或违反资格和回避限制。
         """
         loads, counts = self.validate(papers, reviewers, fixed)
         reviewer_map = {reviewer.id: reviewer for reviewer in reviewers}

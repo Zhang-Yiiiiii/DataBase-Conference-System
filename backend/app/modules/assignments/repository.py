@@ -1,3 +1,5 @@
+"""提供论文与审稿人分配的数据库查询及写入。"""
+
 from collections import defaultdict
 
 from psycopg2.extensions import connection as DatabaseConnection
@@ -13,6 +15,7 @@ from app.modules.assignments.types import (
 
 
 class AssignmentRepository:
+    """访问论文与审稿人分配所需的数据库记录。"""
     def add_manual(
         self,
         connection: DatabaseConnection,
@@ -22,7 +25,7 @@ class AssignmentRepository:
         reviewer_id: int,
         note: str,
     ) -> None:
-        """在已锁定的分配方案中插入人工审稿任务。
+        """为指定论文保存一条待发布的人工审稿任务。
 
         Args:
             connection: 外层事务连接。
@@ -74,7 +77,13 @@ class AssignmentRepository:
         conference_id: int,
         task_id: int,
     ) -> None:
-        """调用方检查任务状态后，仅删除本会议未发布任务。"""
+        """移除当前会议分配中尚未发布的指定审稿任务。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            task_id: 目标审稿任务的编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -92,7 +101,13 @@ class AssignmentRepository:
         conference_id: int,
         operator_id: int,
     ) -> None:
-        """在同一事务内记录首次发布信息，并发布有效论文的未发布任务。"""
+        """发布有效论文中待确认的任务并记录首次发布信息。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            operator_id: 执行本次操作的登录用户编号。
+        """
         with connection.cursor() as cursor:
             # 仅在首次发布时写入 first_published_at 与 published_by，后续补发不覆盖
             cursor.execute(
@@ -131,7 +146,9 @@ class AssignmentRepository:
         connection: DatabaseConnection,
         conference_id: int,
     ) -> AssignmentSnapshot:
-        """在会议锁内按编号顺序锁定论文和审稿人，批量组装分配算法输入快照。
+        """查询会议论文、审稿人、回避关系和已有分配任务。
+
+        调用方须持有会议锁。历史任务用于展示，仍有效的任务用于计算容量。
 
         Args:
             connection: 外层已持有会议行锁的事务连接。

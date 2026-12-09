@@ -1,3 +1,5 @@
+"""提供会议门户的数据库查询及写入。"""
+
 from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
 
@@ -10,12 +12,21 @@ from app.modules.portal.schemas import (
 
 
 class PortalRepository:
+    """访问会议门户所需的数据库记录。"""
     def list_organizations(
         self,
         connection: DatabaseConnection,
         conference_id: int,
     ) -> list[Organization]:
-        """按展示顺序读取conference_id的单位，connection由服务层传入。"""
+        """按展示顺序查询会议的主办和协办单位资料。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 """
@@ -56,7 +67,13 @@ class PortalRepository:
         conference_id: int,
         data: OrganizationInput,
     ) -> None:
-        """将单位资料和Logo关联写入指定会议，与会议版本更新共用事务。"""
+        """将单位资料和 Logo 关联写入指定会议，与会议版本更新共用事务。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            data: 此次请求中待校验并处理的业务表单。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -87,7 +104,17 @@ class PortalRepository:
         organization_id: int,
         data: OrganizationInput,
     ) -> bool:
-        """更新本会议的单位资料及Logo关联，未匹配编号时返回False。"""
+        """更新本会议的单位资料及 Logo 关联，未匹配编号时返回 False。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            organization_id: 目标主办或协办单位的编号。
+            data: 此次请求中待校验并处理的业务表单。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -118,7 +145,16 @@ class PortalRepository:
         conference_id: int,
         organization_id: int,
     ) -> bool:
-        """删除本会议的单位展示记录，未匹配编号时返回False。"""
+        """删除本会议的单位展示记录，未匹配编号时返回 False。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            organization_id: 目标主办或协办单位的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -134,7 +170,12 @@ class PortalRepository:
         connection: DatabaseConnection,
         conference_id: int,
     ) -> None:
-        """单位内容改变后同步更新会议版本，由调用方提交事务。"""
+        """单位内容改变后同步更新会议版本，由调用方提交事务。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -151,7 +192,13 @@ class PortalRepository:
         conference_id: int,
         is_published: bool,
     ) -> None:
-        """更新公开状态，首次发布时间保留，供下架后的业务判断使用。"""
+        """更新公开状态，首次发布时间保留，供下架后的业务判断使用。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            is_published: 该条内容是否已对外发布。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -174,7 +221,16 @@ class PortalRepository:
         limit: int,
         offset: int,
     ) -> list[PublicConferenceItem]:
-        """分页读取公开会议；limit为条数，offset为跳过数量。"""
+        """分页读取公开会议；limit 为条数，offset 为跳过数量。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            limit: 最多返回或处理的记录数。
+            offset: 分页查询时跳过的记录数。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 """
@@ -201,7 +257,14 @@ class PortalRepository:
             ]
 
     def count_public(self, connection: DatabaseConnection) -> int:
-        """统计当前公开会议总数。"""
+        """统计当前已发布且可在公开门户查看的会议总数。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -219,7 +282,15 @@ class PortalRepository:
         connection: DatabaseConnection,
         conference_id: int,
     ) -> PublicConference | None:
-        """只读取已发布会议的公开字段，下架或不存在时返回None。"""
+        """只读取已发布会议的公开字段，下架或不存在时返回 None。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            会议已发布的介绍、征文和组织单位资料。未公开时返回 None。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 """

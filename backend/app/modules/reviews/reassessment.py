@@ -1,3 +1,5 @@
+"""提供论文评审的审稿复评查询及提交。"""
+
 import hashlib
 from datetime import datetime
 
@@ -13,7 +15,12 @@ from app.modules.reviews.initial_service import InitialReviewService
 
 
 class ReassessmentForm(BaseModel):
-    """审稿人复评提交表单（最终建议 + 复评理由）。"""
+    """审稿人复评提交表单（最终建议 + 复评理由）。
+
+    Attributes:
+        recommendation: 审稿人给出的接收或拒稿建议档次。
+        reason: 产生当前业务状态或执行操作的具体原因。
+    """
 
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     recommendation: Recommendation
@@ -21,7 +28,13 @@ class ReassessmentForm(BaseModel):
 
 
 class ReassessmentRecord(ReassessmentForm):
-    """数据库 review_reassessments 表中的复评记录。"""
+    """数据库 review_reassessments 表中的复评记录。
+
+    Attributes:
+        task_id: 目标审稿任务的编号。
+        submitted_at: 业务表单正式提交的时间。
+        updated_at: 该记录最近一次保存的时间。
+    """
 
     task_id: int
     submitted_at: datetime
@@ -29,7 +42,14 @@ class ReassessmentRecord(ReassessmentForm):
 
 
 class ReassessmentWindow(BaseModel):
-    """单篇论文的有效复评起止窗口及关联发布状态。"""
+    """单篇论文的有效复评起止窗口及关联发布状态。
+
+    Attributes:
+        starts_at: 本条记录对应活动或业务窗口的开始时间。
+        due_at: 当前操作适用的截止时间。
+        initial_published_at: 初审意见的公开时间。
+        decision_published_at: 录用决定实际上向作者公开的时间。
+    """
 
     starts_at: datetime
     due_at: datetime
@@ -38,7 +58,17 @@ class ReassessmentWindow(BaseModel):
 
 
 class ReassessmentResponse(BaseModel):
-    """返回给审稿人前端的复评状态、窗口与表单内容。"""
+    """返回给审稿人前端的复评状态、窗口与表单内容。
+
+    Attributes:
+        task_id: 目标审稿任务的编号。
+        form: 本次新增或更新所使用的业务表单。
+        submitted_at: 业务表单正式提交的时间。
+        starts_at: 本条记录对应活动或业务窗口的开始时间。
+        due_at: 当前操作适用的截止时间。
+        can_edit: 当前账号是否可以修改相应资料。
+        lock_reason: 当前业务操作受限的说明，空值表示可操作。
+    """
 
     task_id: str
     form: ReassessmentForm | None
@@ -50,8 +80,17 @@ class ReassessmentResponse(BaseModel):
 
 
 class ReassessmentRepository:
+    """访问论文评审所需的数据库记录。"""
     def window(self, connection: DatabaseConnection, task_id: int) -> ReassessmentWindow:
-        """读取本任务的有效复评窗口（优先取论文例外延期，否则沿用会议默认时间）。"""
+        """读取本任务的有效复评窗口（优先取论文例外延期，否则沿用会议默认时间）。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+
+        Returns:
+            该项审稿任务实际适用的复评起止时间。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 '''
@@ -71,14 +110,30 @@ class ReassessmentRepository:
             return ReassessmentWindow.model_validate(cursor.fetchone())
 
     def find(self, connection: DatabaseConnection, task_id: int) -> ReassessmentRecord | None:
-        """读取独立复评记录，原初审表内容始终保持不变。"""
+        """读取独立复评记录，原初审表内容始终保持不变。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+
+        Returns:
+            该任务的当前复评建议。尚未提交时返回 None。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute('SELECT * FROM review_reassessments WHERE task_id = %s', (task_id,))
             row = cursor.fetchone()
             return ReassessmentRecord.model_validate(row) if row else None
 
     def save(self, connection: DatabaseConnection, task_id: int, form: ReassessmentForm, now: datetime, exists: bool) -> None:
-        """新增或更新复评记录；修改时保留首次提交时间 submitted_at。"""
+        """新增或更新复评记录；修改时保留首次提交时间 submitted_at。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+            form: 本次新增或更新所使用的业务表单。
+            now: 判定业务窗口所使用的当前时间。
+            exists: 是否已存在匹配的业务记录。
+        """
         with connection.cursor() as cursor:
             if exists:
                 cursor.execute(
@@ -102,14 +157,36 @@ class ReassessmentRepository:
 
 
 class ReassessmentService:
+    """处理论文评审的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        initial: 查询或保存审稿初审表单的业务服务。
+    """
     def __init__(self, database: Database, repository: ReassessmentRepository) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+        """
         self.database = database
         self.repository = repository
         self.initial = InitialReviewRepository()  # 复用初审仓库的任务锁定与归属查询
 
     @staticmethod
     def etag(context: InitialReviewContext, window: ReassessmentWindow, record: ReassessmentRecord | None) -> str:
-        """将任务上下文、复评窗口与当前复评内容拼在一起算 SHA-256，防止过期页面覆盖。"""
+        """生成可检测复评期限或意见变化的编辑版本。
+
+        Args:
+            context: 操作所需的论文、会议和任务上下文。
+            window: 当前功能开放和截止的时间窗口。
+            record: 当前关联的业务记录，空值表示尚未建立。
+
+        Returns:
+            根据当前业务状态生成的编辑版本。
+        """
         content = context.model_dump_json() + window.model_dump_json() + (record.model_dump_json() if record else 'empty')
         return '"' + hashlib.sha256(content.encode()).hexdigest() + '"'
 
@@ -120,7 +197,17 @@ class ReassessmentService:
         record: ReassessmentRecord | None,
         now: datetime,
     ) -> ReassessmentResponse:
-        """按时间窗口和前置发布状态计算复评是否可编辑。"""
+        """按时间窗口和前置发布状态计算复评是否可编辑。
+
+        Args:
+            context: 操作所需的论文、会议和任务上下文。
+            window: 当前功能开放和截止的时间窗口。
+            record: 当前关联的业务记录，空值表示尚未建立。
+            now: 判定业务窗口所使用的当前时间。
+
+        Returns:
+            供界面展示的业务详情和当前可执行的操作。
+        """
         # 1. 依次检查 5 种锁定情形（必须初审已发布、回复已结束、复评未截止且结果未发布）
         reason = None
         if context.stopped:
@@ -153,9 +240,21 @@ class ReassessmentService:
         form: ReassessmentForm | None = None,
         expected_etag: str | None = None,
     ) -> tuple[ReassessmentResponse, str]:
-        """读取或保存本人复评意见（权限、复评窗口与乐观锁版本在同一事务内校验）。
+        """审稿人查看或提交本人任务的复评建议与理由。
 
-        form 为 None 时只读；非空时执行保存（不要求作者在 rebuttal 阶段必须回复过）。
+        作者未发表回复时，审稿人仍可按复评窗口提交建议。
+
+        Args:
+            task_id: 目标审稿任务的编号。
+            user_id: 目标用户账号的编号。
+            form: 为 None 时查看复评，传入表单时正式提交或修改复评。
+            expected_etag: 保存时使用最近一次读取的编辑版本，查询时可以省略。
+
+        Returns:
+            当前复评内容、开放时间和下次编辑使用的版本。
+
+        Raises:
+            BusinessError: 当前任务无法访问，或写入时复评窗口已关闭、尚未开放或版本冲突。
         """
         with self.database.transaction() as connection:
             # 1. 锁定任务并校验当前审稿人权限与任务开放状态

@@ -1,3 +1,5 @@
+"""提供账号认证的 HTTP 接口。"""
+
 from app.modules.auth.service import AuthService
 from app.modules.auth.types import SessionData
 from fastapi import APIRouter, Depends, Request, Response
@@ -14,12 +16,16 @@ router = APIRouter(prefix="/api/auth", tags=["账号"])
              dependencies=[Depends(require_json_origin)])
 def register(data: RegisterRequest, request: Request, response: Response,
              service: AuthService = Depends(get_auth_service)) -> RegisterResponse:
-    """接收邮箱注册请求，返回统一的受理提示。
+    """接收新用户的邮箱注册申请并返回统一受理结果。
 
-    data：请求体解析得到的邮箱。
-    request：FastAPI 传入的请求，用于读取来源地址或 Cookie。
-    response：FastAPI 提供的响应对象，用于设置响应头或 Cookie。
-    service：Depends 注入的认证服务。
+    Args:
+        data: 此次请求中待校验并处理的业务表单。
+        request: 当前 HTTP 请求。
+        response: 当前 HTTP 响应，用于设置会话、版本和缓存控制。
+        service: 路由使用的业务服务。
+
+    Returns:
+        供注册或密码重发页面展示的统一受理提示。
     """
     ip = request.client.host if request.client else "unknown"
     limiter: RegistrationLimiter = request.app.state.registration_limiter
@@ -33,12 +39,16 @@ def register(data: RegisterRequest, request: Request, response: Response,
              dependencies=[Depends(require_json_origin)])
 def resend_initial_password(data: RegisterRequest, request: Request, response: Response,
                             service: AuthService = Depends(get_auth_service)) -> RegisterResponse:
-    """接收重发初始密码请求，返回统一的受理提示。
+    """受理尚未完成首次改密用户的初始密码重发申请。
 
-    data：请求体解析得到的邮箱。
-    request：FastAPI 传入的请求，用于读取来源地址或 Cookie。
-    response：FastAPI 提供的响应对象，用于设置响应头或 Cookie。
-    service：Depends 注入的认证服务。
+    Args:
+        data: 此次请求中待校验并处理的业务表单。
+        request: 当前 HTTP 请求。
+        response: 当前 HTTP 响应，用于设置会话、版本和缓存控制。
+        service: 路由使用的业务服务。
+
+    Returns:
+        供注册或密码重发页面展示的统一受理提示。
     """
     ip = request.client.host if request.client else "unknown"
     limiter: RegistrationLimiter = request.app.state.registration_limiter
@@ -50,13 +60,16 @@ def resend_initial_password(data: RegisterRequest, request: Request, response: R
 
 @router.post("/login", response_model=SessionResponse, dependencies=[Depends(require_json_origin)])
 def login(data: LoginRequest, request: Request, response: Response, service: AuthService = Depends(get_auth_service)) -> SessionData:
-    """处理登录请求，把会话凭证写入浏览器 Cookie。
+    """用户使用邮箱和密码登录并建立浏览器会话。
 
-    data：请求体中的邮箱和密码。
-    request：FastAPI 传入的请求，用于读取来源地址或 Cookie。
-    response：FastAPI 提供的响应对象，用于设置响应头或 Cookie。
-    service：Depends 注入的认证服务。
-    返回前端需要的登录状态。
+    Args:
+        data: 此次请求中待校验并处理的业务表单。
+        request: 当前 HTTP 请求。
+        response: 当前 HTTP 响应，用于设置会话、版本和缓存控制。
+        service: 路由使用的业务服务。
+
+    Returns:
+        三元组，依次是会话凭证、有效秒数和用户登录状态。
     """
     ip = request.client.host if request.client else "unknown"
     limiter = request.app.state.login_limiter
@@ -72,12 +85,15 @@ def login(data: LoginRequest, request: Request, response: Response, service: Aut
 
 @router.get("/session", response_model=SessionResponse)
 def get_session(request: Request, response: Response, service: AuthService = Depends(get_auth_service)) -> SessionData:
-    """根据 Cookie 恢复页面的登录状态。
+    """恢复当前浏览器会话对应的用户登录状态。
 
-    request：FastAPI 传入的请求，用于读取来源地址或 Cookie。
-    response：FastAPI 提供的响应对象，用于设置响应头或 Cookie。
-    service：Depends 注入的认证服务。
-    返回用户信息和当前会话的 CSRF 校验值。
+    Args:
+        request: 当前 HTTP 请求。
+        response: 当前 HTTP 响应，用于设置会话、版本和缓存控制。
+        service: 路由使用的业务服务。
+
+    Returns:
+        有效 Cookie 所属账号的登录状态和下一步操作。
     """
     token = request.cookies.get(COOKIE_NAME, "")
     user = service.resolve(token)
@@ -88,10 +104,15 @@ def get_session(request: Request, response: Response, service: AuthService = Dep
 @router.post("/password/initial", status_code=204,
              dependencies=[Depends(require_json_origin), Depends(require_csrf)])
 def change_initial_password(data: InitialPasswordRequest, request: Request, service: AuthService = Depends(get_auth_service)) -> Response:
-    """处理首次改密，成功后清除 Cookie 并返回无正文响应。
+    """用户首次登录后设置个人密码并结束当前会话。
 
-    data：当前密码和新密码；request：用于读取来源地址和 Cookie。
-    service：Depends 注入的认证服务。
+    Args:
+        data: 此次请求中待校验并处理的业务表单。
+        request: 当前 HTTP 请求。
+        service: 路由使用的业务服务。
+
+    Returns:
+        无正文的改密响应，清除浏览器的旧会话 Cookie。
     """
     ip = request.client.host if request.client else "unknown"
     request.app.state.login_limiter.check(ip, "initial-password")
@@ -103,10 +124,14 @@ def change_initial_password(data: InitialPasswordRequest, request: Request, serv
 
 @router.post("/logout", status_code=204, dependencies=[Depends(require_json_origin)])
 def logout(request: Request, service: AuthService = Depends(get_auth_service)) -> Response:
-    """撤销当前会话并清除浏览器 Cookie。
+    """用户退出登录并使当前浏览器会话立即失效。
 
-    request：用于读取 Cookie 和校验请求头；service：注入的认证服务。
-    返回 HTTP 204 响应。
+    Args:
+        request: 当前 HTTP 请求。
+        service: 路由使用的业务服务。
+
+    Returns:
+        无正文的退出响应，清除浏览器会话 Cookie。
     """
     token = request.cookies.get(COOKIE_NAME)
     if token:

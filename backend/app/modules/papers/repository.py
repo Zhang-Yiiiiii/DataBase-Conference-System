@@ -1,3 +1,5 @@
+"""提供论文投稿的数据库查询及写入。"""
+
 from datetime import datetime
 
 from psycopg2.extensions import connection as DatabaseConnection
@@ -25,7 +27,15 @@ class PaperRepository:
         connection: DatabaseConnection,
         paper_id: int,
     ) -> datetime | None:
-        """撤稿窗口采用单篇例外结果时间，与结果发布服务保持一致。"""
+        """撤稿窗口采用单篇例外结果时间，与结果发布服务保持一致。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+
+        Returns:
+            单篇结果的有效发布时间，论文不存在或未配置时返回 None。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -45,7 +55,15 @@ class PaperRepository:
         connection: DatabaseConnection,
         paper_id: int,
     ) -> bool:
-        """检查该论文是否已有实际发布的决定。"""
+        """检查该论文是否已有实际发布的决定。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -64,9 +82,14 @@ class PaperRepository:
         paper_id: int,
         reason: str | None,
     ) -> None:
-        """reason为空时逻辑删除，否则记录撤稿；调用方负责检查阶段并锁定论文。
+        """记录论文已删除或已撤稿的状态及相应时间。
 
-        删除释放文件关联，编号和署名记录保留；撤稿保留全部原稿及历史任务。
+        reason 为 None 时记录删除，否则保存撤稿原因并保留原稿与任务。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            reason: 产生当前业务状态或执行操作的具体原因。
         """
         with connection.cursor() as cursor:
             if reason is None:
@@ -110,7 +133,17 @@ class PaperRepository:
         connection: DatabaseConnection,
         user_id: int | None = None,
     ) -> list[int]:
-        """查询截止后仍有待判定论文的会议；user_id用于本人页面的及时刷新。"""
+        """查询正文已截止且还有论文待判定的会议。
+
+        传入 user_id 时仅查询该用户投稿过的会议。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -132,7 +165,15 @@ class PaperRepository:
         connection: DatabaseConnection,
         conference_id: int,
     ) -> list[tuple[int, int]]:
-        """会议锁内取得待检查论文的编号和提交人，按编号锁定。"""
+        """查询会议内尚未判定送审资格的论文及提交人。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            待判定的论文列表，每项依次包含论文编号和提交人账号编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -154,7 +195,13 @@ class PaperRepository:
         paper_id: int,
         eligible: bool,
     ) -> None:
-        """记录一次截止判定；更新版本使旧页面重新加载状态。"""
+        """记录一次截止判定；更新版本使旧页面重新加载状态。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            eligible: 论文当前是否具备送审资格。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -174,7 +221,17 @@ class PaperRepository:
         limit: int,
         offset: int,
     ) -> list[PaperListItem]:
-        """分页查询本人提交且未删除的论文，会议下架不影响本人查询。"""
+        """分页查询本人提交且未删除的论文，会议下架不影响本人查询。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+            limit: 最多返回或处理的记录数。
+            offset: 分页查询时跳过的记录数。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 """
@@ -220,7 +277,15 @@ class PaperRepository:
             ]
 
     def count_owned(self, connection: DatabaseConnection, user_id: int) -> int:
-        """统计本人未删除的投稿，不按会议是否公开过滤。"""
+        """统计本人未删除的投稿，不按会议是否公开过滤。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -241,9 +306,15 @@ class PaperRepository:
         paper_id: int,
         user_id: int,
     ) -> PaperDetail | None:
-        """先按提交人限定论文，再读取作者、单位、关键词及附件。
+        """查询提交人自己的原稿、作者、署名单位和附件。
 
-        非本人、不存在或已删除均返回None；所有查询复用connection。
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            作者自己提交的有效原稿详情，包含署名、单位及文件。找不到可访问的原稿时返回 None。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 读取论文主表与所属会议名称，校验提交人归属
@@ -452,7 +523,16 @@ class PaperRepository:
         paper_id: int,
         user_id: int,
     ) -> bool:
-        """调用方先锁会议，再锁本人论文，统一与时间调整的锁定顺序。"""
+        """锁定提交人自己的未删除论文以供编辑或撤稿。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -474,10 +554,15 @@ class PaperRepository:
         data: PaperUpdate,
         user_ids: dict[str, int],
     ) -> None:
-        """按已有ID修改作者和单位，并重建本论文的单位关联及关键词。
+        """保存原稿及其署名、单位、关键词和文件关联。
 
-        current为锁定后读取的旧稿，data已由服务层检查ID归属及阶段规则。
-        为交换作者次序和邮箱，先给保留作者分配临时唯一值，再写入最终值；事务结束前恢复。
+        继续使用已有项目的编号，新项目取得独立编号。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            current: 调用方读取的当前业务记录或修改前的状态。
+            data: 此次请求中待校验并处理的业务表单。
+            user_ids: 本次操作涉及的用户账号编号列表。
         """
         paper_id = int(current.id)
         author_ids = {int(author.id) for author in data.authors if author.id is not None}
@@ -667,7 +752,15 @@ class PaperRepository:
             )
 
     def number_exists(self, connection: DatabaseConnection, paper_number: str) -> bool:
-        """插入发生唯一冲突后确认正式编号是否已被使用。"""
+        """插入发生唯一冲突后确认正式编号是否已被使用。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_number: 分配给论文并对用户展示的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -687,10 +780,17 @@ class PaperRepository:
         paper_number: str,
         data: PaperCreate,
     ) -> int:
-        """保存论文基本信息，返回数据库生成的论文ID。
+        """保存新登记的论文基本资料并返回其内部编号。
 
-        conference_id为目标会议，submitter_id来自会话，paper_number由服务层生成。
-        data为已检查的登记表单；文件权限及账号身份由服务层检查。
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            submitter_id: 登记提交该论文的作者账号编号。
+            paper_number: 分配给论文并对用户展示的编号。
+            data: 此次请求中待校验并处理的业务表单。
+
+        Returns:
+            所创建记录的内部编号。
         """
         with connection.cursor() as cursor:
             cursor.execute(
@@ -731,9 +831,15 @@ class PaperRepository:
         paper_id: int,
         affiliations: list[PaperAffiliationInput],
     ) -> dict[str, int]:
-        """保存本论文的单位，返回临时标识到数据库ID的映射。
+        """保存论文署名单位并返回表单标识与单位编号的映射。
 
-        paper_id为刚创建的论文；affiliations中的client_key只用于表单关联，不写入数据库。
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            affiliations: 论文可供作者选择的署名单位。
+
+        Returns:
+            字典，键为表单中的临时单位标识，值为保存后的署名单位编号。
         """
         unit_ids: dict[str, int] = {}
         with connection.cursor() as cursor:
@@ -764,11 +870,14 @@ class PaperRepository:
         unit_ids: dict[str, int],
         user_ids: dict[str, int],
     ) -> None:
-        """保存作者及其署名单位关联。
+        """保存论文署名作者及每位作者对应的单位关联。
 
-        unit_ids由create_affiliations返回；user_ids由服务层按已验证邮箱查得，
-        键为规范化邮箱，未匹配账号的作者user_id保存为NULL。
-        所有记录共用connection，不在循环内提交。
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            authors: 论文按署名顺序记录的作者。
+            unit_ids: 将本次表单的署名单位标识映射到已保存的单位编号。
+            user_ids: 本次操作涉及的用户账号编号列表。
         """
         with connection.cursor() as cursor:
             for author in authors:
@@ -822,7 +931,13 @@ class PaperRepository:
         paper_id: int,
         keywords: list[PaperKeywordInput],
     ) -> None:
-        """保存双语关键词，英文规范化值用于同论文查重和后续评审匹配。"""
+        """保存双语关键词，英文规范化值用于同论文查重和后续评审匹配。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            keywords: 用于展示或匹配的领域关键词。
+        """
         with connection.cursor() as cursor:
             for keyword in keywords:
                 cursor.execute(
@@ -849,7 +964,13 @@ class PaperRepository:
         paper_id: int,
         file_ids: list[str],
     ) -> None:
-        """保存原稿补充文件关联；file_ids须先由服务层检查权限、格式及占用。"""
+        """保存已选补充材料与本篇论文之间的关联。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            file_ids: 待关联的补充材料文件编号列表。
+        """
         with connection.cursor() as cursor:
             for file_id in file_ids:
                 cursor.execute(

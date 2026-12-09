@@ -1,3 +1,5 @@
+"""提供站内消息与业务邮件的评审任务开放通知。"""
+
 from datetime import datetime, timedelta
 from typing import TypedDict, cast
 
@@ -9,7 +11,17 @@ from app.modules.notifications.service import NotificationService
 
 
 class OpenTask(TypedDict):
-    """待通知审稿人的已开放评审任务摘要。"""
+    """待通知审稿人的已开放评审任务摘要。
+
+    Attributes:
+        id: 记录的唯一编号。
+        conference_id: 目标会议的编号。
+        reviewer_id: 负责评审的用户账号编号。
+        email: 用户邮箱地址。
+        name: 展示在页面上的名称。
+        paper_number: 分配给论文并对用户展示的编号。
+        due_at: 当前操作适用的截止时间。
+    """
 
     id: int
     conference_id: int
@@ -21,8 +33,16 @@ class OpenTask(TypedDict):
 
 
 class TaskOpenRepository:
+    """访问站内消息与业务邮件所需的数据库记录。"""
     def conferences(self, connection: DatabaseConnection) -> list[int]:
-        """找出已到评审开始时间、且存在已发布评审任务的会议编号列表。"""
+        """找出已到评审开始时间、且存在已发布评审任务的会议编号列表。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+
+        Returns:
+            当前存在尚需通知的开放评审任务的会议编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 '''
@@ -37,7 +57,15 @@ class TaskOpenRepository:
             return [row[0] for row in cursor.fetchall()]
 
     def pending(self, connection: DatabaseConnection, conference_id: int) -> list[OpenTask]:
-        """先锁会议行，再查出尚未生成过 task-open 通知的全部有效评审任务。"""
+        """查询已开放且尚未发送开放通知的审稿任务。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            会议内已经向审稿人开放且尚未生成通知的评审任务。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 锁会议行，与发布分配方案、论文撤稿保持一致的加锁顺序
             cursor.execute('SELECT id FROM conferences WHERE id = %s FOR UPDATE', (conference_id,))
@@ -74,7 +102,16 @@ class TaskOpenRepository:
             return cast(list[OpenTask], cursor.fetchall())
 
     def create_message(self, connection: DatabaseConnection, task: OpenTask, content: str) -> int:
-        """按唯一事件键 task-open:{task_id} 写入站内消息，返回新消息编号。"""
+        """为审稿人记录指定任务的开放通知并返回编号。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task: 与本次操作有关的审稿任务资料。
+            content: 用于存储或展示的当前内容。
+
+        Returns:
+            所创建记录的内部编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -90,7 +127,21 @@ class TaskOpenRepository:
 
 
 class TaskOpenService:
+    """处理站内消息与业务邮件的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        notifications: 记录站内通知并生成业务邮件任务的服务。
+    """
     def __init__(self, database: Database, repository: TaskOpenRepository, notifications: NotificationService) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+            notifications: 记录站内通知并生成业务邮件任务的服务。
+        """
         self.database = database
         self.repository = repository
         self.notifications = notifications
@@ -99,6 +150,9 @@ class TaskOpenService:
         """后台定时扫描入口：为已开放评审任务生成站内信并同事务入队邮件任务。
 
         不直接连接 SMTP，由独立发信进程异步投递；重复扫描靠 event_key 保证幂等。
+
+        Returns:
+            本次操作统计或处理的记录数量。
         """
         # 1. 先找出所有可能存在未通知任务的会议
         with self.database.transaction() as connection:

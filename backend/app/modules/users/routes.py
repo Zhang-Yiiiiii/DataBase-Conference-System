@@ -1,3 +1,5 @@
+"""提供个人资料管理的 HTTP 接口。"""
+
 from app.modules.auth.types import SessionUser
 from app.modules.users.service import ProfileService
 from app.modules.users.types import ProfileData
@@ -11,7 +13,14 @@ router = APIRouter(prefix="/api", tags=["个人资料"])
 
 
 def get_profile_service(request: Request) -> ProfileService:
-    """从当前请求所属应用的 app.state 中取得个人资料服务。"""
+    """从当前请求所属应用的 app.state 中取得个人资料服务。
+
+    Args:
+        request: 当前 HTTP 请求。
+
+    Returns:
+        应用为当前业务接口配置的服务实例。
+    """
     return request.app.state.profile_service
 
 
@@ -21,10 +30,15 @@ def get_my_profile(
     user: SessionUser = Depends(get_current_user),
     service: ProfileService = Depends(get_profile_service),
 ) -> ProfileData:
-    """返回当前用户资料，并在 ETag 响应头中提供资料版本。
+    """当前登录用户查看本人资料及当前的编辑版本。
 
-    response：用于设置响应头；user：依赖函数查询的当前登录用户。
-    service：Depends 注入的个人资料服务。
+    Args:
+        response: 当前 HTTP 响应，用于设置会话、版本和缓存控制。
+        user: 当前认证用户或用于本次操作的用户资料。
+        service: 路由使用的业务服务。
+
+    Returns:
+        供当前用户查看和编辑的个人资料。
     """
     profile = service.get_profile(user["id"])
     response.headers["Cache-Control"] = "no-store"
@@ -47,11 +61,17 @@ def update_my_profile(
     user: SessionUser = Depends(get_current_user),
     service: ProfileService = Depends(get_profile_service),
 ) -> ProfileData:
-    """接收个人资料修改请求，返回保存后的资料及新版本。
+    """当前登录用户保存个人资料的修改及所选头像。
 
-    data：请求体解析后的资料模型；response：用于设置响应头。
-    expected_etag：FastAPI 从 If-Match 请求头读取的旧版本。
-    user：当前登录用户；service：Depends 注入的个人资料服务。
+    Args:
+        data: 此次请求中待校验并处理的业务表单。
+        response: 当前 HTTP 响应，用于设置会话、版本和缓存控制。
+        expected_etag: 调用方上次读取记录时得到的编辑版本。
+        user: 当前认证用户或用于本次操作的用户资料。
+        service: 路由使用的业务服务。
+
+    Returns:
+        供当前用户查看和编辑的个人资料。
     """
     profile = service.update_profile(user["id"], data, expected_etag)
     response.headers["Cache-Control"] = "no-store"
@@ -69,12 +89,18 @@ def search_users(
     user: SessionUser = Depends(get_platform_admin),
     service: ProfileService = Depends(get_profile_service),
 ) -> UserListResponse:
-    """查询用户列表，供平台管理员选择会议管理员。
+    """平台管理员按姓名或邮箱查询可选的会议管理员。
 
-    response：用于设置响应头；q：网址查询参数中的姓名或邮箱关键词。
-    page：从1开始的页码；page_size：每页人数。
-    user：经过平台管理员权限检查的当前用户。
-    service：Depends 注入的个人资料服务，返回当前页用户和匹配总人数。
+    Args:
+        response: 当前 HTTP 响应，用于设置会话、版本和缓存控制。
+        q: 按页面检索条件输入的查询词。
+        page: 从 1 开始的页码。
+        page_size: 每页最多返回的记录数。
+        user: 当前认证用户或用于本次操作的用户资料。
+        service: 路由使用的业务服务。
+
+    Returns:
+        平台管理员查询到的账号分页及匹配总数。
     """
     result = service.search_users(keyword=q, page=page, page_size=page_size)
     response.headers["Cache-Control"] = "no-store"

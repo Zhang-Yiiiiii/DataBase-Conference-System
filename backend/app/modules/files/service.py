@@ -1,3 +1,5 @@
+"""提供文件管理的业务操作。"""
+
 from datetime import datetime, timezone
 from io import BytesIO
 import logging
@@ -21,7 +23,24 @@ logger = logging.getLogger(__name__)
 
 
 class FileService:
+    """处理文件管理的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        storage: 业务附件对应的本地文件存储。
+        conferences: 供当前业务查询会议配置及管理身份的依赖。
+        documents: 检查上传文件实际格式的校验器。
+    """
     def __init__(self, database: Database, repository: FileRepository, storage: LocalFileStorage, conferences: ConferenceService) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+            storage: 业务附件对应的本地文件存储。
+            conferences: 供当前业务查询会议配置及管理身份的依赖。
+        """
         self.database = database
         self.repository = repository
         self.storage = storage
@@ -29,7 +48,9 @@ class FileService:
         self.documents = DocumentValidator()
 
     def validate_image(self, name: str, content: bytes) -> str:
-        """校验图片扩展名、大小上限（2MB）、真实编码格式与像素尺寸（≤4096×4096）。
+        """检查上传图片是否满足大小、格式和像素限制。
+
+        图片限 2 MB，宽高均不得超过 4096 像素。
 
         Args:
             name: 原始文件名。
@@ -39,7 +60,7 @@ class FileService:
             规范化后的小写扩展名（png、jpg 或 jpeg）。
 
         Raises:
-            BusinessError: 扩展名不支持、大小超限、格式与扩展名不符或解码失败(422)时抛出。
+            BusinessError: 仅支持JPEG或PNG图片、图片不能为空，大小不能超过2MB、图片格式不匹配或尺寸超过4096×4096。
         """
         extension = Path(name).suffix.lower().lstrip('.')
         if extension not in {"png", "jpg", "jpeg"}:
@@ -60,11 +81,33 @@ class FileService:
         return extension
 
     def upload_logo(self, conference_id: int, user_id: int, filename: str | None, source: BinaryIO) -> FileUploaded:
-        """上传会议Logo，conference_id用于检查管理权限，其余参数为上传用户及文件流。"""
+        """会议管理员上传供组织单位展示使用的标志图片。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            filename: 用户上传时提供的原始文件名。
+            source: 文件上传的数据流。
+
+        Returns:
+            已上传文件的编号、原始文件名、实际格式及大小。
+        """
         return self.upload_image(user_id, filename, source, conference_id)
 
     def upload_image(self, user_id: int, filename: str | None, source: BinaryIO, conference_id: int | None = None) -> FileUploaded:
-        """上传照片或Logo，conference_id有值时检查会议管理权限。"""
+        """保存用户上传的专家照片或会议组织单位标志。
+
+        conference_id 有值时，仅该会议管理员可上传。
+
+        Args:
+            user_id: 目标用户账号的编号。
+            filename: 用户上传时提供的原始文件名。
+            source: 文件上传的数据流。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            已上传文件的编号、名称、实际格式及大小。
+        """
         return self.store_upload(user_id, filename, source, 'image', conference_id)
 
     def store_upload(self, user_id: int, filename: str | None, source: BinaryIO,
@@ -84,7 +127,7 @@ class FileService:
             保存成功的文件元数据（含新生成的文件编号）。
 
         Raises:
-            BusinessError: 文件名非法或内容校验失败(422)、无会议管理权限(403)时抛出。
+            BusinessError: 文件名称为空、过长或包含非法字符。
         """
         name = (filename or '').replace('\\', '/').rsplit('/', 1)[-1].strip()
         if not name or len(name.encode('utf-8')) > 255 or any(ord(character) < 32 for character in name):
@@ -116,7 +159,9 @@ class FileService:
     def prepare_logo_link(
         self, connection: DatabaseConnection, file_id: int, user_id: int, organization_id: int | None, previous_id: int | None,
     ) -> None:
-        """在关联 Logo 或照片前锁定文件行，复查上传者所有权、跨业务占用及磁盘图片有效性。
+        """校验待关联的单位标志或专家照片是否可用。
+
+        图片须归上传者所有，且不得被其他业务记录占用。保留原图片时沿用当前关联。
 
         Args:
             connection: 与外层业务保存共用的事务连接。
@@ -126,7 +171,7 @@ class FileService:
             previous_id: 原关联文件编号；保持原图时允许同会议其他管理员保存。
 
         Raises:
-            BusinessError: 文件不存在或磁盘缺失(404)、非本人上传(403)、已被其他业务引用(409)或图片损坏(422)时抛出。
+            BusinessError: 文件不存在、只能关联自己上传的文件、该文件已用于其他资料，请重新上传。
         """
         record = self.repository.find(connection, file_id, for_update=True)
         if record is None:
@@ -147,7 +192,12 @@ class FileService:
     def prepare_photo_link(self, connection: DatabaseConnection, file_id: int, user_id: int) -> None:
         """为个人资料关联新照片，检查上传者及文件占用，并取消清理时间。
 
-        connection与资料更新共用事务；当前照片未变时由调用方跳过此方法。
+        connection 与资料更新共用事务；当前照片未变时由调用方跳过此方法。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            file_id: 关联的上传文件编号。
+            user_id: 目标用户账号的编号。
         """
         # 新照片与新Logo使用相同的所有权、引用和图片内容检查
         self.prepare_logo_link(connection, file_id, user_id, None, None)
@@ -162,12 +212,11 @@ class FileService:
             user_id: 当前登录用户编号；未登录访客传 None。
 
         Returns:
-            二元组 (record, path)：
-                - record: 文件元数据（仅具备审稿人权限时会自动替换为匿名文件名）。
-                - path: 经校验存在的本地磁盘文件路径。
+            二元组 (record, path)： - record: 文件元数据（仅具备审稿人权限时会自动替换为匿名文件名）。 - path: 经
+            校验存在的本地磁盘文件路径。
 
         Raises:
-            BusinessError: 记录或磁盘文件不存在(404)、无权访问或类型不允许(403)时抛出。
+            BusinessError: 文件不存在、无权访问此文件、文件内容不存在。
         """
         with self.database.transaction() as connection:
             record = self.repository.find(connection, file_id)
@@ -204,7 +253,10 @@ class FileService:
     def prepare_paper_files(self, connection: DatabaseConnection, user_id: int,
                             body_file_id: str | None, attachment_ids: list[str],
                             paper_id: int = 0, previous_ids: set[int] | None = None, final_id: int = 0) -> None:
-        """在保存原稿或定稿前按序锁定并校验文件，留用文件取消清理，移除文件安排延迟清理。
+        """校验原稿或定稿选用的正文与补充材料。
+
+        paper_id 用于排除当前原稿的文件引用，final_id 用于排除当前定稿的引用，两者默认值均为 0。新增文件须属于提交者并符合相应用途，
+        移除的文件安排延迟清理。
 
         Args:
             connection: 与外层论文/定稿保存共用的事务连接。
@@ -216,7 +268,7 @@ class FileService:
             final_id: 重新提交定稿时传入定稿论文编号（不排除原送审稿文件占用）。
 
         Raises:
-            BusinessError: 文件缺失(404)、非本人上传(403)、已被其他业务占用(409)或内容格式非法(422)时抛出。
+            BusinessError: 文件缺失、上传归属不符、已被其他业务占用或文件内容不符合用途。
         """
         previous = previous_ids or set()
         proposed = {int(value) for value in attachment_ids}
@@ -257,7 +309,7 @@ class FileService:
             本次成功删除磁盘文件与数据库记录的总数。
 
         Raises:
-            ValueError: limit 超出 1～1000 范围时抛出。
+            ValueError: 单次清理数量须为1～1000。
         """
         if not 1 <= limit <= 1000:
             raise ValueError("单次清理数量须为1～1000")

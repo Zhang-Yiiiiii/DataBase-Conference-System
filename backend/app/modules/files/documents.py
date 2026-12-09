@@ -1,3 +1,5 @@
+"""提供文件管理的格式与大小校验。"""
+
 from io import BytesIO
 from pathlib import Path
 from typing import Literal
@@ -17,12 +19,24 @@ ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
 
 
 class DocumentValidator:
+    """检查论文正文、讲稿和补充材料的格式与大小。"""
     def validate(self, name: str, content: bytes, purpose: Literal['body', 'attachment', 'slides', 'announcement', 'resource']) -> str:
         """按用途检查大小、扩展名和实际格式，返回文件类型。
 
-        name为原文件名，content为限量读取的内容，purpose决定业务用途。
-        正文为20MB以内PDF；补充材料为10MB以内PDF/Word/图片/ZIP；讲稿为10MB以内PPT/PPTX/PDF。
-        ZIP只检查容器结构，不解压；Word不提供服务器转换或在线执行。
+        name 为原文件名，content 为限量读取的内容，purpose 决定业务用途。正文为 20 MB 以内 PDF；补充材料为 10 MB
+        以内 PDF/Word/图片/ZIP；讲稿为 10 MB 以内 PPT/PPTX/PDF。ZIP 只检查容器结构，不解压；Word 不提供服务器
+        转换或在线执行。
+
+        Args:
+            name: 展示在页面上的名称。
+            content: 用于存储或展示的当前内容。
+            purpose: 上传文件的用途，文件格式和大小限制随用途变化。
+
+        Returns:
+            经过本次处理得到的文本值。
+
+        Raises:
+            BusinessError: 文件无法读取或格式不匹配；PDF须包含页面且不能加密。
         """
         limit = BODY_MAX_BYTES if purpose == 'body' else ATTACHMENT_MAX_BYTES
         if not content or len(content) > limit:

@@ -1,3 +1,5 @@
+"""定义专家批量导入的业务操作。"""
+
 import csv
 import json
 from typing import Literal
@@ -19,18 +21,39 @@ MAX_BYTES = 2 * 1024 * 1024
 
 
 class ExpertImportService:
+    """支持批量预检及正式导入审稿人和报告嘉宾。
+
+    Attributes:
+        reviewers: 本次分配或查询涉及的审稿人资料。
+        program: 维护会议专题、主题报告和嘉宾身份的服务。
+    """
     def __init__(self, reviewers: ReviewerService, program: ProgramService | None = None) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            reviewers: 本次分配或查询涉及的审稿人资料。
+            program: 维护会议专题、主题报告和嘉宾身份的服务。
+        """
         self.reviewers = reviewers
         self.program = program
 
     def require_admin(self, conference_id: int, operator_id: int) -> None:
-        """预览和确认都检查会议管理权限，预览不写数据库。"""
+        """预览和确认都检查会议管理权限，预览不写数据库。
+
+        Args:
+            conference_id: 目标会议的编号。
+            operator_id: 执行本次操作的登录用户编号。
+        """
         with self.reviewers.database.transaction() as connection:
             self.reviewers.conferences.require_admin(connection, conference_id, operator_id)
 
     @staticmethod
     def template() -> bytes:
-        """生成带BOM的UTF-8 CSV模板，交给csv模块处理JSON内引号。"""
+        """生成供管理员填写专家资料的 CSV 导入模板。
+
+        Returns:
+            可直接用于填写和上传的专家导入 CSV 模板字节。
+        """
         output = StringIO(newline='')
         writer = csv.writer(output)
 
@@ -44,7 +67,9 @@ class ExpertImportService:
 
     @staticmethod
     def parse(content: bytes) -> list[ExpertImportRow]:
-        """解析 UTF-8 / UTF-8 BOM 格式的专家导入 CSV（限 2MB、500 条），保留原始字段。
+        """读取专家导入文件并保留表头以下各行的数据。
+
+        支持 UTF-8 和带 BOM 的 UTF-8，文件最多 2 MB、500 条数据。
 
         Args:
             content: 上传 CSV 文件的原始字节内容。
@@ -53,7 +78,8 @@ class ExpertImportService:
             按逻辑行号（表头为 1，首条数据为 2）封装的 ExpertImportRow 列表。
 
         Raises:
-            BusinessError: 文件为空/超限、表头缺失或含未知列、行数超 500 或 CSV 语法错误(422)时抛出。
+            BusinessError: CSV不能为空且不能超过2MB、表头须包含email和name，其他列请参照模板，不能重复或使用未知列名、
+                每次最多导入500条记录。
         """
         # 1. 校验文件体积（不能为空，且不超过 2MB）
         if not content or len(content) > MAX_BYTES:
@@ -84,7 +110,17 @@ class ExpertImportService:
 
     @staticmethod
     def validate_row(row: ExpertImportRow) -> ReviewerImportData:
-        """转换容量和关键词JSON，其他字段交给既有模型校验。"""
+        """转换容量和关键词 JSON，其他字段交给既有模型校验。
+
+        Args:
+            row: 含原始行号及字段值的单条专家导入记录。
+
+        Returns:
+            通过字段校验的专家资料，包括已转换的容量和双语关键词。
+
+        Raises:
+            ValueError: 存在模板以外的列、review_capacity须为非负整数。
+        """
         # 1. 拦截模板外未知列，并去除所有原始字段首尾空白
         if set(row.values) - set(COLUMNS):
             raise ValueError('存在模板以外的列')
@@ -107,20 +143,22 @@ class ExpertImportService:
 
     def process(self, conference_id: int, operator_id: int, rows: list[ExpertImportRow], confirm: bool = False,
                 kind: Literal['reviewer', 'guest'] = 'reviewer') -> ExpertImportResult:
-        """执行专家批量导入的预检或确认写入（确认时逐行独立事务，单行失败不影响其余行）。
+        """会议管理员预检或正式批量导入本会议专家。
+
+        正式导入时，已有账号可直接关联会议身份，新建账号会安排发送初始密码邮件。单行失败会记录原因，其余行继续处理。
 
         Args:
-            conference_id: 目标会议编号。
-            operator_id: 当前操作的会议管理员用户编号。
-            rows: 待处理的专家原始行列表（确认时会重新全量校验，不信任前端预检结果）。
-            confirm: False 为只读预检；True 为正式写入账号、身份与邮件任务。
-            kind: 导入身份类型（reviewer 或 guest）。
+            conference_id: 要导入专家的会议编号。
+            operator_id: 执行导入的会议管理员账号编号。
+            rows: 从导入文件解析出的专家记录，保留行号以便定位错误。
+            confirm: False 时预检并返回预计结果，True 时重新校验并保存。
+            kind: reviewer 导入审稿人，guest 导入报告嘉宾。
 
         Returns:
-            包含逐行结果及 created/linked/skipped/failed 汇总计数的 ExpertImportResult。
+            逐行处理结果，以及新建账号、关联已有账号、跳过和失败的数量。预检时，汇总数量表示预计结果。
 
         Raises:
-            BusinessError: 当前用户无该会议管理权限(403)时抛出。
+            BusinessError: 当前用户没有该会议的管理权限。
         """
         # 1. 先校验当前操作人是否具备本会议管理员权限
         self.require_admin(conference_id, operator_id)

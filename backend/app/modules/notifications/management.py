@@ -1,3 +1,5 @@
+"""提供站内消息与业务邮件的投递状态和重试管理。"""
+
 import re
 from datetime import datetime
 from typing import Literal
@@ -15,7 +17,21 @@ MailStatus = Literal['pending', 'sending', 'sent', 'failed', 'uncertain', 'cance
 
 
 class ManagedMail(BaseModel):
-    """管理端展示的单条会议业务邮件任务摘要（不含加密正文）。"""
+    """管理端展示的单条会议业务邮件任务摘要（不含加密正文）。
+
+    Attributes:
+        id: 记录的唯一编号。
+        event_key: 识别同一通知或邮件事件的唯一业务键。
+        subject: 邮件标题。
+        recipient_email: 接收业务邮件的邮箱地址。
+        status: 记录所处的业务状态。
+        attempt_count: 当前投递轮次已经尝试的次数。
+        next_attempt_at: 下一次允许后台尝试投递的时间。
+        last_error: 最近一次投递失败的原因。
+        created_at: 该记录首次建立的时间。
+        sent_at: 邮件服务器接受该邮件的时间。
+        payload_expires_at: 邮件正文允许继续使用的截止时间。
+    """
 
     id: str
     event_key: str
@@ -31,7 +47,14 @@ class ManagedMail(BaseModel):
 
 
 class MailPage(BaseModel):
-    """管理端邮件任务分页列表。"""
+    """表示会议业务邮件的当前页任务与匹配总数。
+
+    Attributes:
+        items: 当前页的业务记录。
+        total: 符合查询条件的记录总数。
+        page: 从 1 开始的页码。
+        page_size: 每页最多返回的记录数。
+    """
 
     items: list[ManagedMail]
     total: int
@@ -40,6 +63,7 @@ class MailPage(BaseModel):
 
 
 class MailManagementRepository:
+    """访问站内消息与业务邮件所需的数据库记录。"""
     def list_tasks(
         self,
         connection: DatabaseConnection,
@@ -48,7 +72,18 @@ class MailManagementRepository:
         page_size: int,
         status: MailStatus | None,
     ) -> MailPage:
-        """分页列出关联本会议站内消息的业务邮件（不返回加密正文与系统级注册/重置邮件）。"""
+        """会议管理员按状态查看本会议的业务邮件队列。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+            status: 记录所处的业务状态。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 1. 统计符合条件的邮件总数
             cursor.execute(
@@ -96,7 +131,16 @@ class MailManagementRepository:
         conference_id: int,
         task_id: int,
     ) -> tuple[ClaimedEmail, MailStatus, bool] | None:
-        """行锁锁定本会议的指定邮件任务，并返回其状态及正文/租约是否可重试。"""
+        """查询本会议邮件任务的状态和能否重新安排投递。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            task_id: 目标审稿任务的编号。
+
+        Returns:
+            邮件任务、当前发送状态及是否允许重试的三元组。没有匹配任务时返回 None。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 '''
@@ -133,7 +177,14 @@ class MailManagementRepository:
             return task, row['status'], available
 
     def retry(self, connection: DatabaseConnection, task_id: int) -> None:
-        """在原记录上重置状态为 pending，开启新一轮最多 5 次尝试（保留原 event_key 防重）。"""
+        """重新安排失败或投递结果待确认的业务邮件。
+
+        每轮最多尝试 5 次，沿用原邮件事件编号。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -150,7 +201,22 @@ class MailManagementRepository:
 
 
 class MailManagementService:
+    """处理站内消息与业务邮件的业务操作。
+
+    Attributes:
+        schedule: 提供会议日程及活动冲突检查的服务。
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        mail: 持久化业务邮件任务及其投递状态的仓储。
+    """
     def __init__(self, schedule: ScheduleService, repository: MailManagementRepository, mail: EmailTaskRepository) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            schedule: 提供会议日程及活动冲突检查的服务。
+            repository: 负责当前模块与数据库读写的业务仓储。
+            mail: 持久化业务邮件任务及其投递状态的仓储。
+        """
         self.schedule = schedule
         self.database = schedule.database
         self.repository = repository
@@ -164,13 +230,35 @@ class MailManagementService:
         page_size: int,
         status: MailStatus | None,
     ) -> MailPage:
-        """校验本会议管理权限后返回邮件任务分页列表。"""
+        """会议管理员按状态查看本会议的业务邮件队列。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+            status: 记录所处的业务状态。
+
+        Returns:
+            当前页邮件任务及符合筛选条件的任务总数。
+        """
         with self.database.transaction() as connection:
             self.schedule.lock_conference(connection, conference_id, user_id)
             return self.repository.list_tasks(connection, conference_id, page, page_size, status)
 
     def retry(self, conference_id: int, user_id: int, task_id: int) -> None:
-        """管理员手动重试本会议的失败/不确定邮件（实际发送仍由独立 worker 进程异步完成）。"""
+        """重新安排失败或投递结果待确认的业务邮件。
+
+        每轮最多尝试 5 次，沿用原邮件事件编号。
+
+        Args:
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+            task_id: 目标审稿任务的编号。
+
+        Raises:
+            BusinessError: 邮件任务不存在、仅可重试未过期、未在发送且正文可用的失败邮件、对应业务已经失效，不能重试。
+        """
         with self.database.transaction() as connection:
             # 1. 先锁会议再锁邮件任务行，验证权限和任务归属
             self.schedule.lock_conference(connection, conference_id, user_id)

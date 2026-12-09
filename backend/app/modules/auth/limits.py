@@ -1,3 +1,5 @@
+"""提供账号认证的请求频率控制。"""
+
 from collections import deque
 from threading import Lock
 from time import monotonic
@@ -8,15 +10,26 @@ from app.core.errors import BusinessError
 
 class LoginLimiter:
     # 首版单进程，重启后计数重新开始
+    """记录并限制同一来源和同一账号的登录尝试。
+
+    Attributes:
+        attempts: 按请求来源或账号记录的历史尝试时间。
+        lock: True 时锁定该记录供同一事务修改。
+    """
     def __init__(self) -> None:
+        """建立用于记录登录尝试的内存限流状态。"""
         self.attempts: dict[tuple[str, ...], deque[float]] = {}
         self.lock = Lock()
 
     def check(self, ip: str, email: str) -> None:
         """检查并记录一次登录尝试，超限时抛出异常。
 
-        ip：请求来源地址；email：登录邮箱或调用方指定的计数标识。
-        同时检查来源 IP 和 IP 与账号组合的次数。
+        Args:
+            ip: 当前请求的客户端来源地址。
+            email: 用户邮箱地址。
+
+        Raises:
+            BusinessError: 请求较多，请稍后重试、登录尝试过于频繁，请稍后重试。
         """
         now = monotonic()
         rules = [(('ip', ip), 60, 60), (('account', ip, email), 10, 900)]
@@ -36,18 +49,37 @@ class LoginLimiter:
                 self.attempts[key].append(now)
 
     def clear_account(self, ip: str, email: str) -> None:
-        """登录成功后，清除当前 ip 与 email 组合的尝试记录。"""
+        """登录成功后，清除当前 ip 与 email 组合的尝试记录。
+
+        Args:
+            ip: 当前请求的客户端来源地址。
+            email: 用户邮箱地址。
+        """
         with self.lock:
             self.attempts.pop(('account', ip, email), None)
 
 
 class RegistrationLimiter:
+    """限制同一来源的注册和初始密码重发频率。
+
+    Attributes:
+        attempts: 按请求来源或账号记录的历史尝试时间。
+        lock: True 时锁定该记录供同一事务修改。
+    """
     def __init__(self) -> None:
+        """建立注册和重发初始密码使用的限流状态。"""
         self.attempts: dict[str, deque[float]] = {}
         self.lock = Lock()
 
     def check(self, ip: str) -> None:
-        """检查并记录来源 ip 的注册或重发请求，超限时返回等待秒数。"""
+        """记录邮箱注册或密码重发请求并判断是否限流。
+
+        Args:
+            ip: 当前请求的客户端来源地址。
+
+        Raises:
+            BusinessError: 请求较多，请稍后重试、申请过于频繁，请稍后重试。
+        """
         now = monotonic()
         with self.lock:
             for key in list(self.attempts):

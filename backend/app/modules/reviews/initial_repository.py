@@ -1,3 +1,5 @@
+"""定义论文初审的数据库查询及写入。"""
+
 from datetime import datetime
 
 from psycopg2.extensions import connection as DatabaseConnection
@@ -11,6 +13,7 @@ from app.modules.reviews.initial_schemas import (
 
 
 class InitialReviewRepository:
+    """访问论文评审所需的数据库记录。"""
     def context(
         self,
         connection: DatabaseConnection,
@@ -19,7 +22,13 @@ class InitialReviewRepository:
     ) -> InitialReviewContext | None:
         """读取本人任务，并按会议、论文、任务顺序加锁。
 
-        与撤稿和修改会议时间共用锁顺序，保存前取得最新状态。
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            本人评审任务和相关会议及论文状态。找不到匹配任务时返回 None。
         """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 1. 定位任务关联的会议与论文，非本人任务直接返回
@@ -80,7 +89,15 @@ class InitialReviewRepository:
         connection: DatabaseConnection,
         task_id: int,
     ) -> InitialReviewRecord | None:
-        """读取该任务唯一的初审记录。"""
+        """查询指定审稿任务已保存或已经提交的初审记录。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+
+        Returns:
+            该任务保存过的初审表及提交状态。没有记录时返回 None。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 'SELECT * FROM initial_reviews WHERE task_id = %s',
@@ -100,7 +117,13 @@ class InitialReviewRepository:
     ) -> None:
         """保存整份表单，调用方已锁任务并检查版本；保留首次提交时间。
 
-        SQL字段来自固定模型，所有输入值通过参数绑定传入。
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+            form: 本次新增或更新所使用的业务表单。
+            submitted_at: 业务表单正式提交的时间。
+            now: 判定业务窗口所使用的当前时间。
+            exists: 是否已存在匹配的业务记录。
         """
         fields = list(InitialReviewForm.model_fields)
         values = [getattr(form, field) for field in fields]

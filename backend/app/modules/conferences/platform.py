@@ -1,3 +1,5 @@
+"""提供会议管理的平台级会议管理。"""
+
 import hashlib
 from datetime import datetime
 
@@ -12,7 +14,11 @@ from app.modules.papers.schemas import FileId
 
 
 class AdminForm(BaseModel):
-    """平台管理员整体替换某会议管理员名单的请求表单。"""
+    """平台管理员整体替换某会议管理员名单的请求表单。
+
+    Attributes:
+        user_ids: 本次操作涉及的用户账号编号列表。
+    """
 
     model_config = ConfigDict(extra='forbid')
     user_ids: list[FileId] = Field(min_length=1)
@@ -20,14 +26,30 @@ class AdminForm(BaseModel):
     @field_validator('user_ids')
     @classmethod
     def unique_ids(cls, values: list[str]) -> list[str]:
-        """每场会议至少保留一位管理员，且编号不能重复。"""
+        """每场会议至少保留一位管理员，且编号不能重复。
+
+        Args:
+            values: 导入记录的原始列值。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+
+        Raises:
+            ValueError: 管理员不能重复。
+        """
         if len(values) != len(set(values)):
             raise ValueError('管理员不能重复')
         return values
 
 
 class PlatformAdmin(BaseModel):
-    """平台端展示的会议管理员简明信息。"""
+    """平台端展示的会议管理员简明信息。
+
+    Attributes:
+        id: 记录的唯一编号。
+        name: 展示在页面上的名称。
+        email: 用户邮箱地址。
+    """
 
     id: str
     name: str | None
@@ -35,7 +57,17 @@ class PlatformAdmin(BaseModel):
 
 
 class PlatformConference(BaseModel):
-    """平台端展示的单场会议信息（含管理员列表与 ETag 版本）。"""
+    """平台端展示的单场会议信息（含管理员列表与 ETag 版本）。
+
+    Attributes:
+        id: 记录的唯一编号。
+        name: 展示在页面上的名称。
+        is_published: 该条内容是否已对外发布。
+        published_at: 内容或业务结果首次发布的时间。
+        updated_at: 该记录最近一次保存的时间。
+        admins: 具有指定会议管理权限的用户列表。
+        etag: 与当前业务数据对应的编辑版本。
+    """
 
     id: str
     name: str
@@ -47,7 +79,14 @@ class PlatformConference(BaseModel):
 
 
 class PlatformPage(BaseModel):
-    """平台端会议分页检索结果。"""
+    """表示平台会议检索的当页资料及符合条件的总数。
+
+    Attributes:
+        items: 当前页的业务记录。
+        page: 从 1 开始的页码。
+        page_size: 每页最多返回的记录数。
+        total: 符合查询条件的记录总数。
+    """
 
     items: list[PlatformConference]
     page: int
@@ -56,8 +95,19 @@ class PlatformPage(BaseModel):
 
 
 class PlatformRepository:
+    """访问会议管理所需的数据库记录。"""
     def list_conferences(self, connection: DatabaseConnection, page: int, page_size: int, q: str) -> PlatformPage:
-        """按名称不区分大小写检索全平台会议（含未发布），并附带各会议管理员列表。"""
+        """按名称不区分大小写检索全平台会议（含未发布），并附带各会议管理员列表。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+            q: 按页面检索条件输入的查询词。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 1. 使用 position() 做子串匹配（避免 LIKE 中 %/_ 被误当通配符）统计总数
             cursor.execute(
@@ -85,7 +135,15 @@ class PlatformRepository:
             return PlatformPage(items=items, total=count['total'], page=page, page_size=page_size)
 
     def admins(self, connection: DatabaseConnection, conference_id: int) -> list[PlatformAdmin]:
-        """按 user_id 固定顺序读取某会议全部管理员（固定排序确保 ETag 哈希稳定）。"""
+        """查询指定会议当前负责管理的全部用户账号。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 '''
@@ -100,7 +158,15 @@ class PlatformRepository:
             return [PlatformAdmin.model_validate(row) for row in cursor.fetchall()]
 
     def find(self, connection: DatabaseConnection, conference_id: int) -> PlatformConference | None:
-        """先 FOR UPDATE 锁住会议行，再附上当前管理员列表，供修改或删除共用。"""
+        """查询指定会议及管理员名单，供平台维护会议。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+
+        Returns:
+            当前会议的管理资料及管理员名单。会议不存在时返回 None。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
                 'SELECT id::text, name, is_published, published_at, updated_at FROM conferences WHERE id = %s FOR UPDATE',
@@ -115,7 +181,16 @@ class PlatformRepository:
             return item
 
     def set_admins(self, connection: DatabaseConnection, conference_id: int, form: AdminForm) -> None:
-        """校验所有目标账号均存在后，整体替换会议管理员并推进会议 updated_at 版本。"""
+        """整体替换指定会议的管理员名单并返回新版本。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            form: 本次新增或更新所使用的业务表单。
+
+        Raises:
+            BusinessError: 所选管理员账号不存在。
+        """
         with connection.cursor() as cursor:
             # 1. 逐个核对新管理员账号存在，避免中途失败或外键报错不友好
             for user_id in form.user_ids:
@@ -133,24 +208,57 @@ class PlatformRepository:
             )
 
     def delete(self, connection: DatabaseConnection, conference_id: int) -> None:
-        """先删管理员关联再删会议主表；若存在任何业务子表外键引用则由数据库抛错回滚。"""
+        """删除平台选中的空会议及其管理员关联记录。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+        """
         with connection.cursor() as cursor:
             cursor.execute('DELETE FROM conference_admins WHERE conference_id = %s', (conference_id,))
             cursor.execute('DELETE FROM conferences WHERE id = %s', (conference_id,))
 
 
 class PlatformService:
+    """处理会议管理的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+    """
     def __init__(self, database: Database, repository: PlatformRepository) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+        """
         self.database = database
         self.repository = repository
 
     @staticmethod
     def version(item: PlatformConference) -> str:
-        """把会议资料与管理员列表一起算 SHA-256 作为乐观锁版本。"""
+        """把会议资料与管理员列表一起算 SHA-256 作为乐观锁版本。
+
+        Args:
+            item: 要计算当前编辑版本的会议、公告、资料或成员记录。
+
+        Returns:
+            根据当前业务状态生成的编辑版本。
+        """
         return '"' + hashlib.sha256(item.model_dump_json(exclude={'etag'}).encode()).hexdigest() + '"'
 
     def list_conferences(self, page: int, page_size: int, q: str) -> PlatformPage:
-        """检索全平台会议并为每条记录填充乐观锁 ETag。"""
+        """检索全平台会议并为每条记录填充乐观锁 ETag。
+
+        Args:
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+            q: 按页面检索条件输入的查询词。
+
+        Returns:
+            当前页记录、匹配总数和分页信息。
+        """
         with self.database.transaction() as connection:
             result = self.repository.list_conferences(connection, page, page_size, q.strip())
             for item in result.items:
@@ -158,7 +266,19 @@ class PlatformService:
             return result
 
     def checked(self, connection: DatabaseConnection, conference_id: int, etag: str) -> PlatformConference:
-        """锁定会议行并核对乐观锁版本，不存在报 404，版本不一致报 409。"""
+        """校验指定会议是否可按当前版本执行管理操作。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            etag: 与当前业务数据对应的编辑版本。
+
+        Returns:
+            通过现有版本检查的会议资料及管理员列表。
+
+        Raises:
+            BusinessError: 会议不存在、会议已变化，请刷新。
+        """
         item = self.repository.find(connection, conference_id)
         if item is None:
             raise BusinessError('CONFERENCE_NOT_FOUND', '会议不存在', 404)
@@ -167,7 +287,18 @@ class PlatformService:
         return item
 
     def set_admins(self, conference_id: int, form: AdminForm, etag: str) -> PlatformConference:
-        """在会议行锁内整体替换会议管理员名单，返回最新记录及新 ETag。"""
+        """平台管理员为指定会议重新设置负责人员名单。
+
+        每场会议至少保留一位管理员。
+
+        Args:
+            conference_id: 目标会议的编号。
+            form: 本次新增或更新所使用的业务表单。
+            etag: 与当前业务数据对应的编辑版本。
+
+        Returns:
+            保留基本资料并应用新管理名单的会议记录。
+        """
         with self.database.transaction() as connection:
             self.checked(connection, conference_id, etag)
             self.repository.set_admins(connection, conference_id, form)
@@ -177,7 +308,15 @@ class PlatformService:
             return item
 
     def delete(self, conference_id: int, etag: str) -> None:
-        """仅允许删除从未发布且无业务引用的空会议；外键冲突时整个事务自动回滚。"""
+        """删除平台选中的空会议及其管理员关联记录。
+
+        Args:
+            conference_id: 目标会议的编号。
+            etag: 与当前业务数据对应的编辑版本。
+
+        Raises:
+            BusinessError: 曾发布的会议不能删除、会议已有资料或业务记录，不能删除。
+        """
         try:
             with self.database.transaction() as connection:
                 item = self.checked(connection, conference_id, etag)

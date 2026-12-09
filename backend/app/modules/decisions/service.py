@@ -1,3 +1,5 @@
+"""提供录用决定的业务操作。"""
+
 import hashlib
 from datetime import datetime, timedelta
 
@@ -18,12 +20,27 @@ from app.modules.reviews.publication import ReviewPublicationRepository
 
 
 class DecisionService:
+    """处理录用决定的业务操作。
+
+    Attributes:
+        database: 提供应用数据库连接和事务的对象。
+        repository: 负责当前模块与数据库读写的业务仓储。
+        notifications: 记录站内通知并生成业务邮件任务的服务。
+        papers: 本次业务操作涉及的论文资料或分配候选论文。
+    """
     def __init__(
         self,
         database: Database,
         repository: DecisionRepository,
         notifications: NotificationService,
     ) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            database: 提供应用数据库连接和事务的对象。
+            repository: 负责当前模块与数据库读写的业务仓储。
+            notifications: 记录站内通知并生成业务邮件任务的服务。
+        """
         self.database = database
         self.repository = repository
         self.notifications = notifications
@@ -33,14 +50,27 @@ class DecisionService:
     def etag(state: DecisionContext) -> str:
         """根据评审进度、有效期限和当前决定计算 SHA-256 乐观锁版本。
 
-        只要期间有新复评提交、期限调整或决定变化，版本都会改变，
-        确保管理员确认决定前看到的是最新依据。
+        只要期间有新复评提交、期限调整或决定变化，版本都会改变，确保管理员确认决定前看到的是最新依据。
+
+        Args:
+            state: 用于本次判断的业务状态和关联资料。
+
+        Returns:
+            根据当前业务状态生成的编辑版本。
         """
         return '"' + hashlib.sha256(state.model_dump_json().encode()).hexdigest() + '"'
 
     @staticmethod
     def response(state: DecisionContext, now: datetime) -> DecisionResponse:
-        """组装管理端响应，计算复评完成/缺失数量与按钮可用状态。"""
+        """组装管理端响应，计算复评完成/缺失数量与按钮可用状态。
+
+        Args:
+            state: 用于本次判断的业务状态和关联资料。
+            now: 判定业务窗口所使用的当前时间。
+
+        Returns:
+            供界面展示的业务详情和当前可执行的操作。
+        """
         # 1. 统计应评数、已完成复评数和缺失数（缺失不自动折算为拒稿或分数）
         expected = max(state.paper.target_count, len(state.reviews))
         completed = sum(item.reassessment is not None for item in state.reviews)
@@ -85,9 +115,9 @@ class DecisionService:
     def publish_due(
         self, connection: DatabaseConnection, state: DecisionContext, now: datetime
     ) -> None:
-        """在到达结果发布时间后发布已确认的录用决定，或提醒管理员补录缺失决定。
+        """发布已到期的录用决定或提醒管理员补录结果。
 
-        发布记录、站内消息与邮件入队共用当前事务，已发布论文直接跳过。
+        每篇论文只发布一次。发布时同时安排作者的站内消息与邮件。
 
         Args:
             connection: 外层已持有会议与论文锁的事务连接。
@@ -151,22 +181,25 @@ class DecisionService:
         expected_etag: str | None = None,
         exit_reason: str | None = None,
     ) -> tuple[DecisionResponse, str]:
-        """管理员读取录用依据、确认录用决定或办理录用后退出（全程共用会议和论文锁）。
+        """允许会议管理员查看录用依据、确认决定或办理退出。
+
+        form 和 exit_reason 均为空时仅读取。传入 form 时保存决定，传入 exit_reason 时办理录用后退出。写操作须提供当
+        前版本。
 
         Args:
             conference_id: 目标会议编号。
             paper_id: 目标论文编号。
             user_id: 当前操作的会议管理员用户编号。
-            form: 确认或修改录用决定时传入的表单；与 exit_reason 均为空时为只读查询。
+            form: 确认录用结果时传入。与 exit_reason 均为空时仅读取。
             expected_etag: 写操作必传的乐观锁版本（覆盖评审进度、期限与现有决定）。
-            exit_reason: 办理录用后退出时填写的原因。
+            exit_reason: 为已录用论文办理退出时填写的原因。
 
         Returns:
-            二元组 (response, etag)：最新录用决定响应与对应乐观锁版本。
+            二元组，依次为录用依据及决定的响应对象、当前编辑版本。
 
         Raises:
-            BusinessError: 无权访问/论文不存在(404)、版本冲突或状态锁定(409)、
-                存在缺失复评却未确认知晓(422)时抛出。
+            BusinessError: 论文不存在或无本会议管理权限、论文状态或评审依据已变化，请重新加载、仅已发布录用且尚未退出的论文可以办理退
+                出。
         """
         with self.database.transaction() as connection:
             # 1. 锁定会议与论文，并校验论文归属及当前用户的会议管理员权限
@@ -250,7 +283,20 @@ class DecisionService:
             return self.response(state, now), self.etag(state)
 
     def author(self, paper_id: int, user_id: int) -> AuthorDecision:
-        """论文提交人查看已发布的录用结果（若已到点但未发布，先触发一次到期发布）。"""
+        """论文提交人查看已经对作者公开的录用结果。
+
+        若结果已到发布时间，查询时补办到期发布。
+
+        Args:
+            paper_id: 目标论文的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            已向作者发布的录用或拒稿结果、决定理由和可用的定稿入口信息。
+
+        Raises:
+            BusinessError: 结果未发布或无权访问、结果尚未发布。
+        """
         with self.database.transaction() as connection:
             # 1. 确认论文存在且当前用户是该论文提交人
             paper = self.papers.paper(connection, paper_id)
@@ -275,7 +321,11 @@ class DecisionService:
             )
 
     def check_due(self) -> int:
-        """后台定时任务入口：逐篇扫描到点论文，发布结果或提醒管理员补录。"""
+        """后台定时任务入口：逐篇扫描到点论文，发布结果或提醒管理员补录。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         with self.database.transaction() as connection:
             papers = self.repository.due_papers(connection)
 

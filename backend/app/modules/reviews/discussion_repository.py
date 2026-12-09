@@ -1,3 +1,5 @@
+"""定义作者回复与审稿讨论的数据库查询及写入。"""
+
 from datetime import datetime
 from typing import cast
 
@@ -14,12 +16,21 @@ from app.modules.reviews.initial_schemas import InitialReviewForm
 
 
 class DiscussionRepository:
+    """访问论文评审所需的数据库记录。"""
     def paper(
         self,
         connection: DatabaseConnection,
         paper_id: int,
     ) -> DiscussionPaper | None:
-        """按会议、论文顺序加锁，读取有效回复期限和论文状态。"""
+        """按会议、论文顺序加锁，读取有效回复期限和论文状态。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+
+        Returns:
+            论文讨论所需的归属、阶段期限和公开状态。找不到论文时返回 None。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 1. 定位论文所属会议
             cursor.execute(
@@ -71,7 +82,15 @@ class DiscussionRepository:
         connection: DatabaseConnection,
         task_id: int,
     ) -> tuple[int, int] | None:
-        """返回任务所属论文和审稿账号，供服务检查身份，内部编号不返回前端。"""
+        """返回任务所属论文和审稿账号，供服务检查身份，内部编号不返回前端。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+
+        Returns:
+            二元组，依次为任务所属论文编号和审稿人账号编号。找不到任务时返回 None。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 'SELECT paper_id, reviewer_id FROM review_tasks WHERE id = %s',
@@ -85,7 +104,16 @@ class DiscussionRepository:
         conference_id: int,
         user_id: int,
     ) -> bool:
-        """检查本会议管理员身份，平台管理员不自动取得论文权限。"""
+        """检查本会议管理员身份，平台管理员不自动取得论文权限。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            conference_id: 目标会议的编号。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            满足上述条件时返回 True，否则返回 False。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -103,7 +131,16 @@ class DiscussionRepository:
         paper_id: int,
         published_only: bool,
     ) -> list[SharedReview]:
-        """读取已提交初审，作者入口只取已发布内容，草稿始终不返回。"""
+        """读取已提交初审，作者入口只取已发布内容，草稿始终不返回。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+            published_only: True 时仅读取对相应用户公开的记录。
+
+        Returns:
+            符合业务查询条件的记录列表，无匹配时返回空列表。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -141,7 +178,15 @@ class DiscussionRepository:
         return result
 
     def task_count(self, connection: DatabaseConnection, paper_id: int) -> int:
-        """统计已发布任务数，用于展示应收意见数量。"""
+        """统计已发布任务数，用于展示应收意见数量。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            paper_id: 目标论文的编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -163,7 +208,18 @@ class DiscussionRepository:
         page: int,
         page_size: int,
     ) -> tuple[list[ReplyItem], int]:
-        """按发表顺序分页，响应只含作者/审稿人身份，不包含真实账号。"""
+        """按发表顺序分页，响应只含作者/审稿人身份，不包含真实账号。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+            submitter_id: 登记提交该论文的作者账号编号。
+            page: 从 1 开始的页码。
+            page_size: 每页最多返回的记录数。
+
+        Returns:
+            二元组，依次为本页讨论回复和与该任务关联的回复总数。
+        """
         with connection.cursor(cursor_factory=RealDictCursor) as cursor:
             # 统计讨论消息总数
             cursor.execute(
@@ -204,7 +260,15 @@ class DiscussionRepository:
         content: str,
         now: datetime,
     ) -> None:
-        """新增回复，不提供修改和删除操作。"""
+        """新增回复，不提供修改和删除操作。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            task_id: 目标审稿任务的编号。
+            user_id: 目标用户账号的编号。
+            content: 用于存储或展示的当前内容。
+            now: 判定业务窗口所使用的当前时间。
+        """
         with connection.cursor() as cursor:
             cursor.execute(
                 """

@@ -1,3 +1,5 @@
+"""提供应用配置与数据库访问的连接与事务管理。"""
+
 from collections.abc import Iterator
 from psycopg2.extensions import connection as DatabaseConnection
 import json
@@ -11,12 +13,29 @@ from app.core.config import Settings
 
 
 class Database:
+    """提供会议系统访问数据库和管理事务的入口。
+
+    Attributes:
+        settings: 实例使用的配置，传入后应用按其设置初始化。
+    """
     def __init__(self, settings: Settings) -> None:
+        """初始化处理本模块业务所需的依赖和配置。
+
+        Args:
+            settings: 实例使用的配置，传入后应用按其设置初始化。
+        """
         self.settings = settings
 
     @staticmethod
     def now(connection: DatabaseConnection) -> datetime:
-        """读取数据库当前时间，使阶段判断与数据库截止查询使用同一时钟。"""
+        """读取数据库当前时间，使阶段判断与数据库截止查询使用同一时钟。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+
+        Returns:
+            当前事务中获取的数据库时钟时间。
+        """
         with connection.cursor() as cursor:
             cursor.execute('SELECT clock_timestamp()')
             row = cursor.fetchone()
@@ -28,8 +47,10 @@ class Database:
     def transaction(self) -> Iterator[DatabaseConnection]:
         """打开一次数据库事务，供服务层和仓储共用。
 
-        with 块中取得数据库连接，正常结束时提交，发生异常时回滚。
-        离开 with 块后关闭连接。
+        with 块中取得数据库连接，正常结束时提交，发生异常时回滚。离开 with 块后关闭连接。
+
+        Returns:
+            一个事务上下文。进入时取得数据库连接，正常退出提交，异常退出回滚。
         """
         config = json.loads(self.settings.database_config.read_text(encoding="utf-8-sig"))
         config["connect_timeout"] = 5
