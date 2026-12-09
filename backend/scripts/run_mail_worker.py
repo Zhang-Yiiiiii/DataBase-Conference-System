@@ -8,9 +8,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import Settings
 from app.core.database import Database
-from app.modules.notifications.repository import EmailTaskRepository
-from app.modules.notifications.smtp import SmtpSender, SmtpSettings
-from app.modules.notifications.worker import EmailWorker
+from app.modules.notifications.mail_repository import EmailTaskRepository
+from app.modules.notifications.mail_smtp import SmtpSender, SmtpSettings
+from app.modules.notifications.mail_worker import EmailWorker
 
 
 def main() -> None:

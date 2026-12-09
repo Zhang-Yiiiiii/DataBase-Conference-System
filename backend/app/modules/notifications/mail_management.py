@@ -9,8 +9,8 @@ from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
 
 from app.core.errors import BusinessError
-from app.modules.notifications.repository import EmailTaskRepository
-from app.modules.notifications.types import ClaimedEmail
+from app.modules.notifications.mail_repository import EmailTaskRepository
+from app.modules.notifications.mail_types import ClaimedEmail
 from app.modules.schedule.service import ScheduleService
 
 MailStatus = Literal['pending', 'sending', 'sent', 'failed', 'uncertain', 'cancelled']

@@ -7,7 +7,7 @@ from typing import Literal, cast
 from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
 
-from app.modules.notifications.types import ClaimedEmail
+from app.modules.notifications.mail_types import ClaimedEmail
 
 
 class EmailTaskRepository:

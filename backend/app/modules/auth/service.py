@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 from app.core.errors import BusinessError
 import psycopg2
-from app.modules.notifications.service import NotificationService
+from app.modules.notifications.mail_service import NotificationService
 
 
 class AuthService:

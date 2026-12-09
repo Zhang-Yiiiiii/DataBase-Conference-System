@@ -8,7 +8,7 @@ from cryptography.fernet import Fernet
 from psycopg2.extensions import connection as DatabaseConnection
 
 from app.core.errors import BusinessError
-from app.modules.notifications.repository import EmailTaskRepository
+from app.modules.notifications.mail_repository import EmailTaskRepository
 
 
 class NotificationService:

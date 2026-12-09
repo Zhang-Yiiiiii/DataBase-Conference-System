@@ -100,14 +100,14 @@ from app.modules.registrations.service import RegistrationService
 
 # 站内消息与邮件通知
 from app.modules.notifications.inbox import InboxRepository, InboxService
-from app.modules.notifications.management import (
+from app.modules.notifications.mail_management import (
     MailManagementRepository,
     MailManagementService,
 )
-from app.modules.notifications.management_routes import router as mail_management_router
-from app.modules.notifications.repository import EmailTaskRepository
-from app.modules.notifications.routes import router as notifications_router
-from app.modules.notifications.service import NotificationService
+from app.modules.notifications.mail_management_routes import router as mail_management_router
+from app.modules.notifications.mail_repository import EmailTaskRepository
+from app.modules.notifications.inbox_routes import router as notifications_router
+from app.modules.notifications.mail_service import NotificationService
 from app.modules.notifications.task_open import TaskOpenRepository, TaskOpenService
 
 

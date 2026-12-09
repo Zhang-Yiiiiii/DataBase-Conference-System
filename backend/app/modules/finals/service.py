@@ -11,7 +11,7 @@ from app.modules.files.documents import PaperFilePurpose
 from app.modules.files.schemas import FileUploaded
 from app.modules.finals.repository import FinalRepository
 from app.modules.finals.schemas import FinalContent, FinalSubmit, FinalCheckInput, FinalResponse, FinalCheck
-from app.modules.notifications.service import NotificationService
+from app.modules.notifications.mail_service import NotificationService
 from app.modules.papers.repository import PaperRepository
 from app.modules.reviews.discussion_repository import DiscussionRepository
 from app.modules.reviews.discussion_schemas import DiscussionPaper

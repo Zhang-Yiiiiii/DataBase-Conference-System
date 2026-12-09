@@ -11,7 +11,7 @@ from test_auth import environment, TestEnvironment, ORIGIN, NEW
 from app.core.database import Database
 from app.core.errors import BusinessError
 from app.modules.auth.service import AuthService
-from app.modules.notifications.repository import EmailTaskRepository
+from app.modules.notifications.mail_repository import EmailTaskRepository
 
 
 def allow_resend(database: Database) -> None:

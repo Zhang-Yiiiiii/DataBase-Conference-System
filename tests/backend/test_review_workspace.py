@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from psycopg2.extensions import connection as DatabaseConnection
 import pytest
 
-from app.modules.notifications.service import NotificationService
+from app.modules.notifications.mail_service import NotificationService
 from app.core.errors import BusinessError
 from app.modules.papers.scheduler import poll_deadlines
 from test_auth import environment, TestEnvironment, ORIGIN, OLD

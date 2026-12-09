@@ -7,7 +7,7 @@ from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
 
 from app.core.database import Database
-from app.modules.notifications.service import NotificationService
+from app.modules.notifications.mail_service import NotificationService
 
 
 class OpenTask(TypedDict):

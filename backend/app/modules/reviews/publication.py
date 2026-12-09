@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from psycopg2.extensions import connection as DatabaseConnection
 
 from app.core.database import Database
-from app.modules.notifications.service import NotificationService
+from app.modules.notifications.mail_service import NotificationService
 from app.modules.reviews.deadline_rules import MIN_REPLY_TIME
 from app.modules.reviews.discussion_repository import DiscussionRepository
 from app.modules.reviews.discussion_schemas import DiscussionPaper

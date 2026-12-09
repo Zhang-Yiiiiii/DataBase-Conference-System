@@ -10,8 +10,8 @@ from typing import Literal
 from cryptography.fernet import Fernet, InvalidToken
 
 from app.core.database import Database
-from app.modules.notifications.repository import EmailTaskRepository
-from app.modules.notifications.smtp import SmtpSender
+from app.modules.notifications.mail_repository import EmailTaskRepository
+from app.modules.notifications.mail_smtp import SmtpSender
 
 
 class EmailWorker:

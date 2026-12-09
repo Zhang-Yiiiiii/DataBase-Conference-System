@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from app.modules.auth.dependencies import get_current_user, require_json_origin, require_csrf
 from app.modules.auth.types import SessionUser
-from app.modules.notifications.management import MailPage, MailStatus, MailManagementService
+from app.modules.notifications.mail_management import MailPage, MailStatus, MailManagementService
 from app.core.constants import MAX_BIGINT
 
 router = APIRouter(prefix='/api/manage/conferences/{conference_id}/mail-tasks', tags=['业务邮件管理'])
