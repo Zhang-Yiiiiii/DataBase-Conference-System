@@ -1,8 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import RefreshButton from '../../components/RefreshButton.vue'
-import ExpertPersonalEditor from './ExpertPersonalEditor.vue'
-import ReviewerImport from './ReviewerImport.vue'
+import ExpertPersonalEditor from '../reviewers/ExpertPersonalEditor.vue'
+import ReviewerImport from '../reviewers/ReviewerImport.vue'
 import { request } from '../../api/client.js'
 import { confirmAction } from '../../components/confirmation.js'
 import { listProgram, saveProgram, deleteProgram, getGuests, uploadSlides } from '../../api/program.js'

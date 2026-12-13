@@ -6,7 +6,7 @@ from app.core.database import Database
 from app.core.errors import BusinessError
 from app.modules.reviews.discussion_repository import DiscussionRepository
 from app.modules.reviews.discussion_schemas import DiscussionPaper, DiscussionResponse, PaperReviews, ReplyCreate
-from app.modules.reviews.publication import ReviewPublicationService
+from app.modules.reviews.initial_publication import ReviewPublicationService
 
 
 class DiscussionService:

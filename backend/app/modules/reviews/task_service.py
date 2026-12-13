@@ -4,8 +4,8 @@ from pathlib import Path
 from app.core.database import Database
 from app.core.errors import BusinessError
 from app.modules.files.service import FileService
-from app.modules.reviews.repository import ReviewTaskRepository
-from app.modules.reviews.schemas import ReviewTaskPage, ReviewPaper, ReviewFile
+from app.modules.reviews.task_repository import ReviewTaskRepository
+from app.modules.reviews.task_schemas import ReviewTaskPage, ReviewPaper, ReviewFile
 
 
 class ReviewTaskService:

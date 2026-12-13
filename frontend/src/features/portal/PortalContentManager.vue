@@ -3,7 +3,7 @@ import RefreshButton from '../../components/RefreshButton.vue'
 import { onMounted, ref } from 'vue'
 import { listProgram, saveProgram, deleteProgram } from '../../api/program.js'
 import { request } from '../../api/client.js'
-import { toBeijingInput, fromBeijingInput } from './timeline.js'
+import { toBeijingInput, fromBeijingInput } from '../conferences/timeline.js'
 import { formatPaperDate } from '../papers/form.js'
 import { confirmAction } from '../../components/confirmation.js'
 

@@ -7,8 +7,8 @@ from fastapi.responses import FileResponse
 
 from app.modules.auth.dependencies import get_current_user
 from app.modules.auth.types import SessionUser
-from app.modules.reviews.schemas import ReviewPaper, ReviewTaskPage
-from app.modules.reviews.service import ReviewTaskService
+from app.modules.reviews.task_schemas import ReviewPaper, ReviewTaskPage
+from app.modules.reviews.task_service import ReviewTaskService
 from app.core.constants import MAX_BIGINT
 
 router = APIRouter(prefix='/api', tags=['评审工作台'])

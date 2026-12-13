@@ -2,9 +2,9 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { getPublicConference, listPublicConferences } from '../../api/portal'
 import { timelineGroups } from './timeline.js'
-import PublicContent from './PublicContent.vue'
-import PublicProgram from './PublicProgram.vue'
-import PublicSchedule from './PublicSchedule.vue'
+import PublicContent from '../portal/PublicContent.vue'
+import PublicProgram from '../program/PublicProgram.vue'
+import PublicSchedule from '../schedule/PublicSchedule.vue'
 
 // 门户栏目配置与基础状态
 const tab = ref('about')

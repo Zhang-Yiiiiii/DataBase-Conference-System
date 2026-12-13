@@ -3,7 +3,7 @@ import { confirmAction } from '../../components/confirmation.js'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, onMounted } from 'vue'
 import { getSchedule, saveEvent, deleteEvent } from '../../api/schedule.js'
-import { toBeijingInput, fromBeijingInput } from './timeline.js'
+import { toBeijingInput, fromBeijingInput } from '../conferences/timeline.js'
 
 // 组件属性与事件
 const props = defineProps({ conferenceId: { type: String, required: true } })

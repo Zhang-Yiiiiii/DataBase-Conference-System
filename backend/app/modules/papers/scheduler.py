@@ -10,7 +10,7 @@ from fastapi import FastAPI
 
 from app.modules.papers.lifecycle import PaperLifecycleService
 from app.modules.notifications.task_open import TaskOpenService
-from app.modules.reviews.publication import ReviewPublicationService
+from app.modules.reviews.initial_publication import ReviewPublicationService
 from app.modules.decisions.service import DecisionService
 
 logger = logging.getLogger(__name__)

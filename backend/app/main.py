@@ -79,15 +79,15 @@ from app.modules.reviews.discussion_service import DiscussionService
 from app.modules.reviews.initial_repository import InitialReviewRepository
 from app.modules.reviews.initial_routes import router as initial_reviews_router
 from app.modules.reviews.initial_service import InitialReviewService
-from app.modules.reviews.publication import (
+from app.modules.reviews.initial_publication import (
     ReviewPublicationRepository,
     ReviewPublicationService,
 )
 from app.modules.reviews.reassessment import ReassessmentRepository, ReassessmentService
 from app.modules.reviews.reassessment_routes import router as reassessment_router
-from app.modules.reviews.repository import ReviewTaskRepository
-from app.modules.reviews.routes import router as reviews_router
-from app.modules.reviews.service import ReviewTaskService
+from app.modules.reviews.task_repository import ReviewTaskRepository
+from app.modules.reviews.task_routes import router as reviews_router
+from app.modules.reviews.task_service import ReviewTaskService
 from app.modules.decisions.repository import DecisionRepository
 from app.modules.decisions.routes import router as decisions_router
 from app.modules.decisions.service import DecisionService

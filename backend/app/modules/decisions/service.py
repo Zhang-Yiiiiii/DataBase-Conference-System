@@ -16,7 +16,7 @@ from app.modules.decisions.schemas import (
 )
 from app.modules.notifications.mail_service import NotificationService
 from app.modules.reviews.discussion_repository import DiscussionRepository
-from app.modules.reviews.publication import ReviewPublicationRepository
+from app.modules.reviews.initial_publication import ReviewPublicationRepository
 
 
 class DecisionService:

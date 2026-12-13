@@ -3,7 +3,7 @@
 from psycopg2.extensions import connection as DatabaseConnection
 from psycopg2.extras import RealDictCursor
 
-from app.modules.reviews.schemas import (
+from app.modules.reviews.task_schemas import (
     ReviewFile,
     ReviewKeyword,
     ReviewPaper,
