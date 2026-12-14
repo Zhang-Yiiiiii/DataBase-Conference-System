@@ -66,7 +66,7 @@ class FileRepository:
         size: int,
         user_id: int,
     ) -> int:
-        """保存上传记录并设为一天后可清理，返回编号。
+        """保存上传记录，返回编号。
 
         Args:
             connection: 调用方当前的数据库连接。
@@ -87,10 +87,9 @@ class FileRepository:
                     storage_key,
                     file_type,
                     size_bytes,
-                    uploaded_by,
-                    cleanup_after
+                    uploaded_by
                 )
-                VALUES (%s, %s, %s, %s, %s, clock_timestamp() + INTERVAL '24 hours')
+                VALUES (%s, %s, %s, %s, %s)
                 RETURNING id
                 """,
                 (name, key, file_type, size, user_id),
@@ -105,7 +104,7 @@ class FileRepository:
         file_id: int,
         for_update: bool = False,
     ) -> FileRecord | None:
-        """查询指定上传文件的归属、存储位置和清理状态。
+        """查询指定上传文件的归属、存储位置和上传时间。
 
         for_update 为 True 时供关联文件或清理任务在当前事务内独占修改记录。
 
@@ -115,7 +114,7 @@ class FileRepository:
             for_update: True 时保留该记录的写锁至当前事务结束。
 
         Returns:
-            文件的上传归属、磁盘定位标识和清理信息。文件不存在时返回 None。
+            文件的上传归属、磁盘定位标识和上传时间。文件不存在时返回 None。
         """
         query = """
             SELECT id,
@@ -124,7 +123,7 @@ class FileRepository:
                    file_type,
                    size_bytes,
                    uploaded_by,
-                   cleanup_after
+                   created_at
             FROM files
             WHERE id = %s
         """
@@ -464,44 +463,8 @@ class FileRepository:
             )
             return cursor.fetchone() is not None
 
-    def keep(self, connection: DatabaseConnection, file_id: int) -> None:
-        """保留已被业务记录引用的文件并取消清理计划。
-
-        Args:
-            connection: 调用方当前的数据库连接。
-            file_id: 关联的上传文件编号。
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                UPDATE files
-                SET cleanup_after = NULL,
-                    cleanup_attempts = 0,
-                    last_cleanup_error = NULL
-                WHERE id = %s
-                """,
-                (file_id,),
-            )
-
-    def schedule_cleanup(self, connection: DatabaseConnection, file_id: int) -> None:
-        """文件解除关联后延迟一天清理，清理时仍需再次检查引用。
-
-        Args:
-            connection: 调用方当前的数据库连接。
-            file_id: 关联的上传文件编号。
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                UPDATE files
-                SET cleanup_after = clock_timestamp() + INTERVAL '24 hours'
-                WHERE id = %s
-                """,
-                (file_id,),
-            )
-
     def expired_ids(self, connection: DatabaseConnection, limit: int) -> list[int]:
-        """查询到达预定清理时间的文件编号供后台处理。
+        """查询上传满 24 小时且未关联业务的文件编号。
 
         Args:
             connection: 调用方当前的数据库连接。
@@ -513,10 +476,18 @@ class FileRepository:
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT id
-                FROM files
-                WHERE cleanup_after <= clock_timestamp()
-                ORDER BY id
+                SELECT f.id FROM files f
+                WHERE f.created_at <= clock_timestamp() - INTERVAL '24 hours'
+                  AND NOT EXISTS (SELECT 1 FROM users WHERE photo_file_id = f.id)
+                  AND NOT EXISTS (SELECT 1 FROM papers WHERE body_file_id = f.id)
+                  AND NOT EXISTS (SELECT 1 FROM final_submissions WHERE body_file_id = f.id)
+                  AND NOT EXISTS (SELECT 1 FROM paper_attachments WHERE file_id = f.id)
+                  AND NOT EXISTS (SELECT 1 FROM final_attachments WHERE file_id = f.id)
+                  AND NOT EXISTS (SELECT 1 FROM conference_talks WHERE slides_file_id = f.id)
+                  AND NOT EXISTS (SELECT 1 FROM conference_announcements WHERE pdf_file_id = f.id)
+                  AND NOT EXISTS (SELECT 1 FROM conference_resources WHERE file_id = f.id)
+                  AND NOT EXISTS (SELECT 1 FROM conference_organizations WHERE logo_file_id = f.id)
+                ORDER BY f.id
                 LIMIT %s
                 """,
                 (limit,),
@@ -534,29 +505,6 @@ class FileRepository:
             cursor.execute(
                 """
                 DELETE FROM files
-                WHERE id = %s
-                """,
-                (file_id,),
-            )
-
-    def record_cleanup_error(
-        self,
-        connection: DatabaseConnection,
-        file_id: int,
-    ) -> None:
-        """清理失败记录次数并延迟重试，避免把本机路径写入错误信息。
-
-        Args:
-            connection: 调用方当前的数据库连接。
-            file_id: 关联的上传文件编号。
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                UPDATE files
-                SET cleanup_attempts = cleanup_attempts + 1,
-                    last_cleanup_error = '文件删除失败',
-                    cleanup_after = clock_timestamp() + INTERVAL '1 hour'
                 WHERE id = %s
                 """,
                 (file_id,),

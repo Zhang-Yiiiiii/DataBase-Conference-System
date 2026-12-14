@@ -18,7 +18,7 @@ class PlatformBootstrap:
         self.auth = auth
 
     def promote(self, email: str) -> None:
-        """本地部署入口指定平台管理员；已有账号保留密码，新账号先注册并入队邮件。
+        """本地部署入口指定平台管理员；已有账号保留密码，新账号先注册并安排发信。
 
         email 由命令行模型校验。该方法没有公开 HTTP 路由，避免访客授予自己权限。
 

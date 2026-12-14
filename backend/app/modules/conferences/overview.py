@@ -22,7 +22,6 @@ class ConferenceOverview(BaseModel):
         initial_reviews_pending: 尚待审稿人提交初审的任务数。
         finals_pending: 等待管理员检查的定稿数量。
         registration_count: 当前会议有效的参会报名数量。
-        mail_attention: 需要管理员核查或重试的邮件数量。
     """
     phase: str = ''
     paper_count: int
@@ -30,7 +29,6 @@ class ConferenceOverview(BaseModel):
     initial_reviews_pending: int
     finals_pending: int
     registration_count: int
-    mail_attention: int
 
 
 class OverviewRepository:
@@ -115,14 +113,7 @@ class OverviewRepository:
                         FROM conference_registrations r
                         WHERE r.conference_id = c.id
                           AND r.status = 'active'
-                    ) AS registration_count,
-                    (
-                        SELECT count(*)
-                        FROM email_tasks e
-                        JOIN notifications n ON n.id = e.notification_id
-                        WHERE n.conference_id = c.id
-                          AND e.status IN ('failed', 'uncertain')
-                    ) AS mail_attention
+                    ) AS registration_count
                 FROM conferences c
                 WHERE c.id = %s
                 ''',

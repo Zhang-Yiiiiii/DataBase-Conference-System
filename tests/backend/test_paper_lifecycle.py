@@ -51,9 +51,7 @@ def test_delete_keeps_number_and_releases_files(environment: TestEnvironment) ->
         with connection.cursor() as cursor:
             cursor.execute('SELECT paper_number,deleted_at IS NOT NULL,body_file_id FROM papers WHERE id=%s', (paper_id,))
             assert cursor.fetchone() == (detail['paper_number'], True, None)
-            cursor.execute('SELECT cleanup_after IS NOT NULL FROM files WHERE id=%s', (detail['body_file_id'],))
-            assert cursor.fetchone() == (True,)
-            cursor.execute("UPDATE files SET cleanup_after=clock_timestamp()-INTERVAL '1 second'")
+            cursor.execute("UPDATE files SET created_at=clock_timestamp()-INTERVAL '25 hours'")
     assert app.state.file_service.cleanup_unused() == 1
 
 
@@ -120,7 +118,7 @@ def test_published_result_prevents_withdrawal(environment: TestEnvironment) -> N
 
 
 def test_rollback_and_owner(environment: TestEnvironment, monkeypatch: pytest.MonkeyPatch) -> None:
-    """删除后段失败时恢复文件关联和清理时间；非本人不允许操作。"""
+    """删除后段失败时恢复文件关联；非本人不允许操作。"""
     app, client, database, user_id = environment
     _, paper_id, headers = registered(environment)
     with pytest.raises(BusinessError) as error:
@@ -139,8 +137,8 @@ def test_rollback_and_owner(environment: TestEnvironment, monkeypatch: pytest.Mo
     assert detail['body_file_id'] is not None and detail['can_delete']
     with database.transaction() as connection:
         with connection.cursor() as cursor:
-            cursor.execute('SELECT cleanup_after FROM files WHERE id=%s', (detail['body_file_id'],))
-            assert cursor.fetchone() == (None,)
+            cursor.execute('SELECT id FROM files WHERE id=%s', (detail['body_file_id'],))
+            assert cursor.fetchone() is not None
 
 
 def test_background_checks_without_page_visit(environment: TestEnvironment) -> None:

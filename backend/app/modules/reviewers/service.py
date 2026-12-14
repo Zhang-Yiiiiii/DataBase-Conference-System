@@ -159,13 +159,14 @@ class ReviewerService:
                     user = self.auth.repository.find_by_email(connection, str(data.email))
                     created = user is None
                     if user is None:
-                        # 新邮箱：创建账号、写入基础资料并同事务入队 24 小时初始密码邮件
+                        # 新邮箱：创建账号、写入基础资料并在提交后发送 24 小时初始密码邮件
                         password = self.auth.passwords.generate_initial_password()
                         now = self.database.now(connection)
                         expires = now + timedelta(hours=24)
                         user_id = self.auth.repository.create_user(connection, str(data.email), self.auth.passwords.hash(password), expires)
                         self.repository.initialize_profile(connection, user_id, data)
-                        self.auth.notifications.enqueue_initial_password(connection, user_id, str(data.email), password, now, expires)
+                        self.auth.repository.record_password_request(connection, user_id)
+                        self.auth.notifications.enqueue_initial_password(connection, str(data.email), password, now, expires)
                     else:
                         user_id = user['id']
                     # 同一会议重复添加时直接返回现有身份，不重复发信

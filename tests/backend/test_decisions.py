@@ -10,8 +10,6 @@ from app.modules.decisions.schemas import DecisionForm
 from app.modules.papers.scheduler import poll_deadlines
 from test_auth import environment,TestEnvironment,ORIGIN,OLD
 from test_discussions import prepare,rebuttal_time
-from test_review_workspace import make_mail_due
-from test_mail import FakeSender,make_worker
 
 
 def ready(environment: TestEnvironment) -> tuple[int,int,list[int],list[int]]:
@@ -23,7 +21,7 @@ def ready(environment: TestEnvironment) -> tuple[int,int,list[int],list[int]]:
     with database.transaction() as connection:
         with connection.cursor() as cursor:
             cursor.execute("UPDATE papers SET special_rebuttal_due_at=clock_timestamp()-INTERVAL '1 hour',special_reassessment_due_at=clock_timestamp()+INTERVAL '1 day',special_decision_publish_at=clock_timestamp()+INTERVAL '2 days' WHERE id=%s",(pid,))
-            cursor.execute("UPDATE email_tasks SET status='cancelled',payload_ciphertext=NULL WHERE status<>'sent'")
+    app.state.outbox.clear()
     return cid,pid,users,tasks
 
 
@@ -122,10 +120,8 @@ def test_decision_confirm_missing_revision_and_publish(environment: TestEnvironm
     locked,version=service.managed(cid,pid,operator)
     assert not locked.can_confirm and locked.can_exit
     with pytest.raises(BusinessError): service.managed(cid,pid,operator,DecisionForm(decision='reject',reason='不能改'),version)
-    make_mail_due(environment)
-    sender=FakeSender()
-    assert make_worker(environment,sender).run_once() and len(sender.messages)==1
-    assert sender.messages[0][0]=='learner@example.com'
+    assert len(app.state.outbox) == 1
+    assert app.state.outbox[0][0] == 'learner@example.com'
     assert service.check_due()==0
 
 
@@ -145,8 +141,8 @@ def test_publication_rollback_and_missing_reminder(environment: TestEnvironment,
     _,etag=service.managed(cid,pid,operator)
     original=service.notifications.enqueue_notice
 
-    def fail(connection: DatabaseConnection,event_key: str,notification_id: int,email: str,subject: str,content: str,expires_at: datetime) -> None:
-        raise RuntimeError('模拟邮件入队失败')
+    def fail(*args: object) -> None:
+        raise RuntimeError('模拟准备邮件失败')
 
     monkeypatch.setattr(service.notifications,'enqueue_notice',fail)
     with pytest.raises(RuntimeError):

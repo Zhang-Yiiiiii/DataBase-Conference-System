@@ -18,7 +18,7 @@ class Settings:
         public_url: 对外使用的系统访问地址。
         cookie_secure: 是否要求通过 HTTPS 传送会话 Cookie。
         csrf_secret: 生成和校验 CSRF 令牌使用的密钥。
-        mail_key_file: 业务邮件正文加密密钥的文件路径。
+        smtp_config: SMTP 配置的文件路径。
         file_storage_root: 上传文件的持久存储目录。
     """
     database_config: Path
@@ -27,7 +27,7 @@ class Settings:
     public_url: str = "http://127.0.0.1:5173"
     cookie_secure: bool = False
     csrf_secret: str = ""
-    mail_key_file: Path | None = None
+    smtp_config: Path | None = None
     file_storage_root: Path = Path(__file__).resolve().parents[3] / "storage" / "uploads"
 
     @classmethod
@@ -46,6 +46,6 @@ class Settings:
             public_url=os.getenv("CONFERENCE_PUBLIC_URL", "http://127.0.0.1:5173"),
             cookie_secure=os.getenv("CONFERENCE_COOKIE_SECURE", "false").lower() == "true",
             csrf_secret=os.getenv("CONFERENCE_CSRF_SECRET", ""),
-            mail_key_file=Path(os.getenv("CONFERENCE_MAIL_KEY_FILE", str(project_root / "backend/config/mail.key"))),
+            smtp_config=Path(os.getenv("CONFERENCE_SMTP_CONFIG", str(project_root / "backend/config/smtp.local.json"))),
             file_storage_root=Path(os.getenv("CONFERENCE_FILE_STORAGE", str(project_root / "storage/uploads"))),
         )

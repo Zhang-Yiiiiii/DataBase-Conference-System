@@ -1,7 +1,7 @@
 """提供站内消息与业务邮件的 SMTP 配置与发送。"""
 
 from email.message import EmailMessage
-from email.utils import formatdate
+from email.utils import formatdate, make_msgid
 from pathlib import Path
 import smtplib
 import ssl
@@ -55,7 +55,7 @@ class SmtpSender:
         """
         self.settings = settings
 
-    def send(self, recipient: str, subject: str, body: str, task_id: int) -> None:
+    def send(self, recipient: str, subject: str, body: str) -> None:
         """通过 SSL 连接发送一封纯文本邮件，失败时抛出异常。
 
         正常结束表示 SMTP 服务器已接受邮件。
@@ -64,7 +64,6 @@ class SmtpSender:
             recipient: 接收本次邮件的目标邮箱地址。
             subject: 邮件标题。
             body: 正文文件或待发送的邮件正文。
-            task_id: 目标审稿任务的编号。
         """
         message = EmailMessage()
         message["From"] = str(self.settings.sender)
@@ -72,7 +71,7 @@ class SmtpSender:
         message["Subject"] = subject
         message["Date"] = formatdate(localtime=False)
         domain = str(self.settings.sender).rsplit("@", 1)[1]
-        message["Message-ID"] = f"<conference-email-{task_id}@{domain}>"
+        message["Message-ID"] = make_msgid(domain=domain)
         message.set_content(body)
         client = smtplib.SMTP_SSL(
             self.settings.host, self.settings.port,

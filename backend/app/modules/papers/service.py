@@ -28,7 +28,7 @@ class PaperService:
         repository: 负责当前模块与数据库读写的业务仓储。
         conferences: 供当前业务查询会议配置及管理身份的依赖。
         users: 查询用户账号和个人资料的数据仓储。
-        files: 提供上传文件校验、访问和清理安排的业务服务。
+        files: 提供上传文件校验、访问和清理的业务服务。
     """
     def __init__(self, database: Database, repository: PaperRepository,
                  conferences: ConferenceRepository, users: UserRepository, files: FileService) -> None:
@@ -39,7 +39,7 @@ class PaperService:
             repository: 负责当前模块与数据库读写的业务仓储。
             conferences: 供当前业务查询会议配置及管理身份的依赖。
             users: 查询用户账号和个人资料的数据仓储。
-            files: 提供上传文件校验、访问和清理安排的业务服务。
+            files: 提供上传文件校验、访问和清理的业务服务。
         """
         self.database = database
         self.repository = repository
@@ -187,7 +187,7 @@ class PaperService:
             previous_files = {int(value) for value in current.attachment_file_ids}
             if current.body_file_id:
                 previous_files.add(int(current.body_file_id))
-            # 校验新文件归属并安排被替换旧文件的延迟清理
+            # 校验新文件归属和关联关系
             self.files.prepare_paper_files(connection, user_id, data.body_file_id, data.attachment_file_ids, paper_id, previous_files)
             self.repository.update_content(connection, current, data, user_ids)
             updated = self.repository.find_owned(connection, paper_id, user_id)

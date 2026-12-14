@@ -10,7 +10,6 @@ from app.core.errors import BusinessError
 from app.modules.papers.scheduler import poll_deadlines
 from test_auth import environment, TestEnvironment, ORIGIN, OLD
 from test_assignment_adjustments import setup
-from test_mail import FakeSender, make_worker
 
 
 def open_time(environment: TestEnvironment, cid: int) -> None:
@@ -30,7 +29,6 @@ def published(environment: TestEnvironment) -> tuple[int, int, list[int], list[i
     with database.transaction() as connection:
         with connection.cursor() as cursor:
             cursor.execute('UPDATE users SET must_change_password=FALSE,password_hash=(SELECT password_hash FROM users WHERE id=%s) WHERE id IN (%s,%s)', (operator,*reviewers))
-            cursor.execute("UPDATE email_tasks SET status='cancelled',payload_ciphertext=NULL WHERE event_key LIKE 'initial-password:%%'")
             cursor.execute("UPDATE review_tasks SET published_at=clock_timestamp()-INTERVAL '2 seconds' WHERE conference_id=%s", (cid,))
     return cid, pid, reviewers, [task.id for task in result.tasks]
 
@@ -82,7 +80,7 @@ def test_workspace_time_identity_files_and_read(environment: TestEnvironment) ->
         assert client.get('/api/me/review-tasks?page=0').status_code == 422
 
 
-def test_open_events_concurrent_and_worker(environment: TestEnvironment) -> None:
+def test_open_events_send_once(environment: TestEnvironment) -> None:
     """并发扫描只生成一份消息和邮件，投递完成后不再重复领取。"""
     app, _, database, _ = environment
     cid, _, _, _ = published(environment)
@@ -91,24 +89,13 @@ def test_open_events_concurrent_and_worker(environment: TestEnvironment) -> None
         results = list(executor.map(lambda _: app.state.task_open_service.check_due(), range(2)))
     assert sum(results) == 2
     assert app.state.task_open_service.check_due() == 0
-    make_mail_due(environment)
-    sender = FakeSender()
-    worker = make_worker(environment, sender)
-    outcomes = [worker.run_once(), worker.run_once(), worker.run_once()]
-    with database.transaction() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT event_key,status,next_attempt_at,payload_expires_at,clock_timestamp() FROM email_tasks WHERE notification_id IS NOT NULL")
-            assert outcomes == [True, True, False], cursor.fetchall()
-    assert {message[0] for message in sender.messages} == {'a@example.com','b@example.com'}
-    assert all('评审任务已开放' in message[2] for message in sender.messages)
-    with database.transaction() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT count(*) FROM email_tasks WHERE notification_id IS NOT NULL AND status='sent' AND payload_ciphertext IS NULL")
-            assert cursor.fetchone() == (2,)
+    sent = [m for m in app.state.outbox if '评审任务已开放' in m[1]]
+    assert len(sent) == 2
+    assert {m[0] for m in sent} == {'a@example.com', 'b@example.com'}
 
 
 def test_event_transaction_rollback_and_late_publication(environment: TestEnvironment, monkeypatch: pytest.MonkeyPatch) -> None:
-    """审稿已开始后补发任务也能通知；邮件入队失败时站内消息一并回滚。"""
+    """审稿已开始后补发任务也能通知；准备邮件失败时站内消息一并回滚。"""
     app, _, _, operator = environment
     cid, _, _, headers = setup(environment)
     open_time(environment, cid)
@@ -119,35 +106,30 @@ def test_event_transaction_rollback_and_late_publication(environment: TestEnviro
     with environment[2].transaction() as connection:
         with connection.cursor() as cursor:
             cursor.execute("UPDATE review_tasks SET published_at=clock_timestamp()-INTERVAL '2 seconds' WHERE conference_id=%s", (cid,))
-    original = NotificationService.enqueue_task_open
+    original = NotificationService.enqueue_notice
 
-    def fail(self: NotificationService, connection: DatabaseConnection, task_id: int, notification_id: int,
-             email: str, content: str, expires_at: datetime) -> None:
-        raise RuntimeError('模拟邮件入队失败')
+    def fail(self: NotificationService, *args: object) -> None:
+        raise RuntimeError('模拟准备邮件失败')
 
-    monkeypatch.setattr(NotificationService, 'enqueue_task_open', fail)
+    monkeypatch.setattr(NotificationService, 'enqueue_notice', fail)
     with pytest.raises(RuntimeError):
         app.state.task_open_service.check_due()
-    monkeypatch.setattr(NotificationService, 'enqueue_task_open', original)
+    monkeypatch.setattr(NotificationService, 'enqueue_notice', original)
     assert app.state.task_open_service.check_due() == 2
 
 
-def test_withdrawal_stops_files_and_cancels_mail(environment: TestEnvironment) -> None:
+def test_withdrawal_stops_files_and_keeps_messages(environment: TestEnvironment) -> None:
     """通知产生后撤稿，列表保留停止状态，待发送提醒取消，消息历史保留。"""
     app, _, _, operator = environment
     cid, pid, reviewers, _ = published(environment)
     open_time(environment, cid)
     app.state.task_open_service.check_due()
-    make_mail_due(environment)
     paper = app.state.paper_service.get_owned(pid, operator)
     app.state.paper_lifecycle_service.close(pid, operator, f'"{paper.updated_at.isoformat()}"', '撤稿测试')
     tasks = app.state.review_task_service.list_tasks(reviewers[0], 1, 10)
     assert tasks.total == 1 and tasks.items[0].stopped
     with pytest.raises(BusinessError):
         app.state.review_task_service.paper(reviewers[0], int(tasks.items[0].id))
-    sender = FakeSender()
-    worker = make_worker(environment, sender)
-    assert worker.run_once() and worker.run_once() and not sender.messages
     assert app.state.inbox_service.list_messages(reviewers[0],1,10).total == 1
 
 
@@ -168,30 +150,3 @@ def test_scheduler_discovers_open_tasks(environment: TestEnvironment) -> None:
         finally:
             stop.set()
             future.result(timeout=10)
-
-
-def test_task_mail_retry_and_expiry(environment: TestEnvironment) -> None:
-    """任务提醒沿用重试机制，邮件过期后保留站内消息。"""
-    app, _, database, _ = environment
-    cid, _, reviewers, _ = published(environment)
-    open_time(environment, cid)
-    app.state.task_open_service.check_due()
-    make_mail_due(environment)
-    worker = make_worker(environment, FakeSender(TimeoutError()))
-    assert worker.run_once()
-    with database.transaction() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT attempt_count,next_attempt_at IS NOT NULL FROM email_tasks WHERE status='uncertain'")
-            assert cursor.fetchone() == (1, True)
-            cursor.execute("UPDATE email_tasks SET payload_expires_at=clock_timestamp()-INTERVAL '1 second' WHERE notification_id IS NOT NULL")
-    sender = FakeSender()
-    assert not make_worker(environment, sender).run_once()
-    assert not sender.messages
-    assert app.state.inbox_service.list_messages(reviewers[0],1,10).unread_count == 1
-
-
-def make_mail_due(environment: TestEnvironment) -> None:
-    """把测试邮件置于明确已到期状态，避免亚秒级时钟回跳影响立即领取。"""
-    with environment[2].transaction() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute("UPDATE email_tasks SET next_attempt_at=clock_timestamp()-INTERVAL '2 seconds' WHERE notification_id IS NOT NULL")

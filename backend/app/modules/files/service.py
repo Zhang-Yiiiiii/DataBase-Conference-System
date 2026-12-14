@@ -1,6 +1,6 @@
 """提供文件管理的业务操作。"""
 
-from datetime import datetime, timezone
+from datetime import timedelta
 from io import BytesIO
 import logging
 from pathlib import Path
@@ -186,11 +186,9 @@ class FileService:
         except (OSError, ValueError):
             raise BusinessError("FILE_NOT_FOUND", "图片文件不可用，请重新上传", 404) from None
         self.validate_image(record.original_name, content)
-        # 取消未关联文件的延迟清理计划
-        self.repository.keep(connection, file_id)
 
     def prepare_photo_link(self, connection: DatabaseConnection, file_id: int, user_id: int) -> None:
-        """为个人资料关联新照片，检查上传者及文件占用，并取消清理时间。
+        """为个人资料关联新照片，检查上传者及文件占用。
 
         connection 与资料更新共用事务；当前照片未变时由调用方跳过此方法。
 
@@ -256,7 +254,7 @@ class FileService:
         """校验原稿或定稿选用的正文与补充材料。
 
         paper_id 用于排除当前原稿的文件引用，final_id 用于排除当前定稿的引用，两者默认值均为 0。新增文件须属于提交者并符合相应用途，
-        移除的文件安排延迟清理。
+        移除的文件由清理脚本统一检查。
 
         Args:
             connection: 与外层论文/定稿保存共用的事务连接。
@@ -279,9 +277,7 @@ class FileService:
             record = self.repository.find(connection, file_id, for_update=True)
             if record is None:
                 raise BusinessError('FILE_NOT_FOUND', '引用的文件不存在，请重新上传', 404)
-            # 被替换或移除的旧文件标记延迟清理，不立即删盘以防事务回滚丢失数据
             if file_id not in proposed:
-                self.repository.schedule_cleanup(connection, file_id)
                 continue
             if file_id not in previous and record.uploaded_by != user_id:
                 raise BusinessError('FILE_FORBIDDEN', '只能关联自己上传的文件', 403)
@@ -295,12 +291,11 @@ class FileService:
             except (OSError, ValueError):
                 raise BusinessError('FILE_NOT_FOUND', '文件内容不存在，请重新上传', 404) from None
             self.documents.validate(record.original_name, content, purpose)
-            self.repository.keep(connection, file_id)
 
     def cleanup_unused(self, limit: int = 100) -> int:
         """批量清理已到期且无业务引用的孤儿文件，返回实际删除数量。
 
-        每个候选文件在独立事务中锁定并复查引用，已被重新关联的取消清理，删盘失败则记录重试时间。
+        每个候选文件在独立事务中锁定并复查引用，跳过已关联文件，删盘失败时保留记录并写入日志。
 
         Args:
             limit: 单次最多扫描处理的候选文件数量（1～1000）。
@@ -319,17 +314,15 @@ class FileService:
         for file_id in candidates:
             with self.database.transaction() as connection:
                 record = self.repository.find(connection, file_id, for_update=True)
-                # 锁定后复查清理时间，防止并发关联刚刚取消了清理计划
-                if record is None or record.cleanup_after is None or record.cleanup_after > datetime.now(timezone.utc):
+                if record is None or record.created_at > self.database.now(connection) - timedelta(hours=24):
                     continue
                 if self.repository.has_references(connection, file_id):
-                    self.repository.keep(connection, file_id)
                     continue
                 # 先删磁盘文件再删数据库记录，避免删库成功但磁盘残留无法追踪
                 try:
                     self.storage.remove(record.storage_key)
                 except (OSError, ValueError):
-                    self.repository.record_cleanup_error(connection, file_id)
+                    logging.warning("文件 %s 清理失败，下次执行时再试", file_id)
                     continue
                 self.repository.delete(connection, file_id)
                 removed += 1

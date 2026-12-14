@@ -1,6 +1,6 @@
 """提供应用配置与数据库访问的连接与事务管理。"""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from psycopg2.extensions import connection as DatabaseConnection
 import json
 from contextlib import contextmanager
@@ -10,6 +10,14 @@ import psycopg2
 from psycopg2 import sql
 
 from app.core.config import Settings
+
+
+class TransactionConnection(DatabaseConnection):
+    """保存当前事务成功提交后才执行的操作。"""
+
+    def __init__(self, dsn: str) -> None:
+        super().__init__(dsn)
+        self.after_commit: list[Callable[[], None]] = []
 
 
 class Database:
@@ -54,7 +62,8 @@ class Database:
         """
         config = json.loads(self.settings.database_config.read_text(encoding="utf-8-sig"))
         config["connect_timeout"] = 5
-        connection = psycopg2.connect(**config)
+        connection = psycopg2.connect(connection_factory=TransactionConnection, **config)
+        assert isinstance(connection, TransactionConnection)
         try:
             with connection:
                 with connection.cursor() as cursor:
@@ -68,3 +77,6 @@ class Database:
                 yield connection
         finally:
             connection.close()
+        # 回滚或提交失败时不会执行这里的发信操作
+        for callback in connection.after_commit:
+            callback()

@@ -23,7 +23,7 @@ class AuthService:
         repository: 负责当前模块与数据库读写的业务仓储。
         passwords: 执行密码哈希、验证或生成的服务。
         csrf_secret: 生成和校验 CSRF 令牌使用的密钥。
-        notifications: 记录站内通知并生成业务邮件任务的服务。
+        notifications: 在业务提交后发送通知的服务。
     """
     def __init__(self, database: Database, repository: AuthRepository, passwords: PasswordService, csrf_secret: str,
                  notifications: NotificationService) -> None:
@@ -34,7 +34,7 @@ class AuthService:
             repository: 负责当前模块与数据库读写的业务仓储。
             passwords: 执行密码哈希、验证或生成的服务。
             csrf_secret: 生成和校验 CSRF 令牌使用的密钥。
-            notifications: 记录站内通知并生成业务邮件任务的服务。
+            notifications: 在业务提交后发送通知的服务。
         """
         self.database = database
         self.repository = repository
@@ -56,16 +56,15 @@ class AuthService:
         password = self.passwords.generate_initial_password()
         password_hash = self.passwords.hash(password)
         try:
-            # 账号和邮件任务一起提交
+            # 账号创建成功后发送初始密码
             with self.database.transaction() as connection:
                 if self.repository.find_by_email(connection, email) is not None:
                     return
                 created_at = self.database.now(connection)
                 expires_at = created_at + timedelta(hours=24)
                 user_id = self.repository.create_user(connection, email, password_hash, expires_at)
-                self.notifications.enqueue_initial_password(
-                    connection, user_id, email, password, created_at, expires_at,
-                )
+                self.repository.record_password_request(connection, user_id)
+                self.notifications.enqueue_initial_password(connection, email, password, created_at, expires_at)
         except psycopg2.errors.UniqueViolation:
             # 事务回滚后重新查询，确认同邮箱账号已由另一个请求创建
             try:
@@ -110,18 +109,16 @@ class AuthService:
                 user = self.repository.lock_user(connection, candidate["id"])
                 if user is None or not user["must_change_password"]:
                     return
-                wait = self.notifications.repository.resend_wait(connection, user["id"])
+                wait = self.repository.resend_wait(connection, user["id"])
                 if wait > 0:
                     raise BusinessError("RATE_LIMITED", "申请过于频繁，请稍后重试", 429,
                                         {"Retry-After": str(wait)})
                 created_at = self.database.now(connection)
                 expires_at = created_at + timedelta(hours=24)
-                # 密码替换、旧会话撤销和邮件替换一起提交
+                # 更新密码与重发记录，撤销旧会话
                 self.repository.replace_initial_password(connection, user["id"], password_hash, expires_at)
-                self.notifications.repository.cancel_initial_password(connection, user["id"])
-                self.notifications.enqueue_initial_password(
-                    connection, user["id"], email, password, created_at, expires_at,
-                )
+                self.repository.record_password_request(connection, user["id"])
+                self.notifications.enqueue_initial_password(connection, email, password, created_at, expires_at)
         except (psycopg2.Error, OSError):
             raise BusinessError("SERVICE_UNAVAILABLE", "重发服务暂不可用，请稍后重试", 503) from None
 

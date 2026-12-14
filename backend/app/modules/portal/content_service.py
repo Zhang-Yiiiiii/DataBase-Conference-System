@@ -27,7 +27,7 @@ class ContentService:
         program: 维护会议专题、主题报告和嘉宾身份的服务。
         database: 提供应用数据库连接和事务的对象。
         repository: 负责当前模块与数据库读写的业务仓储。
-        files: 提供上传文件校验、访问和清理安排的业务服务。
+        files: 提供上传文件校验、访问和清理的业务服务。
     """
     def __init__(self, program: ProgramService, repository: ContentRepository) -> None:
         """初始化处理本模块业务所需的依赖和配置。
@@ -81,9 +81,7 @@ class ContentService:
             if record is None:
                 raise BusinessError('FILE_NOT_FOUND', '文件不存在', 404)
 
-            # 旧文件不再被引用时，安排延迟清理并跳过后续绑定检查
             if str(file_id) != new_id:
-                self.files.repository.schedule_cleanup(connection, file_id)
                 continue
 
             # 1. 新关联的文件必须由当前管理员上传（沿用旧文件时允许同会议其他管理员编辑）
@@ -99,7 +97,7 @@ class ContentService:
             ):
                 raise BusinessError('FILE_IN_USE', '文件已用于其他资料，请重新上传', 409)
 
-            # 3. 再次读取磁盘字节校验真实文件格式，通过后标记保留（取消待清理状态）
+            # 3. 再次读取磁盘字节校验真实文件格式
             try:
                 content = self.files.storage.path(record.storage_key).read_bytes()
             except OSError:
@@ -110,7 +108,6 @@ class ContentService:
                 content,
                 'announcement' if kind == 'announcements' else 'resource',
             )
-            self.files.repository.keep(connection, file_id)
 
     def upload(
         self,
@@ -203,7 +200,7 @@ class ContentService:
     ) -> Announcement:
         """会议管理员新增或修改指定会议的公告。
 
-        item_id 为空时新增，传入编号时修改。替换或移除 PDF 附件时安排清理旧文件。
+        item_id 为空时新增，传入编号时修改。
 
         Args:
             conference_id: 目标会议的编号。
@@ -229,7 +226,7 @@ class ContentService:
                 if expected_etag != self.version(old):
                     raise BusinessError('CONTENT_CONFLICT', '资料已变化，请重新加载', 409)
 
-            # 校验并绑定新 PDF，若更换附件则回收旧文件
+            # 校验并绑定新 PDF
             self.link_file(connection, user_id, form.pdf_file_id, old.pdf_file_id if old else None, 'announcements', item_id or 0)
             saved_id = self.repository.save_announcements(connection, conference_id, user_id, form, item_id)
 
@@ -238,7 +235,7 @@ class ContentService:
             return result
 
     def delete_announcements(self, conference_id: int, user_id: int, item_id: int, expected_etag: str) -> None:
-        """核对最新版本后删除公告，并安排清理原 PDF 附件。
+        """核对最新版本后删除公告。
 
         Args:
             conference_id: 目标会议的编号。
@@ -287,7 +284,7 @@ class ContentService:
     ) -> Resource:
         """会议管理员新增或修改门户的公开下载资料。
 
-        item_id 为空时新增，传入编号时修改。替换下载附件时安排清理旧文件。
+        item_id 为空时新增，传入编号时修改。
 
         Args:
             conference_id: 目标会议的编号。
@@ -320,7 +317,7 @@ class ContentService:
             return result
 
     def delete_resources(self, conference_id: int, user_id: int, item_id: int, expected_etag: str) -> None:
-        """核对最新版本后删除资料，并安排清理关联文件。
+        """核对最新版本后删除资料。
 
         Args:
             conference_id: 目标会议的编号。

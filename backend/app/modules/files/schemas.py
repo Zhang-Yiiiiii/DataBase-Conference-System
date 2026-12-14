@@ -14,7 +14,7 @@ class FileRecord(BaseModel):
         file_type: 经过校验的实际文件类型。
         size_bytes: 文件长度，以字节为单位。
         uploaded_by: 上传文件的用户账号编号。
-        cleanup_after: 文件进入后台清理范围的时间。
+        created_at: 上传时间。
     """
 
     id: int
@@ -23,7 +23,7 @@ class FileRecord(BaseModel):
     file_type: str
     size_bytes: int
     uploaded_by: int
-    cleanup_after: datetime | None
+    created_at: datetime
 
 
 class FileUploaded(BaseModel):

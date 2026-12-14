@@ -13,7 +13,7 @@ CREATE INDEX idx_conflicts_reviewer ON paper_reviewer_conflicts (conference_id, 
 CREATE INDEX idx_tasks_reviewer ON review_tasks (conference_id, reviewer_id, published_at, id);
 CREATE INDEX idx_replies_task_time ON review_replies (task_id, created_at, id);
 CREATE INDEX idx_checks_paper_version ON final_checks (paper_id, checked_version, checked_at DESC, id DESC);
-CREATE INDEX idx_files_cleanup ON files (cleanup_after, id);
+CREATE INDEX idx_files_created ON files (created_at, id);
 CREATE INDEX idx_files_uploader ON files (uploaded_by);
 CREATE INDEX idx_users_file ON users (photo_file_id);
 CREATE INDEX idx_papers_file ON papers (body_file_id);
@@ -39,8 +39,6 @@ CREATE INDEX idx_messages_paper_id ON notifications (paper_id);
 CREATE INDEX idx_messages_decision_paper_id ON notifications (decision_paper_id);
 CREATE INDEX idx_messages_final_check_id ON notifications (final_check_id);
 CREATE INDEX idx_messages_registration ON notifications (conference_id, registration_user_id);
-CREATE INDEX idx_mail_queue ON email_tasks (status, next_attempt_at, id);
-CREATE INDEX idx_mail_lease ON email_tasks (status, locked_until);
 CREATE INDEX idx_user_sessions_user ON user_sessions (user_id);
 CREATE INDEX idx_user_sessions_expiry ON user_sessions (expires_at);
 CREATE INDEX idx_password_reset_tokens_user ON password_reset_tokens (user_id);

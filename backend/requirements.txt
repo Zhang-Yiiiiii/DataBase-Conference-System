@@ -3,7 +3,6 @@ uvicorn==0.54.0
 psycopg2-binary==2.9.13
 argon2-cffi==25.1.0
 email-validator==2.3.0
-cryptography==50.0.2
 Pillow==13.0.0
 python-multipart==0.0.32
 pypdf==6.21.4

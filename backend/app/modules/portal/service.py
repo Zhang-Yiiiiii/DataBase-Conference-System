@@ -20,7 +20,7 @@ class PortalService:
         database: 提供应用数据库连接和事务的对象。
         repository: 负责当前模块与数据库读写的业务仓储。
         conferences: 供当前业务查询会议配置及管理身份的依赖。
-        files: 提供上传文件校验、访问和清理安排的业务服务。
+        files: 提供上传文件校验、访问和清理的业务服务。
     """
     def __init__(self, database: Database, repository: PortalRepository, conferences: ConferenceService, files: FileService) -> None:
         """初始化处理本模块业务所需的依赖和配置。
@@ -29,7 +29,7 @@ class PortalService:
             database: 提供应用数据库连接和事务的对象。
             repository: 负责当前模块与数据库读写的业务仓储。
             conferences: 供当前业务查询会议配置及管理身份的依赖。
-            files: 提供上传文件校验、访问和清理安排的业务服务。
+            files: 提供上传文件校验、访问和清理的业务服务。
         """
         self.database = database
         self.repository = repository
@@ -84,7 +84,7 @@ class PortalService:
     ) -> OrganizationList:
         """会议管理员新增或修改会议的主办或协办单位。
 
-        organization_id 为空时新增，传入已有编号时更新。已发布会议至少保留一个主办单位，替换或移除标志时安排回收旧图片。
+        organization_id 为空时新增，传入已有编号时更新。已发布会议至少保留一个主办单位。
 
         Args:
             conference_id: 目标会议编号。
@@ -118,15 +118,12 @@ class PortalService:
                 self.repository.create_organization(connection, conference_id, data)
             elif not self.repository.update_organization(connection, conference_id, organization_id, data):
                 raise BusinessError("ORGANIZATION_NOT_FOUND", "该会议中不存在此单位", 404)
-            # 替换或移除 Logo 时安排旧文件延迟清理，防止事务回滚误删
-            if previous_id is not None and previous_id != logo_id:
-                self.files.repository.schedule_cleanup(connection, previous_id)
             return self.finish_organization_change(connection, conference_id, current)
 
     def delete_organization(self, conference_id: int, user_id: int, organization_id: int, expected_etag: str) -> OrganizationList:
         """会议管理员移除指定会议的主办或协办单位。
 
-        公开会议须保留至少一个主办单位。被移除的图片安排延迟清理。
+        公开会议须保留至少一个主办单位。
 
         Args:
             conference_id: 目标会议的编号。
@@ -146,8 +143,6 @@ class PortalService:
                              if item.id == str(organization_id)), None)
             if not self.repository.delete_organization(connection, conference_id, organization_id):
                 raise BusinessError("ORGANIZATION_NOT_FOUND", "该会议中不存在此单位", 404)
-            if previous is not None and previous.logo_file_id:
-                self.files.repository.schedule_cleanup(connection, int(previous.logo_file_id))
             return self.finish_organization_change(connection, conference_id, current)
 
     def finish_organization_change(self, connection: DatabaseConnection, conference_id: int, current: ConferenceTimeline) -> OrganizationList:

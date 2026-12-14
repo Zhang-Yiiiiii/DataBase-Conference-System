@@ -15,7 +15,7 @@ class ProfileService:
     Attributes:
         database: 提供应用数据库连接和事务的对象。
         repository: 负责当前模块与数据库读写的业务仓储。
-        files: 提供上传文件校验、访问和清理安排的业务服务。
+        files: 提供上传文件校验、访问和清理的业务服务。
     """
     def __init__(self, database: Database, repository: UserRepository, files: FileService) -> None:
         """初始化处理本模块业务所需的依赖和配置。
@@ -23,7 +23,7 @@ class ProfileService:
         Args:
             database: 提供应用数据库连接和事务的对象。
             repository: 负责当前模块与数据库读写的业务仓储。
-            files: 提供上传文件校验、访问和清理安排的业务服务。
+            files: 提供上传文件校验、访问和清理的业务服务。
         """
         self.database = database
         self.repository = repository
@@ -103,7 +103,7 @@ class ProfileService:
     ) -> ProfileData:
         """当前登录用户修改共享个人资料并更新头像。
 
-        新头像须属于当前用户且可用于个人资料，替换头像时安排清理旧图。
+        新头像须属于当前用户且可用于个人资料。
 
         Args:
             user_id: 当前登录用户编号。
@@ -157,9 +157,6 @@ class ProfileService:
                 self.files.prepare_photo_link(connection, photo_id, user_id)
                 
             self.repository.update_profile(connection, user_id, cleaned_data)
-            # 旧头像被替换或移除时安排延迟清理，避免事务回滚误删磁盘文件
-            if previous_id is not None and previous_id != photo_id:
-                self.files.repository.schedule_cleanup(connection, previous_id)
             user = self.repository.find_by_id(connection, user_id)
             if user is None:
                 raise BusinessError("USER_NOT_FOUND", "用户不存在", 404)

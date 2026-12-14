@@ -9,8 +9,7 @@ from app.modules.reviews.discussion_schemas import ReplyCreate
 from app.modules.papers.scheduler import poll_deadlines
 from test_auth import environment,TestEnvironment,ORIGIN,OLD
 from test_initial_reviews import complete
-from test_review_workspace import published,open_time,make_mail_due
-from test_mail import FakeSender,make_worker
+from test_review_workspace import published,open_time
 
 
 def prepare(environment: TestEnvironment) -> tuple[int,int,list[int],list[int]]:
@@ -89,11 +88,8 @@ def test_publication_concurrent_notifications_and_mail(environment: TestEnvironm
     assert app.state.discussion_service.paper_reviews(pid,operator).items[0].published_at==before
     messages=app.state.inbox_service.list_messages(operator,1,20)
     assert messages.total==1
-    make_mail_due(environment)
-    sender=FakeSender()
-    worker=make_worker(environment,sender)
-    assert worker.run_once() and not worker.run_once()
-    assert sender.messages[0][0]=='learner@example.com'
+    sent = [m for m in app.state.outbox if '初审意见已开放' in m[1]]
+    assert len(sent) == 1 and sent[0][0] == 'learner@example.com'
     # 补交第二份初审时只发布新意见，不重复发送论文开放通知。
     with database.transaction() as connection:
         with connection.cursor() as cursor:
@@ -122,8 +118,8 @@ def test_short_window_reminder_and_atomic_rollback(environment: TestEnvironment,
     notifications=app.state.review_publication_service.notifications
     original=notifications.enqueue_notice
 
-    def fail(connection: DatabaseConnection,event_key: str,notification_id: int,email: str,subject: str,content: str,expires_at: datetime) -> None:
-        raise RuntimeError('模拟通知入队失败')
+    def fail(*args: object) -> None:
+        raise RuntimeError('模拟准备通知失败')
 
     monkeypatch.setattr(notifications,'enqueue_notice',fail)
     with pytest.raises(RuntimeError):
@@ -160,9 +156,6 @@ def test_reply_exact_deadline_and_withdrawal(environment: TestEnvironment,monkey
     app.state.paper_lifecycle_service.close(pid,operator,f'"{paper.updated_at.isoformat()}"','撤稿测试')
     assert not service.discussion(tasks[0],users[0]).can_reply
     assert service.discussion(tasks[0],operator).total==1
-    make_mail_due(environment)
-    sender=FakeSender()
-    assert make_worker(environment,sender).run_once() and not sender.messages
 
 
 def test_background_publication(environment: TestEnvironment) -> None:

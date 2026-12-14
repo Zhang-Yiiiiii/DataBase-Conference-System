@@ -14,7 +14,7 @@ class ReviewTaskService:
     Attributes:
         database: 提供应用数据库连接和事务的对象。
         repository: 负责当前模块与数据库读写的业务仓储。
-        files: 提供上传文件校验、访问和清理安排的业务服务。
+        files: 提供上传文件校验、访问和清理的业务服务。
     """
     def __init__(self, database: Database, repository: ReviewTaskRepository, files: FileService) -> None:
         """初始化处理本模块业务所需的依赖和配置。
@@ -22,7 +22,7 @@ class ReviewTaskService:
         Args:
             database: 提供应用数据库连接和事务的对象。
             repository: 负责当前模块与数据库读写的业务仓储。
-            files: 提供上传文件校验、访问和清理安排的业务服务。
+            files: 提供上传文件校验、访问和清理的业务服务。
         """
         self.database = database
         self.repository = repository

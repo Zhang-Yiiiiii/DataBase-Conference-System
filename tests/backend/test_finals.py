@@ -10,8 +10,6 @@ from app.modules.finals.schemas import FinalSubmit, FinalCheckInput
 from test_auth import environment, TestEnvironment, ORIGIN, OLD
 from test_decisions import ready, finish_review
 from test_paper_files import pdf, archive
-from test_review_workspace import make_mail_due
-from test_mail import FakeSender, make_worker
 
 
 def accepted(environment: TestEnvironment) -> tuple[int, int, list[int]]:
@@ -25,9 +23,7 @@ def accepted(environment: TestEnvironment) -> tuple[int, int, list[int]]:
         with connection.cursor() as cursor:
             cursor.execute("UPDATE papers SET special_decision_publish_at=clock_timestamp()-INTERVAL '2 seconds' WHERE id=%s", (pid,))
     app.state.decision_service.check_due()
-    with database.transaction() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute("UPDATE email_tasks SET status='cancelled',payload_ciphertext=NULL WHERE status<>'sent'")
+    app.state.outbox.clear()
     return cid, pid, users
 
 
@@ -128,29 +124,26 @@ def test_final_routes_validation_and_file_ownership(environment: TestEnvironment
     assert client.get(f'/api/manage/conferences/{cid+100}/papers/{pid}/final').status_code == 404
 
 
-def test_final_return_mail_rollback_and_cancellation(environment: TestEnvironment,monkeypatch: pytest.MonkeyPatch) -> None:
+def test_final_return_mail_after_commit(environment: TestEnvironment,monkeypatch: pytest.MonkeyPatch) -> None:
     app, _, database, operator = environment
     cid,pid,_ = accepted(environment)
     service = app.state.final_service
     form = form_for(environment,pid)
     service.submit(pid,operator,form)
     original = service.notifications.enqueue_notice
-    def fail(connection: DatabaseConnection,event_key: str,notification_id: int,email: str,subject: str,content: str,expires_at: datetime) -> None:
-        raise RuntimeError('模拟邮件入队失败')
+    def fail(*args: object) -> None:
+        raise RuntimeError('模拟准备邮件失败')
     monkeypatch.setattr(service.notifications,'enqueue_notice',fail)
     check = FinalCheckInput(expected_version=1,result='return',comment='补充材料')
     with pytest.raises(RuntimeError): service.check(cid,pid,operator,check)
     assert service.read(pid,operator).status == 'pending' and not service.read(pid,operator).checks
     monkeypatch.setattr(service.notifications,'enqueue_notice',original)
     service.check(cid,pid,operator,check)
-    make_mail_due(environment)
-    sender = FakeSender()
-    assert make_worker(environment,sender).run_once() and len(sender.messages) == 1
+    assert len(app.state.outbox) == 1
     service.submit(pid,operator,form.model_copy(update={'expected_version':1}))
     service.check(cid,pid,operator,check.model_copy(update={'expected_version':2}))
     service.submit(pid,operator,form.model_copy(update={'expected_version':2}))
-    make_mail_due(environment)
-    assert make_worker(environment,sender).run_once() and len(sender.messages) == 1
+    assert len(app.state.outbox) == 2
     with database.transaction() as connection:
         with connection.cursor() as cursor:
             cursor.execute("SELECT count(*) FROM notifications WHERE message_type='final_returned'")
@@ -168,7 +161,7 @@ def test_final_exit_and_file_replacement(environment: TestEnvironment) -> None:
     service.submit(pid,operator,second)
     with database.transaction() as connection:
         old = app.state.file_service.repository.find(connection,int(first.body_file_id))
-        assert old and old.cleanup_after
+        assert old is not None
         assert not app.state.file_service.repository.has_references(connection,int(first.body_file_id))
         assert app.state.file_service.repository.has_references(connection,int(second.body_file_id))
     _,etag = app.state.decision_service.managed(cid,pid,operator)

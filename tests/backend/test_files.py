@@ -48,10 +48,7 @@ def test_logo_publication_permissions(environment: TestEnvironment) -> None:
         assert saved.status_code == 200, saved.text
         headers['If-Match'] = saved.headers['etag']
         assert visitor.get(url).status_code == 403
-        with database.transaction() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute('SELECT cleanup_after FROM files WHERE id=%s', (file_id,))
-                assert cursor.fetchone() == (None,)
+        assert app.state.file_service.cleanup_unused() == 0
         published = client.post(base + '/publication', headers=headers, json={'is_published': True})
         assert published.status_code == 200
         headers['If-Match'] = published.headers['etag']
@@ -112,10 +109,7 @@ def test_logo_replacement_and_cleanup(environment: TestEnvironment, monkeypatch:
     service: FileService = app.state.file_service
     with database.transaction() as connection:
         with connection.cursor() as cursor:
-            cursor.execute('SELECT cleanup_after IS NOT NULL FROM files WHERE id=%s', (first,))
-            assert cursor.fetchone() == (True,)
-            # 即使已关联文件误入清理候选，也必须保留
-            cursor.execute("UPDATE files SET cleanup_after=clock_timestamp()-INTERVAL '1 hour'")
+            cursor.execute("UPDATE files SET created_at=clock_timestamp()-INTERVAL '25 hours'")
     assert service.cleanup_unused() == 2
     assert client.get(f'/api/files/{first}/content').status_code == 404
     assert client.get(f'/api/files/{abandoned}/content').status_code == 404
@@ -125,7 +119,7 @@ def test_logo_replacement_and_cleanup(environment: TestEnvironment, monkeypatch:
     assert removed.status_code == 200
     with database.transaction() as connection:
         with connection.cursor() as cursor:
-            cursor.execute("UPDATE files SET cleanup_after=clock_timestamp()-INTERVAL '1 hour'")
+            cursor.execute("UPDATE files SET created_at=clock_timestamp()-INTERVAL '25 hours'")
 
     def fail_remove(key: str) -> None:
         """模拟文件暂时被其他程序占用。"""
@@ -135,12 +129,12 @@ def test_logo_replacement_and_cleanup(environment: TestEnvironment, monkeypatch:
     assert service.cleanup_unused() == 0
     with database.transaction() as connection:
         with connection.cursor() as cursor:
-            cursor.execute('SELECT cleanup_attempts, last_cleanup_error FROM files WHERE id=%s', (second,))
-            assert cursor.fetchone() == (1, '文件删除失败')
+            cursor.execute('SELECT id FROM files WHERE id=%s', (second,))
+            assert cursor.fetchone() is not None
 
 
 def test_logo_link_scope_and_rollback(environment: TestEnvironment) -> None:
-    """拒绝其他业务占用的文件，保存冲突不产生关联，删除最后主办单位时回滚清理标记。"""
+    """拒绝其他业务占用的文件，保存冲突不产生关联，删除最后主办单位时保留原文件关联。"""
     app, client, database, user_id = environment
     conference_id, headers, organization_id = prepare_publication(environment)
     base = f'/api/manage/conferences/{conference_id}'
@@ -167,7 +161,7 @@ def test_logo_link_scope_and_rollback(environment: TestEnvironment) -> None:
     service: FileService = app.state.file_service
     with database.transaction() as connection:
         record = service.repository.find(connection, int(file_id))
-        assert record is not None and record.cleanup_after is None
+        assert record is not None
 
 
 def test_coadmin_can_keep_existing_logo(environment: TestEnvironment) -> None:

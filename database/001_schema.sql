@@ -11,6 +11,7 @@ CREATE TABLE users (
     must_change_password BOOLEAN NOT NULL DEFAULT TRUE,
     email_verified_at TIMESTAMP(6) WITH TIME ZONE,
     initial_password_expires_at TIMESTAMP(6) WITH TIME ZONE,
+    initial_password_times TIMESTAMPTZ[] NOT NULL DEFAULT '{}',
     name VARCHAR(100 CHAR) CHECK (name IS NULL OR (char_length(trim(name)) IS NOT NULL AND char_length(trim(name)) > 0)),
     gender VARCHAR(32) CHECK (gender IN ('male', 'female', 'other', 'undisclosed')),
     education VARCHAR(100 CHAR) CHECK (education IS NULL OR (char_length(trim(education)) IS NOT NULL AND char_length(trim(education)) > 0)),
@@ -40,9 +41,6 @@ CREATE TABLE files (
     size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
     uploaded_by BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     created_at TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    cleanup_after TIMESTAMP(6) WITH TIME ZONE,
-    cleanup_attempts INTEGER NOT NULL DEFAULT 0 CHECK (cleanup_attempts >= 0),
-    last_cleanup_error VARCHAR(2000) CHECK (last_cleanup_error IS NULL OR (char_length(trim(last_cleanup_error)) IS NOT NULL AND char_length(trim(last_cleanup_error)) > 0)),
     UNIQUE (storage_key)
 );
 COMMENT ON TABLE files IS '文件元数据';
@@ -533,29 +531,6 @@ CREATE TABLE notifications (
 );
 COMMENT ON TABLE notifications IS '站内消息';
 
--- 邮件投递任务
-CREATE TABLE email_tasks (
-    id BIGSERIAL PRIMARY KEY,
-    event_key VARCHAR(254) NOT NULL CHECK (event_key IS NULL OR (char_length(trim(event_key)) IS NOT NULL AND char_length(trim(event_key)) > 0)),
-    notification_id BIGINT REFERENCES notifications(id) ON DELETE RESTRICT,
-    recipient_email VARCHAR(254) NOT NULL CHECK (recipient_email IS NULL OR (char_length(trim(recipient_email)) IS NOT NULL AND char_length(trim(recipient_email)) > 0)),
-    subject VARCHAR(200) NOT NULL CHECK (subject IS NULL OR (char_length(trim(subject)) IS NOT NULL AND char_length(trim(subject)) > 0)),
-    payload_ciphertext BYTEA,
-    payload_expires_at TIMESTAMP(6) WITH TIME ZONE,
-    status VARCHAR(32) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sending', 'sent', 'failed', 'uncertain', 'cancelled')),
-    attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
-    next_attempt_at TIMESTAMP(6) WITH TIME ZONE,
-    locked_until TIMESTAMP(6) WITH TIME ZONE,
-    last_error VARCHAR(2000) CHECK (last_error IS NULL OR (char_length(trim(last_error)) IS NOT NULL AND char_length(trim(last_error)) > 0)),
-    created_at TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    sent_at TIMESTAMP(6) WITH TIME ZONE,
-    UNIQUE (event_key),
-    UNIQUE (notification_id),
-    CHECK ((status = 'sent') = (sent_at IS NOT NULL)),
-    CHECK (status <> 'sending' OR locked_until IS NOT NULL),
-    CHECK (status IN ('sent','cancelled') OR payload_ciphertext IS NOT NULL)
-);
-COMMENT ON TABLE email_tasks IS '邮件投递任务';
 
 -- 登录会话
 CREATE TABLE user_sessions (

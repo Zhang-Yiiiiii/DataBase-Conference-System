@@ -1,6 +1,6 @@
 """提供站内消息与业务邮件的评审任务开放通知。"""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import TypedDict, cast
 
 from psycopg2.extensions import connection as DatabaseConnection
@@ -132,7 +132,7 @@ class TaskOpenService:
     Attributes:
         database: 提供应用数据库连接和事务的对象。
         repository: 负责当前模块与数据库读写的业务仓储。
-        notifications: 记录站内通知并生成业务邮件任务的服务。
+        notifications: 在业务提交后发送通知的服务。
     """
     def __init__(self, database: Database, repository: TaskOpenRepository, notifications: NotificationService) -> None:
         """初始化处理本模块业务所需的依赖和配置。
@@ -140,14 +140,14 @@ class TaskOpenService:
         Args:
             database: 提供应用数据库连接和事务的对象。
             repository: 负责当前模块与数据库读写的业务仓储。
-            notifications: 记录站内通知并生成业务邮件任务的服务。
+            notifications: 在业务提交后发送通知的服务。
         """
         self.database = database
         self.repository = repository
         self.notifications = notifications
 
     def check_due(self) -> int:
-        """后台定时扫描入口：为已开放评审任务生成站内信并同事务入队邮件任务。
+        """后台定时扫描入口：为已开放评审任务生成站内信并在提交后发送邮件。
 
         不直接连接 SMTP，由独立发信进程异步投递；重复扫描靠 event_key 保证幂等。
 
@@ -158,7 +158,7 @@ class TaskOpenService:
         with self.database.transaction() as connection:
             conferences = self.repository.conferences(connection)
 
-        # 2. 按会议粒度开短事务并加会议锁，逐条生成站内信并入队邮件
+        # 2. 按会议粒度开短事务并加会议锁，逐条生成站内信并安排发信
         count = 0
         for conference_id in conferences:
             with self.database.transaction() as connection:
@@ -169,13 +169,8 @@ class TaskOpenService:
                         '请登录会议系统，在“我的评审任务”中查看论文。'
                     )
                     message_id = self.repository.create_message(connection, task, content)
-                    self.notifications.enqueue_task_open(
-                        connection,
-                        task['id'],
-                        message_id,
-                        task['email'],
-                        content,
-                        self.database.now(connection) + timedelta(days=7),
+                    self.notifications.enqueue_notice(
+                        connection, task['email'], '学术会议系统：评审任务已开放', content
                     )
                     count += 1
 

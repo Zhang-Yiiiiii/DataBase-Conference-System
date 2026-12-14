@@ -1,6 +1,6 @@
 """提供论文定稿的业务操作。"""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import BinaryIO, Literal
 from psycopg2.extensions import connection as DatabaseConnection
 from app.core.database import Database
@@ -23,8 +23,8 @@ class FinalService:
     Attributes:
         database: 提供应用数据库连接和事务的对象。
         repository: 负责当前模块与数据库读写的业务仓储。
-        files: 提供上传文件校验、访问和清理安排的业务服务。
-        notifications: 记录站内通知并生成业务邮件任务的服务。
+        files: 提供上传文件校验、访问和清理的业务服务。
+        notifications: 在业务提交后发送通知的服务。
         papers: 本次业务操作涉及的论文资料或分配候选论文。
         decisions: 处理论文录用决定发布的业务服务。
     """
@@ -35,8 +35,8 @@ class FinalService:
         Args:
             database: 提供应用数据库连接和事务的对象。
             repository: 负责当前模块与数据库读写的业务仓储。
-            files: 提供上传文件校验、访问和清理安排的业务服务。
-            notifications: 记录站内通知并生成业务邮件任务的服务。
+            files: 提供上传文件校验、访问和清理的业务服务。
+            notifications: 在业务提交后发送通知的服务。
         """
         self.database = database
         self.repository = repository
@@ -269,9 +269,10 @@ class FinalService:
                 if now >= state.due_at and deadline is None:
                     raise BusinessError('REVISION_DUE_REQUIRED', '定稿截止后退回需要设置新的修改期限', 422)
             check_id = self.repository.add_check(connection, paper_id, user_id, form, now)
-            # 退回结论、站内消息与邮件入队共用同一事务，任一步失败整体回滚
+            # 退回结论与站内消息一起提交，提交成功后再发信
             if form.result == 'return':
                 message_id = self.repository.notify_return(connection, paper, check_id)
-                self.notifications.enqueue_notice(connection, f'final-returned:{check_id}', message_id, paper.email,
-                    '学术会议系统：定稿需要修改', f'论文 {paper.paper_number} 的定稿已退回，请登录系统查看原因和修改期限。', now + timedelta(days=7))
+                self.notifications.enqueue_notice(
+                    connection, paper.email, '学术会议系统：定稿需要修改', f'论文 {paper.paper_number} 的定稿已退回，请登录系统查看原因和修改期限。'
+                )
             return self.response(connection, paper, now)

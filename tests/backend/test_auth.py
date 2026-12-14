@@ -10,7 +10,6 @@ from pathlib import Path
 import psycopg2
 from psycopg2 import sql
 import pytest
-from cryptography.fernet import Fernet
 from threading import Barrier
 from datetime import datetime
 from psycopg2.extensions import connection as DatabaseConnection
@@ -47,10 +46,10 @@ def environment(tmp_path: Path) -> Iterator[TestEnvironment]:
                 cursor.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
                 cursor.execute(sql.SQL("SET LOCAL search_path TO {}, pg_catalog").format(sql.Identifier(schema)))
                 cursor.execute((ROOT / "database/001_schema.sql").read_text(encoding="utf-8"))
-        key_file = tmp_path / "mail.key"
-        key_file.write_bytes(Fernet.generate_key())
-        settings = Settings(Path(config_path), schema, mail_key_file=key_file, file_storage_root=tmp_path / "uploads")
+        settings = Settings(Path(config_path), schema, file_storage_root=tmp_path / "uploads")
         app = create_app(settings)
+        app.state.outbox = []
+        app.state.auth_service.notifications.send = lambda email, subject, body: app.state.outbox.append((email, subject, body))
         database = Database(settings)
         password_hash = app.state.auth_service.passwords.hash(OLD)
         with database.transaction() as current:
@@ -278,29 +277,20 @@ def test_registration_creates_account_and_encrypted_task(environment: TestEnviro
             cursor.execute("SELECT id, password_hash, must_change_password, initial_password_expires_at, email_verified_at FROM users WHERE email = %s", (email,))
             user = cursor.fetchone()
             assert user is not None and user[2] is True and user[4] is None
-            cursor.execute("SELECT payload_ciphertext, payload_expires_at, status, attempt_count, created_at FROM email_tasks WHERE recipient_email = %s", (email,))
-            task = cursor.fetchone()
-            assert task is not None and task[2] == "pending" and task[3] == 0
-    key_file = app.state.settings.mail_key_file
-    ciphertext = bytes(task[0])
-    body = Fernet(key_file.read_bytes()).decrypt(ciphertext).decode("utf-8")
+    assert len(app.state.outbox) == 1 and app.state.outbox[0][0] == email
+    body = app.state.outbox[0][2]
     password = body.split("初始密码：", 1)[1].splitlines()[0]
     assert len(password) == 16 and password.isascii() and password.isalnum()
-    assert password.encode() not in ciphertext and password not in response.text
+    assert password not in response.text
     assert app.state.auth_service.passwords.verify(user[1], password)
-    assert task[1] == user[3]
-    assert 86300 < (task[1] - task[4]).total_seconds() <= 86400
+    assert user[3].isoformat() in body
     duplicate = client.post("/api/auth/register", headers=ORIGIN, json={"email": email})
     assert duplicate.status_code == 202 and duplicate.json() == response.json()
     with database.transaction() as connection:
         with connection.cursor() as cursor:
-            cursor.execute("SELECT count(*) FROM email_tasks WHERE recipient_email = %s", (email,))
-            assert cursor.fetchone() == (1,)
+            assert len(app.state.outbox) == 1
             cursor.execute("SELECT password_hash FROM users WHERE email = %s", (email,))
             assert cursor.fetchone() == (user[1],)
-    # 重建应用后，持久密钥仍然能解密旧任务
-    recreated = create_app(app.state.settings)
-    assert Fernet(recreated.state.settings.mail_key_file.read_bytes()).decrypt(ciphertext).decode("utf-8") == body
     logged_in = client.post("/api/auth/login", headers=ORIGIN, json={"email": email, "password": password})
     assert logged_in.status_code == 200 and logged_in.json()["must_change_password"] is True
     assert client.get("/api/me").status_code == 403
@@ -326,32 +316,19 @@ def test_registration_validation_and_rate_limit(environment: TestEnvironment) ->
     assert 1 <= int(blocked.headers["Retry-After"]) <= 60
 
 
-def test_registration_rolls_back_when_queue_fails(environment: TestEnvironment, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_registration_rolls_back_before_sending(environment: TestEnvironment, monkeypatch: pytest.MonkeyPatch) -> None:
     app, client, database, _ = environment
     service = cast(AuthService, app.state.auth_service)
-    def fail(connection: DatabaseConnection, event_key: str, recipient: str,
-             subject: str, ciphertext: bytes, expires_at: datetime) -> None:
+    def fail(*args: object) -> None:
         raise psycopg2.OperationalError("private-credentials")
-    monkeypatch.setattr(service.notifications.repository, "create", fail)
+    monkeypatch.setattr(service.notifications, "enqueue_initial_password", fail)
     response = client.post("/api/auth/register", headers=ORIGIN, json={"email": "rollback@example.com"})
     assert response.status_code == 503 and "private-credentials" not in response.text
     with database.transaction() as connection:
         with connection.cursor() as cursor:
             cursor.execute("SELECT count(*) FROM users WHERE email = 'rollback@example.com'")
             assert cursor.fetchone() == (0,)
-            cursor.execute("SELECT count(*) FROM email_tasks")
-            assert cursor.fetchone() == (0,)
-
-
-def test_registration_requires_persistent_key(environment: TestEnvironment) -> None:
-    app, client, database, _ = environment
-    app.state.settings.mail_key_file.unlink()
-    response = client.post("/api/auth/register", headers=ORIGIN, json={"email": "no-key@example.com"})
-    assert response.status_code == 503
-    with database.transaction() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT count(*) FROM users WHERE email = 'no-key@example.com'")
-            assert cursor.fetchone() == (0,)
+    assert not app.state.outbox
 
 
 def test_concurrent_registration_keeps_one_account(environment: TestEnvironment, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -369,5 +346,4 @@ def test_concurrent_registration_keeps_one_account(environment: TestEnvironment,
         with connection.cursor() as cursor:
             cursor.execute("SELECT count(*) FROM users WHERE email = 'concurrent@example.com'")
             assert cursor.fetchone() == (1,)
-            cursor.execute("SELECT count(*) FROM email_tasks WHERE recipient_email = 'concurrent@example.com'")
-            assert cursor.fetchone() == (1,)
+    assert len(app.state.outbox) == 1

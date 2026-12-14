@@ -98,17 +98,12 @@ def test_upload_save_replace_and_cleanup(environment: TestEnvironment) -> None:
     paper_url = f'/api/papers/{detail.id}'
     assert client.put(paper_url, headers={**headers, 'If-Match': '"old"'}, json=changed.model_dump()).status_code == 409
     assert client.get(paper_url).json()['body_file_id'] == file_id
-    with database.transaction() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute('SELECT cleanup_after IS NOT NULL FROM files WHERE id=%s', (new_id,))
-            assert cursor.fetchone() == (True,)
+    assert app.state.file_service.cleanup_unused() == 0
     updated = client.put(paper_url, headers={**headers, 'If-Match': saved.headers['etag']}, json=changed.model_dump())
     assert updated.status_code == 200, updated.text
     with database.transaction() as connection:
         with connection.cursor() as cursor:
-            cursor.execute('SELECT cleanup_after IS NULL FROM files WHERE id=%s', (new_id,))
-            assert cursor.fetchone() == (True,)
-            cursor.execute("UPDATE files SET cleanup_after=clock_timestamp()-INTERVAL '1 hour' WHERE id IN (%s,%s,%s,%s)", (file_id, extra_id, zip_id, new_id))
+            cursor.execute("UPDATE files SET created_at=clock_timestamp()-INTERVAL '25 hours' WHERE id IN (%s,%s,%s,%s)", (file_id, extra_id, zip_id, new_id))
     assert app.state.file_service.cleanup_unused() == 3
     assert client.get(url).status_code == 404
     assert client.get(f'/api/files/{new_id}/content').content == pdf()

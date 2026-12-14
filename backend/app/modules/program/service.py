@@ -39,7 +39,7 @@ class ProgramService:
         database: 提供应用数据库连接和事务的对象。
         repository: 负责当前模块与数据库读写的业务仓储。
         schedule: 提供会议日程及活动冲突检查的服务。
-        files: 提供上传文件校验、访问和清理安排的业务服务。
+        files: 提供上传文件校验、访问和清理的业务服务。
         auth: 负责账号认证和新专家开户的服务。
     """
     def __init__(
@@ -56,7 +56,7 @@ class ProgramService:
             database: 提供应用数据库连接和事务的对象。
             repository: 负责当前模块与数据库读写的业务仓储。
             schedule: 提供会议日程及活动冲突检查的服务。
-            files: 提供上传文件校验、访问和清理安排的业务服务。
+            files: 提供上传文件校验、访问和清理的业务服务。
             auth: 负责账号认证和新专家开户的服务。
         """
         self.database = database
@@ -211,9 +211,8 @@ class ProgramService:
             if record is None:
                 raise BusinessError('FILE_NOT_FOUND', '讲稿文件不存在', 404)
 
-            # 旧讲稿不再被当前报告使用时，标记延迟清理
+            # 跳过已解除关联的旧讲稿
             if str(value) != file_id:
-                self.files.repository.schedule_cleanup(connection, value)
                 continue
 
             # 1. 新绑定讲稿必须由当前操作人上传，且不能已被其他业务记录占用
@@ -230,7 +229,6 @@ class ProgramService:
                 raise BusinessError('FILE_NOT_FOUND', '讲稿文件不可用，请重新上传', 404) from None
 
             self.files.documents.validate(record.original_name, content, 'slides')
-            self.files.repository.keep(connection, value)
 
     def save_talk(
         self,
@@ -309,7 +307,7 @@ class ProgramService:
             self.repository.delete_topic(connection, conference_id, topic_id)
 
     def delete_talk(self, conference_id: int, user_id: int, talk_id: int, expected_etag: str) -> None:
-        """核对版本后删除主题报告；若已关联日程须先删日程，同时回收旧讲稿文件。
+        """核对版本后删除主题报告；若已关联日程须先删日程。
 
         Args:
             conference_id: 目标会议的编号。
@@ -402,7 +400,7 @@ class ProgramService:
                     if user is not None and photo_id:
                         raise BusinessError('EXISTING_EXPERT_PHOTO', '该邮箱已有账号，请先添加嘉宾身份，再在个人资料编辑中更换照片', 409)
 
-                    # 2. 新邮箱则开户、写共享资料、绑照片并入队初始密码邮件；已有邮箱直接复用
+                    # 2. 新邮箱则开户、写共享资料、绑照片并发送初始密码邮件；已有邮箱直接复用
                     if user is None:
                         password = self.auth.passwords.generate_initial_password()
                         now = self.database.now(connection)
@@ -413,7 +411,8 @@ class ProgramService:
                             self.files.prepare_photo_link(connection, int(photo_id), user_id)
                             with connection.cursor() as cursor:
                                 cursor.execute('UPDATE users SET photo_file_id = %s WHERE id = %s', (photo_id, account_id))
-                        self.auth.notifications.enqueue_initial_password(connection, account_id, str(form.email), password, now, expires)
+                        self.auth.repository.record_password_request(connection, account_id)
+                        self.auth.notifications.enqueue_initial_password(connection, str(form.email), password, now, expires)
                     else:
                         account_id = user['id']
 

@@ -1,7 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from cryptography.fernet import Fernet
 
 from app.core.errors import BusinessError
 from app.modules.reviewers.schemas import ReviewerCreate
@@ -32,14 +31,8 @@ def test_create_reuse_duplicate_and_pagination(environment: TestEnvironment) -> 
             cursor.execute('SELECT password_hash,must_change_password,email_verified_at FROM users WHERE id=%s', (result['reviewer']['user_id'],))
             before = cursor.fetchone()
             assert before is not None and before[1] and before[2] is None
-            cursor.execute('SELECT COUNT(*) FROM email_tasks')
-            assert cursor.fetchone() == (1,)
-            cursor.execute('SELECT payload_ciphertext FROM email_tasks')
-            encrypted = cursor.fetchone()
-            assert encrypted is not None
-            key_file = app.state.auth_service.notifications.key_file
-            assert key_file is not None
-            body = Fernet(key_file.read_bytes().strip()).decrypt(bytes(encrypted[0])).decode()
+            assert len(app.state.outbox) == 1
+            body = app.state.outbox[0][2]
             password = body.split('初始密码：', 1)[1].split('\n', 1)[0]
             assert len(password) == 16 and app.state.auth_service.passwords.verify(before[0], password)
     duplicate = client.post(url, headers=headers, json={**form().model_dump(), 'name': '不能覆盖'})
@@ -56,8 +49,7 @@ def test_create_reuse_duplicate_and_pagination(environment: TestEnvironment) -> 
         with connection.cursor() as cursor:
             cursor.execute('SELECT password_hash,must_change_password,email_verified_at FROM users WHERE id=%s', (result['reviewer']['user_id'],))
             assert cursor.fetchone() == before
-            cursor.execute('SELECT COUNT(*) FROM email_tasks')
-            assert cursor.fetchone() == (1,)
+    assert len(app.state.outbox) == 1
 
 
 def test_existing_author_can_be_reviewer(environment: TestEnvironment) -> None:
@@ -66,14 +58,11 @@ def test_existing_author_can_be_reviewer(environment: TestEnvironment) -> None:
     conference_id, _ = prepare(environment)
     result = app.state.reviewer_service.add(conference_id, user_id, form('learner@example.com'))
     assert not result.account_created and result.reviewer.name == '学习账号'
-    with database.transaction() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute('SELECT COUNT(*) FROM email_tasks')
-            assert cursor.fetchone() == (0,)
+    assert not app.state.outbox
 
 
-def test_permissions_and_mail_failure_rollback(environment: TestEnvironment) -> None:
-    """只有本会议管理员能添加；邮件入队失败回滚新账号和会议身份。"""
+def test_permissions_and_mail_failure_rollback(environment: TestEnvironment, monkeypatch: pytest.MonkeyPatch) -> None:
+    """准备开户邮件时发生异常，账号和审稿人身份一并回滚。"""
     app, client, database, user_id = environment
     conference_id, headers = prepare(environment)
     url = f'/api/manage/conferences/{conference_id}/reviewers'
@@ -84,7 +73,9 @@ def test_permissions_and_mail_failure_rollback(environment: TestEnvironment) -> 
     assert denied.value.status_code == 403
     with pytest.raises(BusinessError):
         app.state.reviewer_service.list_page(conference_id, user_id + 100, 1, 10)
-    app.state.auth_service.notifications.key_file = None
+    def fail(*args: object) -> None:
+        raise BusinessError('TEST_FAILURE', '无法准备开户邮件', 503)
+    monkeypatch.setattr(app.state.auth_service.notifications, 'enqueue_initial_password', fail)
     assert client.post(url, headers=headers, json=form().model_dump()).status_code == 503
     with database.transaction() as connection:
         with connection.cursor() as cursor:
@@ -107,5 +98,4 @@ def test_concurrent_cross_conference_creation(environment: TestEnvironment) -> N
         with connection.cursor() as cursor:
             cursor.execute('SELECT COUNT(*) FROM conference_reviewers')
             assert cursor.fetchone() == (2,)
-            cursor.execute('SELECT COUNT(*) FROM email_tasks')
-            assert cursor.fetchone() == (1,)
+    assert len(app.state.outbox) == 1

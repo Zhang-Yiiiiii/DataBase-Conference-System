@@ -1,5 +1,6 @@
 """提供账号认证的数据库查询及写入。"""
 
+import math
 from datetime import datetime
 from typing import cast
 from psycopg2.extensions import connection as DatabaseConnection
@@ -154,4 +155,50 @@ class AuthRepository:
             cursor.execute("""
                 UPDATE user_sessions SET revoked_at = clock_timestamp()
                 WHERE user_id = %s AND revoked_at IS NULL
+            """, (user_id,))
+
+    def resend_wait(self, connection: DatabaseConnection, user_id: int) -> int:
+        """计算再次申请初始密码需要等待的秒数，0 表示可以申请。
+
+        Args:
+            connection: 调用方当前的数据库连接。
+            user_id: 目标用户账号的编号。
+
+        Returns:
+            本次操作统计或处理的记录数量。
+        """
+        with connection.cursor() as cursor:
+            # 统计近一小时内初始密码邮件的次数以及最早、最近生成时间
+            cursor.execute(
+                """
+                SELECT count(*), min(times.created_at), max(times.created_at), clock_timestamp()
+                FROM users u, unnest(u.initial_password_times) AS times(created_at)
+                WHERE u.id = %s
+                  AND times.created_at > clock_timestamp() - INTERVAL '1 hour'
+                """,
+                (user_id,),
+            )
+            row = cursor.fetchone()
+            assert row is not None
+            count, first, last, now = row
+
+            # 单次重发至少间隔 60 秒；一小时内满 5 次需等待最早一条滑出窗口
+            wait = (
+                max(0, math.ceil(60 - (now - last).total_seconds()))
+                if last is not None
+                else 0
+            )
+            if count >= 5:
+                wait = max(wait, math.ceil(3600 - (now - first).total_seconds()))
+            return wait
+
+    def record_password_request(self, connection: DatabaseConnection, user_id: int) -> None:
+        """记录本次初始密码申请，仅保留近一小时的时间用于重发限频。"""
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                UPDATE users SET initial_password_times = array_append(
+                    ARRAY(SELECT t FROM unnest(initial_password_times) AS t
+                          WHERE t > clock_timestamp() - INTERVAL '1 hour'),
+                    clock_timestamp()
+                ) WHERE id = %s
             """, (user_id,))

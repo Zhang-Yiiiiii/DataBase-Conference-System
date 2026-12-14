@@ -56,7 +56,7 @@ class PaperLifecycleService:
                 raise BusinessError('PAPER_ACTION_UNAVAILABLE', '当前阶段不允许删除或撤稿，请刷新详情查看', 409)
             if reason is not None and not reason.strip():
                 raise BusinessError('WITHDRAWAL_REASON_REQUIRED', '请填写撤稿原因', 422)
-            # 逻辑删除时释放正文与附件关联并标记 24 小时后清理；撤稿则保留文件
+            # 逻辑删除时释放正文与附件关联；撤稿则保留文件
             if reason is None:
                 previous = {int(value) for value in current.attachment_file_ids}
                 if current.body_file_id:

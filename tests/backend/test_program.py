@@ -54,7 +54,7 @@ def test_program_crud_visibility_and_files(environment: TestEnvironment, file_ty
     service.delete_talk(cid,operator,int(current.id),current.etag)
     with service.database.transaction() as connection:
         record = app.state.file_service.repository.find(connection,int(file_id))
-        assert record is not None and record.cleanup_after is not None
+        assert record is not None
 
 
 def test_program_schedule_change_and_guards(environment: TestEnvironment) -> None:
@@ -112,7 +112,7 @@ def test_guest_account_and_self_reviewer(environment: TestEnvironment, monkeypat
         assert app.state.auth_service.repository.find_by_email(connection,'guest-new@example.com') is not None
     with pytest.raises(BusinessError): service.join_reviewer(cid,uid,ReviewerProfileUpdate(review_capacity=3,keywords=[]))
     def fail(*args: object, **kwargs: object) -> None:
-        raise RuntimeError('模拟邮件入队失败')
+        raise RuntimeError('模拟准备邮件失败')
     monkeypatch.setattr(service.auth.notifications,'enqueue_initial_password',fail)
     with pytest.raises(RuntimeError): service.add_guest(cid,operator,form.model_copy(update={'email':'rollback@example.com'}))
     with database.transaction() as connection:

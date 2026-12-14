@@ -16,7 +16,7 @@ def main() -> None:
     data = RegisterRequest(email=args.email)
     app = create_app()
     PlatformBootstrap(app.state.auth_service).promote(str(data.email))
-    print('平台管理员已设置。新账号的初始密码邮件已入队，请运行邮件进程；已有账号使用原密码登录。')
+    print('平台管理员已设置。新账号请查收初始密码，未收到可在登录页申请重发；已有账号使用原密码登录。')
 
 
 if __name__ == '__main__':

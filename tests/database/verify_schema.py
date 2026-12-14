@@ -82,11 +82,11 @@ class SchemaVerifier:
             FROM pg_constraint con JOIN pg_class c ON c.oid=con.conrelid
             JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=%s ORDER BY c.relname, con.conname''', (self.schema,))
         self.catalog['indexes'] = self.run_sql('SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname=%s ORDER BY tablename,indexname', (self.schema,))
-        assert len({c[0] for c in self.catalog['columns']}) == 36
-        assert sum(c[1] == 'p' for c in self.catalog['constraints']) == 36
-        self.record('36 tables and 36 primary keys in catalog')
-        assert sum(row[1].startswith('idx_') for row in self.catalog['indexes']) == 46
-        self.record('46 query indexes exist alongside constraint indexes')
+        assert len({c[0] for c in self.catalog['columns']}) == 35
+        assert sum(c[1] == 'p' for c in self.catalog['constraints']) == 35
+        self.record('35 tables and 35 primary keys in catalog')
+        assert sum(row[1].startswith('idx_') for row in self.catalog['indexes']) == 44
+        self.record('44 query indexes exist alongside constraint indexes')
 
     def fixtures(self) -> None:
         self.run_sql("INSERT INTO users(id,email,password_hash,name) VALUES (1,'author@example.test','test-hash','作者'),(2,'reviewer@example.test','test-hash','专家'),(3,'admin@example.test','test-hash','管理员'),(4,'guest@example.test','test-hash','嘉宾')")
@@ -121,7 +121,6 @@ class SchemaVerifier:
         self.run_sql("INSERT INTO conference_members(id,conference_id,name) VALUES (1,1,'主席'),(2,1,'委员')")
         self.run_sql("INSERT INTO conference_member_positions VALUES (1,'主席'),(1,'委员'),(2,'委员')")
         self.run_sql("INSERT INTO notifications(id,conference_id,recipient_id,event_key,message_type,title,content,task_id) VALUES (1,1,2,'task:1:open','task_open','任务开放','请评审',1)")
-        self.run_sql("INSERT INTO email_tasks(id,event_key,notification_id,recipient_email,subject,payload_ciphertext) VALUES (1,'task:1:open:2',1,'reviewer@example.test','评审通知',decode('0102','hex'))")
         for table in ['user_sessions','password_reset_tokens']:
             self.run_sql(f"INSERT INTO {table}(token_hash,user_id,expires_at) VALUES (%s,1,CURRENT_TIMESTAMP+INTERVAL '1 hour')", ('a'*64,))
         # 固定编号测试数据写入后同步序列，后续失败应来自被测约束。
@@ -192,10 +191,6 @@ class SchemaVerifier:
             ('multiple message targets','UPDATE notifications SET paper_id=1 WHERE id=1','23514'),
             ('message type matches target',"UPDATE notifications SET message_type='decision_published' WHERE id=1",'23514'),
             ('message event deduplication',"INSERT INTO notifications(conference_id,recipient_id,event_key,message_type,title,content,task_id) VALUES (1,2,'task:1:open','task_open','标题','正文',1)",'23505'),
-            ('email event deduplication',"INSERT INTO email_tasks(event_key,recipient_email,subject,payload_ciphertext) VALUES ('task:1:open:2','x@example.test','标题',decode('01','hex'))",'23505'),
-            ('email success timestamp',"UPDATE email_tasks SET status='sent' WHERE id=1",'23514'),
-            ('email sending requires lease',"UPDATE email_tasks SET status='sending' WHERE id=1",'23514'),
-            ('email pending requires payload','UPDATE email_tasks SET payload_ciphertext=NULL WHERE id=1','23514'),
             ('session expiry ordered','UPDATE user_sessions SET expires_at=created_at','23514'),
             ('token hash length',"INSERT INTO password_reset_tokens(token_hash,user_id,expires_at) VALUES ('short',1,CURRENT_TIMESTAMP+INTERVAL '1 hour')",'23514'),
             ('referenced user deletion','DELETE FROM users WHERE id=1','23503'),
@@ -246,7 +241,7 @@ class SchemaVerifier:
         # 每张表至少有一条数据，关联与业务快照均可读取。
         names=sorted({row[0] for row in self.catalog['columns']})
         assert all(self.run_sql(sql.SQL('SELECT count(*) FROM {}').format(sql.Identifier(n)))[0][0] > 0 for n in names)
-        self.record('all 36 tables accept representative rows')
+        self.record('all 35 tables accept representative rows')
         self.conn.commit()
 
     def concurrent_pair(self, name: str, holder_sql: str, worker: Callable[[DatabaseConnection], None]) -> None:

@@ -44,7 +44,7 @@ def test_expert_profile_photo_and_version(environment: TestEnvironment) -> None:
 
 
 def test_new_guest_photo_atomicity(environment: TestEnvironment) -> None:
-    """新增嘉宾可同时保存照片；不可用照片会回滚开户和邮件任务。"""
+    """新增嘉宾可同时保存照片；不可用照片会回滚开户且不发信。"""
     _, client, database, _ = environment
     cid, headers = prepare(environment)
     form = {'email': 'guest@example.com', 'name': '新嘉宾', 'institution': '大学', 'department': '学院', 'photo_file_id': '999999'}
@@ -54,8 +54,7 @@ def test_new_guest_photo_atomicity(environment: TestEnvironment) -> None:
         with connection.cursor() as cursor:
             cursor.execute("SELECT count(*) FROM users WHERE email='guest@example.com'")
             assert cursor.fetchone() == (0,)
-            cursor.execute('SELECT count(*) FROM email_tasks')
-            assert cursor.fetchone() == (0,)
+    assert not environment[0].state.outbox
     photo = client.post('/api/me/files/photo', headers=headers, files={'file': ('guest.png', png())}).json()['id']
     form['photo_file_id'] = photo
     saved = client.post(base, headers=headers, json=form)

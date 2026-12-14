@@ -1,7 +1,7 @@
 """提供录用决定的业务操作。"""
 
 import hashlib
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from psycopg2.extensions import connection as DatabaseConnection
 
@@ -25,7 +25,7 @@ class DecisionService:
     Attributes:
         database: 提供应用数据库连接和事务的对象。
         repository: 负责当前模块与数据库读写的业务仓储。
-        notifications: 记录站内通知并生成业务邮件任务的服务。
+        notifications: 在业务提交后发送通知的服务。
         papers: 本次业务操作涉及的论文资料或分配候选论文。
     """
     def __init__(
@@ -39,7 +39,7 @@ class DecisionService:
         Args:
             database: 提供应用数据库连接和事务的对象。
             repository: 负责当前模块与数据库读写的业务仓储。
-            notifications: 记录站内通知并生成业务邮件任务的服务。
+            notifications: 在业务提交后发送通知的服务。
         """
         self.database = database
         self.repository = repository
@@ -158,18 +158,12 @@ class DecisionService:
         if state.record.published_at is not None:
             return
 
-        # 4. 首次发布：同事务写入发布时间、生成作者站内信并入队邮件通知
+        # 4. 首次发布：同事务写入发布时间、生成作者站内信并安排发信通知
         self.repository.publish(connection, state.paper.id, now)
         message_id = self.repository.notify_author(connection, state)
         label = "录用" if state.record.decision == "accept" else "未录用"
         self.notifications.enqueue_notice(
-            connection,
-            f"decision-published:{state.paper.id}",
-            message_id,
-            state.paper.email,
-            "学术会议系统：论文结果已发布",
-            f"论文 {state.paper.paper_number} 的结果为{label}。请登录会议系统，在“我的论文”查看决定理由。",
-            now + timedelta(days=7),
+            connection, state.paper.email, '学术会议系统：论文结果已发布', f'论文 {state.paper.paper_number} 的结果为{label}。请登录会议系统，在“我的论文”查看决定理由。'
         )
 
     def managed(

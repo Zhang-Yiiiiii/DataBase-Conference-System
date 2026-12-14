@@ -91,7 +91,7 @@ class RecoveryRepository:
             return int(row[0]) == 0 or (int(row[0]) < 5 and bool(row[1]))
 
     def revoke(self, connection: DatabaseConnection, user_id: int) -> None:
-        """撤销该账号尚未使用的旧重置令牌，并取消队列中尚未发出的旧重置邮件。
+        """撤销该账号尚未使用的旧重置令牌。
 
         Args:
             connection: 调用方当前的数据库连接。
@@ -102,20 +102,9 @@ class RecoveryRepository:
                 'UPDATE password_reset_tokens SET revoked_at = clock_timestamp() WHERE user_id = %s AND revoked_at IS NULL AND used_at IS NULL',
                 (user_id,),
             )
-            cursor.execute(
-                """
-                UPDATE email_tasks
-                SET status = 'cancelled',
-                    payload_ciphertext = NULL,
-                    locked_until = NULL,
-                    next_attempt_at = NULL
-                WHERE event_key LIKE %s AND status NOT IN ('sent', 'cancelled')
-                """,
-                (f'password-reset:{user_id}:%',),
-            )
 
     def create(self, connection: DatabaseConnection, user_id: int, token_hash: str, expires: datetime) -> None:
-        """表里只存令牌的 SHA-256 哈希，原始令牌仅放在加密邮件链接中。
+        """表里只存令牌的 SHA-256 哈希，原始令牌仅用于生成邮件链接。
 
         Args:
             connection: 调用方当前的数据库连接。
@@ -183,7 +172,7 @@ class RecoveryService:
             # 2. 撤销旧的未使用令牌与待发邮件，保证只有最新一封邮件里的链接有效
             self.repository.revoke(connection, user['id'])
 
-            # 3. 生成随机令牌（表里存哈希，邮件里放明文链接），同事务入队邮件
+            # 3. 生成随机令牌（表里存哈希，邮件里放明文链接），在提交后发送邮件
             token = secrets.token_urlsafe(32)
             digest = self.auth.token_hash(token)
             expires = self.database.now(connection) + timedelta(minutes=30)
@@ -195,19 +184,13 @@ class RecoveryService:
                 '如果不是本人申请，可以忽略这封邮件。'
             )
             self.auth.notifications.enqueue_notice(
-                connection,
-                f"password-reset:{user['id']}:{digest}",
-                None,
-                email,
-                '学术会议系统：重置密码',
-                body,
-                expires,
+                connection, email, '学术会议系统：重置密码', body
             )
 
     def confirm(self, data: ResetConfirm) -> None:
         """用户凭有效的密码重置令牌设置新的登录密码。
 
-        重置成功后令牌立即失效，旧会话与未发送的初始密码邮件一并撤销。
+        重置成功后令牌立即失效，旧会话一并撤销。
 
         Args:
             data: 此次请求中待校验并处理的业务表单。
@@ -236,11 +219,10 @@ class RecoveryService:
             ):
                 raise BusinessError('RESET_INVALID', '链接无效或已过期，请重新申请', 422)
 
-            # 3. 更新密码（同时撤销全部旧会话）、标记令牌已使用并清理残余初始密码邮件
+            # 3. 更新密码（同时撤销全部旧会话）、标记令牌已使用
             self.auth.repository.change_initial_password(connection, user['id'], password_hash)
             self.repository.use(connection, digest)
             self.repository.revoke(connection, user['id'])
-            self.auth.notifications.repository.cancel_initial_password(connection, user['id'])
 
     def change(self, token: str, data: InitialPasswordRequest) -> None:
         """已完成首次改密的用户在登录后常规修改密码，成功后撤销全部旧会话。

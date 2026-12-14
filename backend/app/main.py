@@ -2,7 +2,7 @@
 
 import secrets
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 
 # 核心配置、数据库与统一异常处理
@@ -100,14 +100,8 @@ from app.modules.registrations.service import RegistrationService
 
 # 站内消息与邮件通知
 from app.modules.notifications.inbox import InboxRepository, InboxService
-from app.modules.notifications.mail_management import (
-    MailManagementRepository,
-    MailManagementService,
-)
-from app.modules.notifications.mail_management_routes import router as mail_management_router
-from app.modules.notifications.mail_repository import EmailTaskRepository
 from app.modules.notifications.inbox_routes import router as notifications_router
-from app.modules.notifications.mail_service import NotificationService
+from app.modules.notifications.mail_service import NotificationService, bind_mail_tasks
 from app.modules.notifications.task_open import TaskOpenRepository, TaskOpenService
 
 
@@ -122,7 +116,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     Returns:
         本次应用启动与服务组装操作取得的 FastAPI 结果。
     """
-    app = FastAPI(title="学术会议系统", version="0.1.0", lifespan=paper_lifespan)
+    app = FastAPI(title="学术会议系统", version="0.1.0", lifespan=paper_lifespan,
+                  dependencies=[Depends(bind_mail_tasks)])
     settings = settings or Settings.load()
     database = Database(settings)
 
@@ -134,7 +129,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         AuthRepository(),
         PasswordService(),
         settings.csrf_secret or secrets.token_urlsafe(32),
-        NotificationService(EmailTaskRepository(), settings.mail_key_file),
+        NotificationService(settings.smtp_config),
     )
     app.state.recovery_service = RecoveryService(
         app.state.auth_service,
@@ -221,11 +216,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.overview_service = OverviewService(
         app.state.schedule_service, app.state.paper_lifecycle_service
     )
-    app.state.mail_management_service = MailManagementService(
-        app.state.schedule_service,
-        MailManagementRepository(),
-        EmailTaskRepository(),
-    )
     app.state.program_service = ProgramService(
         database,
         ProgramRepository(),
@@ -292,7 +282,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(program_router)
     app.include_router(expert_profiles_router)
     app.include_router(notifications_router)
-    app.include_router(mail_management_router)
 
     return app
 

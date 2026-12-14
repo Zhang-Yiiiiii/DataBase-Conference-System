@@ -4,17 +4,13 @@ import pytest
 from app.core.errors import BusinessError
 from app.modules.auth.recovery import ResetConfirm
 from test_auth import environment, TestEnvironment, ORIGIN
-from test_mail import FakeSender, make_worker
 from test_portal import prepare_publication
 
 
 def reset_token(environment: TestEnvironment) -> str:
     app, _, _, _ = environment
     app.state.recovery_service.request('learner@example.com')
-    sender = FakeSender()
-    worker = make_worker(environment,sender)
-    assert worker.run_once()
-    match = re.search(r'reset_token=([A-Za-z0-9_-]+)',sender.messages[-1][2])
+    match = re.search(r'reset_token=([A-Za-z0-9_-]+)', app.state.outbox[-1][2])
     assert match is not None
     return match[1]
 

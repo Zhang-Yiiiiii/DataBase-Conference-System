@@ -40,7 +40,7 @@ def test_photo_save_replace_remove(environment: TestEnvironment) -> None:
     service: FileService = app.state.file_service
     with database.transaction() as connection:
         record = service.repository.find(connection, int(second))
-        assert record is not None and record.cleanup_after is not None
+        assert record is not None
     headers['If-Match'] = saved.headers['etag']
     replaced = client.put('/api/me', headers=headers, json={**data, 'photo_file_id': second})
     assert replaced.status_code == 200
@@ -52,9 +52,7 @@ def test_photo_save_replace_remove(environment: TestEnvironment) -> None:
     assert removed.status_code == 200 and removed.json()['photo_file_id'] is None
     with database.transaction() as connection:
         with connection.cursor() as cursor:
-            cursor.execute('SELECT COUNT(*) FROM files WHERE cleanup_after IS NOT NULL')
-            assert cursor.fetchone() == (2,)
-            cursor.execute("UPDATE files SET cleanup_after=clock_timestamp()-INTERVAL '1 hour'")
+            cursor.execute("UPDATE files SET created_at=clock_timestamp()-INTERVAL '25 hours'")
     assert service.cleanup_unused() == 2
     assert client.get(f'/api/files/{second}/content').status_code == 404
 
@@ -84,7 +82,7 @@ def test_photo_private_and_cross_user_link(environment: TestEnvironment) -> None
     assert client.get(url, headers={'Range': 'bytes=0-7'}).status_code == 206
     with database.transaction() as connection:
         with connection.cursor() as cursor:
-            cursor.execute("UPDATE files SET cleanup_after=clock_timestamp()-INTERVAL '1 hour'")
+            cursor.execute("UPDATE files SET created_at=clock_timestamp()-INTERVAL '25 hours'")
     assert app.state.file_service.cleanup_unused() == 0
     assert client.get(url).content == png()
 

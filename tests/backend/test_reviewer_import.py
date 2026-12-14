@@ -44,8 +44,7 @@ def test_preview_confirm_and_repeat(environment: TestEnvironment) -> None:
         with connection.cursor() as cursor:
             cursor.execute('SELECT COUNT(*) FROM users')
             assert cursor.fetchone() == (2,)
-            cursor.execute('SELECT COUNT(*) FROM email_tasks')
-            assert cursor.fetchone() == (1,)
+    assert len(environment[0].state.outbox) == 1
     # 确认时直接传回所有原始行，服务端仍逐行校验，不信任预览结果。
     payload = {'kind': 'reviewer', 'rows': [{'row_number': item['row_number'], 'values': item['values']} for item in preview.json()['rows']]}
     saved = client.post(base + '/import', headers=headers, json=payload)
@@ -58,8 +57,7 @@ def test_preview_confirm_and_repeat(environment: TestEnvironment) -> None:
             cursor.execute("SELECT id,biography,institution FROM users WHERE email='new-expert@example.com'")
             new_user = cursor.fetchone()
             assert new_user is not None and new_user[1:] == ('第一行\n第二行', None)
-            cursor.execute('SELECT COUNT(*) FROM email_tasks')
-            assert cursor.fetchone() == (2,)
+            assert len(environment[0].state.outbox) == 2
             cursor.execute('SELECT name FROM users WHERE id=%s', (user_id,))
             assert cursor.fetchone() == ('学习账号',)
     profile = app.state.reviewer_service.profile(conference_id, new_user[0])
@@ -86,21 +84,21 @@ def test_duplicates_and_confirmation_revalidation(environment: TestEnvironment) 
 
 
 def test_partial_failure_is_per_row(environment: TestEnvironment, monkeypatch: pytest.MonkeyPatch) -> None:
-    """第二行入队失败只回滚第二行，第一行的账号、身份和关键词保留。"""
+    """第二行准备邮件失败只回滚第二行，第一行的账号、身份和关键词保留。"""
     app, _, database, user_id = environment
     conference_id, _ = prepare(environment)
     original = app.state.auth_service.notifications.enqueue_initial_password
 
-    def enqueue(connection: DatabaseConnection, user_id: int, email: str, password: str, created_at: datetime, expires_at: datetime) -> None:
+    def enqueue(connection: DatabaseConnection, email: str, password: str, created_at: datetime, expires_at: datetime) -> None:
         if email == 'fail@example.com':
-            raise BusinessError('TEST_FAILURE', '模拟邮件入队失败', 503)
-        original(connection, user_id, email, password, created_at, expires_at)
+            raise BusinessError('TEST_FAILURE', '模拟准备邮件失败', 503)
+        original(connection, email, password, created_at, expires_at)
 
     monkeypatch.setattr(app.state.auth_service.notifications, 'enqueue_initial_password', enqueue)
     rows = app.state.expert_import_service.parse(csv_bytes([row(), row('fail@example.com')]))
     result = app.state.expert_import_service.process(conference_id, user_id, rows, confirm=True)
     assert result.created == 1 and result.failed == 1
-    assert result.rows[1].errors == ['模拟邮件入队失败']
+    assert result.rows[1].errors == ['模拟准备邮件失败']
     with database.transaction() as connection:
         with connection.cursor() as cursor:
             cursor.execute("SELECT COUNT(*) FROM users WHERE email='fail@example.com'")

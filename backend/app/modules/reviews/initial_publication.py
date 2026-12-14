@@ -1,6 +1,6 @@
 """提供论文评审的初审意见发布。"""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from psycopg2.extensions import connection as DatabaseConnection
 
@@ -139,7 +139,7 @@ class ReviewPublicationService:
         database: 提供应用数据库连接和事务的对象。
         repository: 负责当前模块与数据库读写的业务仓储。
         discussions: 读写论文评审意见及回复的仓储。
-        notifications: 记录站内通知并生成业务邮件任务的服务。
+        notifications: 在业务提交后发送通知的服务。
     """
     def __init__(
         self,
@@ -154,7 +154,7 @@ class ReviewPublicationService:
             database: 提供应用数据库连接和事务的对象。
             repository: 负责当前模块与数据库读写的业务仓储。
             discussions: 读写论文评审意见及回复的仓储。
-            notifications: 记录站内通知并生成业务邮件任务的服务。
+            notifications: 在业务提交后发送通知的服务。
         """
         self.database = database
         self.repository = repository
@@ -191,7 +191,7 @@ class ReviewPublicationService:
             self.repository.publish(connection, int(review.task_id), now)
             published += 1
 
-        # 3. 只要本轮有新意见发布，按论文幂等事件键通知投稿人并入队邮件
+        # 3. 只要本轮有新意见发布，按论文幂等事件键通知投稿人并安排发信
         if published:
             key = f'rebuttal-open:{paper.id}'
             content = (
@@ -201,15 +201,9 @@ class ReviewPublicationService:
             message_id = self.repository.message(
                 connection, paper, paper.submitter_id, key, '初审意见已开放', content, 'rebuttal_open',
             )
-            if message_id is not None:  # 仅首次生成站内信时同步入队邮件，防止重复发信
+            if message_id is not None:  # 仅首次生成站内信时安排发送邮件，防止重复发信
                 self.notifications.enqueue_notice(
-                    connection,
-                    key,
-                    message_id,
-                    paper.email,
-                    '学术会议系统：初审意见已开放',
-                    content,
-                    min(paper.due_at, now + timedelta(days=7)),
+                    connection, paper.email, '学术会议系统：初审意见已开放', content
                 )
 
         return published

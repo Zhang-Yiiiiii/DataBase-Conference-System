@@ -167,7 +167,7 @@ class ExpertPersonalService:
 
     Attributes:
         database: 提供应用数据库连接和事务的对象。
-        files: 提供上传文件校验、访问和清理安排的业务服务。
+        files: 提供上传文件校验、访问和清理的业务服务。
         repository: 负责当前模块与数据库读写的业务仓储。
         users: 查询用户账号和个人资料的数据仓储。
     """
@@ -176,7 +176,7 @@ class ExpertPersonalService:
 
         Args:
             database: 提供应用数据库连接和事务的对象。
-            files: 提供上传文件校验、访问和清理安排的业务服务。
+            files: 提供上传文件校验、访问和清理的业务服务。
         """
         self.database = database
         self.files = files
@@ -220,7 +220,7 @@ class ExpertPersonalService:
     ) -> ProfileResponse:
         """会议管理员查看或修改本会议专家的共享资料。
 
-        form 为 None 时仅读取。传入 form 时须提供资料版本，替换照片后安排回收旧图。
+        form 为 None 时仅读取。传入 form 时须提供资料版本。
 
         Args:
             conference_id: 目标会议编号。
@@ -260,15 +260,13 @@ class ExpertPersonalService:
                 ).clean_homepage(form.homepage)
                 form = form.model_copy(update={'homepage': cleaned_homepage})
 
-                # 4. 校验并绑定新照片，保存资料后对旧照片安排延迟清理
+                # 4. 校验并绑定新照片
                 previous = current['photo_file_id']
                 photo_id = int(form.photo_file_id) if form.photo_file_id else None
                 if photo_id is not None and photo_id != previous:
                     self.files.prepare_photo_link(connection, photo_id, admin_id)
 
                 self.repository.update(connection, expert_id, form)
-                if previous is not None and previous != photo_id:
-                    self.files.repository.schedule_cleanup(connection, previous)
 
                 # 重读最新资料以返回更新后的 updated_at
                 current = self.users.find_by_id(connection, expert_id)
