@@ -13,7 +13,6 @@ import AssignmentPlan from '../assignments/AssignmentPlan.vue'
 import ManagedPapers from '../papers/ManagedPapers.vue'
 import ManagedRegistrations from '../registrations/ManagedRegistrations.vue'
 import PortalContentManager from '../portal/PortalContentManager.vue'
-import MailTasks from '../notifications/MailTasks.vue'
 import ProgramManager from '../program/ProgramManager.vue'
 import ScheduleManager from '../schedule/ScheduleManager.vue'
 
@@ -36,7 +35,6 @@ const registrationsId = ref('')
 const scheduleId = ref('')
 const programId = ref('')
 const contentId = ref('')
-const mailId = ref('')
 
 // 会议列表、统计概览与分页状态
 const items = ref([])
@@ -65,7 +63,6 @@ const modules = [
   ['schedule', '会议日程'],
   ['registrations', '参会报名'],
   ['content', '公告与资料'],
-  ['mail', '邮件状态'],
   ['editing', '会议资料'],
   ['timeline', '时间线'],
   ['publication', '单位与发布'],
@@ -74,8 +71,7 @@ const moduleGroups = [
   { title: '会议概况', names: ['overview'] },
   { title: '会议设置', names: ['editing', 'timeline', 'publication'] },
   { title: '投稿与评审', names: ['papers', 'reviewers', 'assignment'] },
-  { title: '会议内容', names: ['program', 'schedule', 'content'] },
-  { title: '参会与通知', names: ['registrations', 'mail'] },
+  { title: '会议内容', names: ['program', 'schedule', 'content', 'registrations'] },
 ]
 
 // 计算属性
@@ -173,7 +169,7 @@ async function openModule(name, confirm = true) {
   dirty.value = false
   for (const field of [
     editingId, timelineId, publicationId, reviewersId, assignmentId,
-    papersId, registrationsId, scheduleId, programId, contentId, mailId,
+    papersId, registrationsId, scheduleId, programId, contentId,
   ]) field.value = ''
   overview.value = null
   activeModule.value = name
@@ -195,7 +191,6 @@ async function openModule(name, confirm = true) {
     schedule: scheduleId,
     program: programId,
     content: contentId,
-    mail: mailId,
   }
   fields[name].value = id
 }
@@ -286,7 +281,6 @@ watch(() => props.refreshKey, async () => {
                 ['待提交初审', overview.initial_reviews_pending, 'papers'],
                 ['待检查定稿', overview.finals_pending, 'papers'],
                 ['有效报名', overview.registration_count, 'registrations'],
-                ['待关注邮件', overview.mail_attention, 'mail']
               ]"
               :key="label"
             >
@@ -338,14 +332,6 @@ watch(() => props.refreshKey, async () => {
           v-if="contentId"
           :key="contentId"
           :conference-id="contentId"
-          @close="closeModule"
-          @busy="setEditorBusy"
-          @session-expired="emit('session-expired')"
-        />
-        <MailTasks
-          v-if="mailId"
-          :key="mailId"
-          :conference-id="mailId"
           @close="closeModule"
           @busy="setEditorBusy"
           @session-expired="emit('session-expired')"
