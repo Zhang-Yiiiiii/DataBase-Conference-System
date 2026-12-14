@@ -1,4 +1,5 @@
 <script setup>
+import { formatDateTime } from '../../utils/datetime.js'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
 import { getPaperReviews } from '../../api/reviews.js'
@@ -74,8 +75,8 @@ watch(() => props.disabled, disabled => {
         {{ result.received_count }} / 应收 {{ result.expected_count }} 份意见
       </p>
       <p>
-        回复开始：{{ new Date(result.starts_at).toLocaleString() }}
-        · 截止：{{ new Date(result.due_at).toLocaleString() }}
+        回复开始：{{ formatDateTime(result.starts_at) }}
+        · 截止：{{ formatDateTime(result.due_at) }}
       </p>
       <p v-if="!result.items.length">暂无可查看的初审意见。</p>
 

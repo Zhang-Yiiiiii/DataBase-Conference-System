@@ -33,9 +33,4 @@ export function registrationPayload(form) {
   }
 }
 
-export function formatPaperDate(value) {
-  if (!value) return '未设置'
-  return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
-}
-
 export const paperTypes = { research: '研究论文', review: '综述论文', application: '应用论文' }

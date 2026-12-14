@@ -1,63 +1,34 @@
 <script setup>
+import Pagination from '../../components/Pagination.vue'
+import { useRequest } from '../../utils/useRequest.js'
 import { confirmAction } from '../../components/confirmation.js'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { request } from '../../api/client.js'
-import { searchUsers } from '../../api/conferences.js'
+import UserSelector from './UserSelector.vue'
 
 // 组件属性与事件
-const props = defineProps({ disabled: Boolean })
-const emit = defineEmits(['busy', 'session-expired', 'updated'])
+const props = defineProps({ disabled: Boolean, refreshKey: Number })
+const emit = defineEmits(['busy', 'session-expired', 'permission-denied'])
 
 // 面板展开与搜索状态
 const opened = ref(false)
-const busy = ref(false)
-const error = ref('')
+const { busy, error, run } = useRequest(props, emit)
 const q = ref('') // 会议名称查询关键词
-const userQuery = ref('') // 候选管理员搜索关键词
 
-// 会议列表、候选账号列表与管理员编辑状态
+// 会议列表与管理员编辑状态
 const result = ref({ items: [], total: 0, page: 1 })
-const users = ref({ items: [], total: 0, page: 1 })
 const editing = ref(null) // 当前正在调整管理员的会议对象
 const selected = ref([]) // 已勾选的会议管理员列表
-
-// 统一封装请求忙碌态与错误处理
-async function run(action) {
-  if (busy.value || props.disabled) return
-  busy.value = true
-  emit('busy', true)
-  error.value = ''
-
-  try {
-    await action()
-  } catch (failure) {
-    error.value = failure.message
-    if (failure.status === 401) emit('session-expired')
-  } finally {
-    busy.value = false
-    emit('busy', false)
-  }
-}
 
 // 按页加载平台全部会议
 async function reload(page = 1) {
   result.value = await request(`/platform/conferences?${new URLSearchParams({ page, q: q.value })}`)
 }
 
-// 打开某场会议的管理员调整面板并加载第一页候选账号
+// 打开某场会议的管理员调整面板
 function edit(item) {
   editing.value = item
   selected.value = [...item.admins]
-  run(async () => {
-    users.value = await searchUsers(userQuery.value, 1)
-  })
-}
-
-// 勾选或取消勾选某位管理员
-function toggle(user) {
-  selected.value = selected.value.some(item => item.id === user.id)
-    ? selected.value.filter(item => item.id !== user.id)
-    : [...selected.value, user]
 }
 
 // 保存调整后的会议管理员名单
@@ -70,7 +41,6 @@ function save() {
     })
     editing.value = null
     await reload(result.value.page)
-    emit('updated')
   })
 }
 
@@ -84,9 +54,12 @@ async function remove(item) {
       headers: { 'If-Match': item.etag },
     })
     await reload()
-    emit('updated')
   })
 }
+// 创建会议后刷新已经展开的列表。
+watch(() => props.refreshKey, () => {
+  if (opened.value) run(() => reload())
+})
 </script>
 
 <template>
@@ -126,75 +99,21 @@ async function remove(item) {
       </article>
 
       <!-- 会议列表分页 -->
-      <div class="actions">
-        <span>共 {{ result.total }} 场 · 第 {{ result.page }} 页</span>
-        <button
-          class="secondary"
-          :disabled="busy || disabled || result.page <= 1"
-          @click="run(() => reload(result.page - 1))"
-        >
-          上一页
-        </button>
-        <button
-          class="secondary"
-          :disabled="busy || disabled || result.page * 10 >= result.total"
-          @click="run(() => reload(result.page + 1))"
-        >
-          下一页
-        </button>
-      </div>
+      <Pagination :page="result.page" :total="result.total" :disabled="busy || disabled" @change="page => run(() => reload(page))" />
 
       <!-- 会议管理员调整面板 -->
       <section v-if="editing">
         <h3>调整“{{ editing.name }}”的管理员</h3>
         <p class="form-hint">至少保留一人。移除后，该用户将失去本会议管理权限。</p>
 
-        <div class="actions">
-          <button
-            v-for="user in selected"
-            :key="user.id"
-            class="secondary"
-            :disabled="busy || disabled"
-            @click="toggle(user)"
-          >
-            {{ user.name || user.email }} ×
-          </button>
-        </div>
-
-        <form @submit.prevent="run(async () => { users = await searchUsers(userQuery, 1) })">
-          <label>
-            查找账号
-            <input v-model="userQuery" maxlength="200" placeholder="姓名或邮箱">
-          </label>
-          <button :disabled="busy || disabled">查找</button>
-        </form>
-
-        <label v-for="user in users.items" :key="user.id" class="check">
-          <input
-            type="checkbox"
-            :checked="selected.some(item => item.id === user.id)"
-            :disabled="busy || disabled"
-            @change="toggle(user)"
-          >
-          {{ user.name || '未填写姓名' }} · {{ user.email }}
-        </label>
-
-        <div class="actions">
-          <button
-            class="secondary"
-            :disabled="busy || disabled || users.page <= 1"
-            @click="run(async () => { users = await searchUsers(userQuery, users.page - 1) })"
-          >
-            上一页账号
-          </button>
-          <button
-            class="secondary"
-            :disabled="busy || disabled || users.page * 10 >= users.total"
-            @click="run(async () => { users = await searchUsers(userQuery, users.page + 1) })"
-          >
-            下一页账号
-          </button>
-        </div>
+        <UserSelector
+          :key="editing.id"
+          v-model="selected"
+          :disabled="busy || disabled"
+          @busy="emit('busy', $event)"
+          @session-expired="emit('session-expired')"
+          @permission-denied="emit('permission-denied')"
+        />
 
         <button :disabled="busy || disabled || !selected.length" @click="save">保存管理员</button>
         <button class="secondary" :disabled="busy || disabled" @click="editing = null">取消</button>
@@ -203,5 +122,5 @@ async function remove(item) {
   </section>
 </template>
 <style scoped>
-.platform-conferences { margin-top:0; } article { padding:16px 0; border-bottom:1px solid #e3e3e3; } form { margin:16px 0; } button { margin:4px; } label { display:grid; gap:6px; } .actions,.check { display:flex; align-items:center; flex-wrap:wrap; gap:10px; } .check input { width:auto; }
+.platform-conferences { margin-top:0; } article { padding:16px 0; border-bottom:1px solid #e3e3e3; } form { margin:16px 0; } button { margin:4px; } label { display:grid; gap:6px; }
 </style>

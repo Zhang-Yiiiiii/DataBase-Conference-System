@@ -76,13 +76,14 @@ function searchConferences() {
   <!-- 页面主体内容区域 -->
   <main id="main-content" ref="mainContent" class="page-content" tabindex="-1">
     <HomePage
-      v-if="['home', 'conferences'].includes(route.page)"
+      v-if="['home', 'conferences'].includes(route.page) || (route.page === 'conference' && !route.id)"
       :key="session?.user_id || 'visitor'"
       :session="session"
-      :directory="route.page === 'conferences'"
+      :directory="route.page !== 'home'"
+      :submitting="route.query.has('submit')"
       :query="route.query.get('q') || ''"
     />
-    <PublicConferences v-if="route.page === 'conference'" :key="route.id" />
+    <PublicConferences v-if="route.page === 'conference' && route.id" :conference-id="route.id" :key="route.id" />
     <AccountPanel
       :page="route.page"
       :conference-id="route.id"

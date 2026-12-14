@@ -1,4 +1,6 @@
 <script setup>
+import { formatDateTime } from '../../utils/datetime.js'
+import { useRequest } from '../../utils/useRequest.js'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { confirmAction } from '../../components/confirmation.js'
 import { computed, ref, watch } from 'vue'
@@ -16,33 +18,11 @@ const emit = defineEmits(['busy', 'session-expired', 'updated', 'close'])
 const state = ref(null)
 const form = ref(null)
 const etag = ref('')
-const busy = ref(false)
-const error = ref('')
-const notice = ref('')
+const { busy, error, notice, run } = useRequest(props, emit)
 let started = false
 
 // 仅当录用建议为拒绝类选项时展示拒绝原因勾选项
 const rejected = computed(() => ['weak_reject', 'reject', 'strong_reject'].includes(form.value?.recommendation))
-
-// 统一执行请求并同步忙碌状态；失败保留输入，版本冲突时由用户决定是否重新加载。
-async function run(action) {
-  if (busy.value || props.disabled) return
-
-  busy.value = true
-  emit('busy', true)
-  error.value = ''
-  notice.value = ''
-
-  try {
-    await action()
-  } catch (failure) {
-    if (failure.status === 401) emit('session-expired')
-    error.value = failure.message || '请求失败，请重试。'
-  } finally {
-    busy.value = false
-    emit('busy', false)
-  }
-}
 
 // 将服务端返回的初审记录与版本标识同步到本地表单
 function apply(result) {
@@ -114,7 +94,7 @@ watch(() => props.disabled, disabled => {
 
     <template v-if="state && form">
       <!-- 当前状态与截止时间说明 -->
-      <p>状态：{{ reviewStatusLabels[state.status] }} · 截止：{{ new Date(state.due_at).toLocaleString() }}</p>
+      <p>状态：{{ reviewStatusLabels[state.status] }} · 截止：{{ formatDateTime(state.due_at) }}</p>
       <p v-if="state.lock_reason">{{ state.lock_reason }}，当前只可查看。</p>
       <p v-else>正式提交须填写全部评价和详细意见；未完成可先暂存。</p>
 

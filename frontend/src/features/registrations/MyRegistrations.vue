@@ -1,4 +1,5 @@
 <script setup>
+import Pagination from '../../components/Pagination.vue'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, onMounted } from 'vue'
 import { listPublicConferences } from '../../api/portal.js'
@@ -82,18 +83,7 @@ onMounted(async () => {
       </select>
       <div class="actions">
         <button :disabled="busy || disabled || !chosen" @click="editing = chosen">查看报名表</button>
-        <button
-          v-if="conferences.total > 10"
-          class="secondary"
-          :disabled="busy || disabled || conferences.page <= 1"
-          @click="load('public', conferences.page - 1)"
-        >上一页会议</button>
-        <button
-          v-if="conferences.total > 10"
-          class="secondary"
-          :disabled="busy || disabled || conferences.page * 10 >= conferences.total"
-          @click="load('public', conferences.page + 1)"
-        >下一页会议</button>
+        <Pagination :page="conferences.page" :total="conferences.total" :disabled="busy || disabled" @change="load('public', $event)" />
       </div>
 
       <!-- 已有参会报名列表与分页 -->
@@ -113,19 +103,7 @@ onMounted(async () => {
         </li>
       </ul>
       <p v-if="!registrations.total">暂无参会报名。</p>
-      <div v-if="registrations.total > 10" class="actions">
-        <span>共 {{ registrations.total }} 条 · 第 {{ registrations.page }} 页</span>
-        <button
-          class="secondary"
-          :disabled="busy || disabled || registrations.page <= 1"
-          @click="load('mine', registrations.page - 1)"
-        >上一页</button>
-        <button
-          class="secondary"
-          :disabled="busy || disabled || registrations.page * 10 >= registrations.total"
-          @click="load('mine', registrations.page + 1)"
-        >下一页</button>
-      </div>
+      <Pagination :page="registrations.page" :total="registrations.total" :disabled="busy || disabled" @change="load('mine', $event)" />
     </template>
 
     <!-- 参会报名表编辑区 -->

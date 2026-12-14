@@ -2,7 +2,7 @@
 import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { getSchedule } from '../../api/schedule.js'
-import { toBeijingInput } from '../conferences/timeline.js'
+import { toBeijingInput } from '../../utils/datetime.js'
 
 // 组件属性与状态
 const props = defineProps({ conferenceId: { type: String, required: true } })

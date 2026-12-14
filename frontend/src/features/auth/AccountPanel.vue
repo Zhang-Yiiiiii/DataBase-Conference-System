@@ -1,18 +1,10 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { request, requestWithMetadata, setCsrfToken } from '../../api/client'
 import PasswordPanel from './PasswordPanel.vue'
-import eyeIcon from '../../assets/icons/eye.svg'
-import eyeOffIcon from '../../assets/icons/eye-off.svg'
+import LoginForm from './LoginForm.vue'
 import ProfileEditor from '../users/ProfileEditor.vue'
-import MyPapers from '../papers/MyPapers.vue'
-import MyRegistrations from '../registrations/MyRegistrations.vue'
-import PlatformConferences from '../conferences/PlatformConferences.vue'
-import ConferenceCreator from '../conferences/ConferenceCreator.vue'
-import ManagedConferenceList from '../conferences/ManagedConferenceList.vue'
-import MyGuestConferences from '../program/MyGuestConferences.vue'
-import MyReviewerConferences from '../reviewers/MyReviewerConferences.vue'
-import ReviewWorkspace from '../reviews/ReviewWorkspace.vue'
+import Workspace from '../Workspace.vue'
 import { navigate } from '../../navigation.js'
 
 // 组件属性与事件
@@ -25,7 +17,6 @@ const emit = defineEmits(['session', 'busy', 'unread'])
 
 // 保存登录状态、已加载的个人资料及其版本
 const session = ref(null)
-const conferenceRefreshKey = ref(0) // 用于通知管理列表刷新会议数据
 const profile = ref(null)
 const profileEtag = ref('')
 const loading = ref(true)
@@ -36,28 +27,9 @@ const notice = ref('')
 watch(session, value => emit('session', value), { deep: true })
 watch(loading, value => emit('busy', value))
 
-// 登录与首次改密表单字段
-const email = ref('')
-const password = ref('')
-const showPassword = ref(false)
 const currentPassword = ref('')
 const newPassword = ref('')
 const confirmation = ref('')
-
-// 密码被清空时恢复隐藏，下一次输入默认不显示。
-watch(password, value => {
-  if (!value) showPassword.value = false
-})
-
-// 登录、注册和重发表单共用邮箱；不同邮箱分别记录冷却时间
-const mode = ref('login')
-const cooldowns = ref({})
-const now = ref(Date.now())
-let clockTimer
-
-// 当前邮箱对应的标准化键与剩余冷却秒数
-const emailKey = computed(() => email.value.trim().toLowerCase())
-const remaining = computed(() => Math.max(0, Math.ceil(((cooldowns.value[emailKey.value] || 0) - now.value) / 1000)))
 
 // 个人资料展示字段与性别映射表
 const profileFields = [
@@ -76,34 +48,8 @@ const profileFields = [
 ]
 const genders = { male: '男', female: '女', other: '其他', undisclosed: '不透露' }
 
-// 切换表单，nextMode 为 login、register 或 resend，保留已输入的邮箱
-function switchMode(nextMode) {
-  mode.value = nextMode
-  password.value = ''
-  error.value = ''
-  notice.value = ''
-}
-
-// 为当前邮箱设置倒计时，seconds 为等待秒数
-function startCooldown(seconds) {
-  now.value = Date.now()
-  cooldowns.value[emailKey.value] = now.value + seconds * 1000
-}
-
-// 根据当前表单申请注册或重发，成功受理后开始倒计时
-async function requestInitialPassword() {
-  if (loading.value || remaining.value > 0) return
-  await run(async () => {
-    const path = mode.value === 'register' ? '/auth/register' : '/auth/initial-password/resend'
-    const result = await request(path, { method: 'POST', data: { email: email.value } })
-    notice.value = result.message
-    startCooldown(60)
-  })
-}
-
 // 清除页面中的登录状态、资料和 CSRF 校验值
 function resetSession() {
-  mode.value = 'login'
   session.value = null
   profile.value = null
   profileEtag.value = ''
@@ -166,7 +112,7 @@ function setEditorBusy(value) {
 
 /**
  * 执行异步操作，统一处理加载状态和错误提示。
- * action 是调用方传入的异步函数，如登录、改密或重新加载资料。
+ * action 是调用方传入的异步函数，如更新会话、改密或重新加载资料。
  * 错误在此显示到页面，结束后恢复按钮状态。
  */
 async function run(action) {
@@ -176,7 +122,6 @@ async function run(action) {
   try {
     await action()
   } catch (failure) {
-    if (mode.value !== 'login' && failure.retryAfter > 0) startCooldown(failure.retryAfter)
     if (failure.status === 401) resetSession()
     error.value = failure.message || '连接失败，请稍后重试'
   } finally {
@@ -185,14 +130,10 @@ async function run(action) {
 }
 
 // 登录成功后保存 CSRF 值；已完成首次改密的用户继续加载资料
-async function login() {
+async function login(result) {
   await run(async () => {
-    session.value = await request('/auth/login', {
-      method: 'POST',
-      data: { email: email.value, password: password.value },
-    })
-    setCsrfToken(session.value.csrf_token)
-    password.value = ''
+    session.value = result
+    setCsrfToken(result.csrf_token)
     if (!session.value.must_change_password) await loadProfile()
     if (props.page === 'login') navigate(session.value.must_change_password ? 'profile' : 'home')
   })
@@ -231,9 +172,6 @@ async function logout() {
 
 // 页面加载后，通过浏览器已有的 Cookie 恢复登录状态
 onMounted(async () => {
-  clockTimer = setInterval(() => {
-    now.value = Date.now()
-  }, 1000)
   try {
     session.value = await request('/auth/session')
     setCsrfToken(session.value.csrf_token)
@@ -245,9 +183,6 @@ onMounted(async () => {
     loading.value = false
   }
 })
-
-// 组件卸载时停止倒计时，避免定时器继续运行
-onUnmounted(() => clearInterval(clockTimer))
 </script>
 
 <template>
@@ -262,62 +197,13 @@ onUnmounted(() => clearInterval(clockTimer))
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
 
-    <!-- 未登录：登录 / 邮箱注册 / 重发初始密码表单 -->
-    <form v-if="!session" @submit.prevent="mode === 'login' ? login() : requestInitialPassword()">
-      <h2>{{ mode === 'login' ? '登录账号' : mode === 'register' ? '邮箱注册' : '重发初始密码' }}</h2>
-      <p v-if="mode === 'register'" class="form-hint">系统将向邮箱发送初始密码，首次登录后设置个人密码。</p>
-      <p v-if="mode === 'resend'" class="form-hint">仅用于尚未设置个人密码的账号。重发后，旧初始密码失效。</p>
-      <label for="email">邮箱</label>
-      <input
-        id="email"
-        v-model="email"
-        type="email"
-        autocomplete="username"
-        required
-        maxlength="254"
-        :disabled="loading"
-      />
-
-      <template v-if="mode === 'login'">
-        <label for="password">密码</label>
-        <div class="password-field">
-          <input
-            id="password"
-            v-model="password"
-            :type="showPassword ? 'text' : 'password'"
-            autocomplete="current-password"
-            required
-            minlength="6"
-            maxlength="32"
-            :disabled="loading"
-          />
-          <button
-            type="button"
-            class="password-toggle"
-            :aria-label="showPassword ? '隐藏密码' : '显示密码'"
-            :title="showPassword ? '隐藏密码' : '显示密码'"
-            :aria-pressed="showPassword"
-            aria-controls="password"
-            :disabled="loading"
-            @click="showPassword = !showPassword"
-          >
-            <img :src="showPassword ? eyeOffIcon : eyeIcon" alt="" aria-hidden="true" width="20" height="20" />
-          </button>
-        </div>
-        <button :disabled="loading">{{ loading ? '请稍候…' : '登录' }}</button>
-      </template>
-
-      <template v-else>
-        <p v-if="remaining > 0" class="form-hint">请在 {{ remaining }} 秒后再次申请。</p>
-        <button :disabled="loading || remaining > 0">{{ loading ? '请稍候…' : mode === 'register' ? '注册并获取初始密码' : '申请重发' }}</button>
-      </template>
-
-      <div class="actions">
-        <button v-if="mode !== 'login'" type="button" class="secondary" :disabled="loading" @click="switchMode('login')">返回登录</button>
-        <button v-if="mode !== 'register'" type="button" class="secondary" :disabled="loading" @click="switchMode('register')">邮箱注册</button>
-        <button v-if="mode !== 'resend'" type="button" class="secondary" :disabled="loading" @click="switchMode('resend')">重发初始密码</button>
-      </div>
-    </form>
+    <LoginForm
+      v-if="!session"
+      :loading="loading"
+      @busy="setEditorBusy"
+      @clear="error = ''; notice = ''"
+      @login="login"
+    />
 
     <!-- 首次登录：强制修改初始密码表单 -->
     <form v-else-if="session.must_change_password" @submit.prevent="changePassword">
@@ -403,88 +289,18 @@ onUnmounted(() => clearInterval(clockTimer))
         </ProfileEditor>
       </template>
 
-      <!-- 投稿、参会报名、审稿与消息工作区 -->
-      <MyPapers
-        v-if="profile && page === 'papers'"
-        :conference-id="conferenceId"
-        :key="`${session.user_id}-${conferenceId}`"
-        :profile="profile"
-        :disabled="loading"
-        @session-expired="sessionExpired"
-        @busy="setEditorBusy"
-      />
-      <MyRegistrations
-        v-if="profile && page === 'registrations'"
-        :conference-id="conferenceId"
-        :key="`${session.user_id}-${conferenceId}`"
-        :profile="profile"
-        :disabled="loading"
-        @session-expired="sessionExpired"
-        @busy="setEditorBusy"
-      />
-      <p v-if="page === 'reviews'" class="workspace-links">
-        <a href="#reviewer-profile">修改审稿容量与关键词</a> · <a href="#guest">嘉宾会议</a>
-      </p>
-      <ReviewWorkspace
-        v-if="['reviews', 'messages'].includes(page)"
+      <Workspace
         :key="`${session.user_id}-${page}-${conferenceId}`"
+        :page="page"
+        :session="session"
+        :profile="profile"
         :conference-id="conferenceId"
-        :messages-only="page === 'messages'"
         :disabled="loading"
         @busy="setEditorBusy"
         @session-expired="sessionExpired"
-        @unread="emit('unread', $event)"
-      />
-      <MyGuestConferences
-        v-if="['guest', 'profile'].includes(page)"
-        :conference-id="page === 'guest' ? conferenceId : ''"
-        :key="`${session.user_id}-${conferenceId}`"
-        :disabled="loading"
-        @busy="setEditorBusy"
-        @session-expired="sessionExpired"
-      />
-      <MyReviewerConferences
-        v-if="page === 'reviewer-profile'"
-        :key="session.user_id"
-        :disabled="loading"
-        @session-expired="sessionExpired"
-        @busy="setEditorBusy"
-      />
-
-      <!-- 平台管理与会议管理入口 -->
-      <PlatformConferences
-        v-if="session.is_platform_admin && page === 'platform'"
-        :disabled="loading"
-        @busy="setEditorBusy"
-        @session-expired="sessionExpired"
-        @updated="conferenceRefreshKey++"
-      />
-      <ConferenceCreator
-        v-if="session.is_platform_admin && page === 'platform'"
-        :disabled="loading"
-        @session-expired="sessionExpired"
-        @busy="setEditorBusy"
         @permission-denied="platformPermissionLost"
-        @created="conferenceRefreshKey++"
-      />
-      <ManagedConferenceList
-        v-if="page === 'manage'"
-        :key="`${session.user_id}-${conferenceId}`"
-        :conference-id="conferenceId"
-        :disabled="loading"
-        :refresh-key="conferenceRefreshKey"
-        @session-expired="sessionExpired"
-        @busy="setEditorBusy"
+        @unread="emit('unread', $event)"
       />
     </div>
   </section>
 </template>
-
-<style scoped>
-.password-field { position: relative; }
-.password-field input { padding-right: 48px; }
-.password-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 34px; padding: 7px; border: 0; background: transparent; }
-.password-toggle:hover { background: #f3f4f4; }
-.password-toggle img { opacity: .65; }
-.password-toggle:hover img { opacity: 1; }
-</style>

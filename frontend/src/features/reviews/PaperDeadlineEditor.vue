@@ -3,7 +3,7 @@ import RefreshButton from '../../components/RefreshButton.vue'
 import { computed, ref, watch } from 'vue'
 import { confirmAction } from '../../components/confirmation.js'
 import { getPaperDeadlines, savePaperDeadlines, extendReviewTask } from '../../api/reviews.js'
-import { toBeijingInput, fromBeijingInput } from '../conferences/timeline.js'
+import { toBeijingInput, fromBeijingInput } from '../../utils/datetime.js'
 
 // 组件属性与事件
 const props = defineProps({

@@ -1,8 +1,10 @@
 <script setup>
+import { formatDateTime } from '../../utils/datetime.js'
+import Pagination from '../../components/Pagination.vue'
 import { computed, ref, watch } from 'vue'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { listMyPapers, getMyPaper, deletePaper, withdrawPaper } from '../../api/papers.js'
-import { listPublicConferences, getPublicConference } from '../../api/portal.js'
+import { getPublicConference } from '../../api/portal.js'
 import { conferencePage } from '../../api/catalog.js'
 import PaperRegistration from './PaperRegistration.vue'
 import PaperDetail from './PaperDetail.vue'
@@ -10,7 +12,6 @@ import PaperHeading from './PaperHeading.vue'
 import PaperReviews from '../reviews/PaperReviews.vue'
 import DecisionPanel from '../reviews/DecisionPanel.vue'
 import PaperListRow from './PaperListRow.vue'
-import { formatPaperDate } from './form.js'
 
 // 组件属性与事件
 const props = defineProps({
@@ -21,10 +22,8 @@ const props = defineProps({
 
 const emit = defineEmits(['busy', 'session-expired'])
 
-// 列表与会议选择状态
+// 投稿列表与当前会议信息
 const result = ref({ items: [], total: 0, page: 1 })
-const conferences = ref({ items: [], total: 0, page: 1 })
-const choosing = ref(false)
 const conferenceInfo = ref(null)
 const listGeneration = ref(0) // 用于强制刷新列表行组件
 
@@ -59,7 +58,7 @@ function setBusy(value) {
   emit('busy', value)
 }
 
-/** action为列表、会议选择或详情查询；失败保留已有表单，登录失效通知父组件。 */
+/** action为列表查询、登记、编辑或撤稿等操作；失败保留已有表单，登录失效通知父组件。 */
 async function run(action, value = 1) {
   if (busy.value || props.disabled) return
   setBusy(true)
@@ -76,11 +75,6 @@ async function run(action, value = 1) {
       }
     }
 
-    if (action === 'choose') {
-      conferences.value = await listPublicConferences(value)
-      choosing.value = true
-    }
-
     if (action === 'select') {
       const conference = await getPublicConference(value)
       const now = Date.now()
@@ -95,7 +89,6 @@ async function run(action, value = 1) {
       selected.value = conference
       editingPaper.value = null
       editingEtag.value = ''
-      choosing.value = false
       detail.value = null
       notice.value = ''
     }
@@ -213,9 +206,9 @@ watch(
         · <a href="#papers">全部投稿</a>
       </template>
     </p>
-    <h2 v-if="!detail || selected" class="conference-heading">{{ conferenceName || '我的投稿' }}</h2>
+    <h2 v-if="conferenceName && !detail && !selected" class="conference-heading">{{ conferenceName }}</h2>
     <p v-if="conferenceInfo && !detail && !selected" class="deadline">
-      摘要截止：{{ formatPaperDate(conferenceInfo.abstract_due_at) }} · 正文截止：{{ formatPaperDate(conferenceInfo.paper_due_at) }}（北京时间）
+      摘要截止：{{ formatDateTime(conferenceInfo.abstract_due_at) }} · 正文截止：{{ formatDateTime(conferenceInfo.paper_due_at) }}（北京时间）
     </p>
 
     <!-- 错误与操作提示 -->
@@ -232,32 +225,8 @@ watch(
             <RefreshButton label="刷新论文" :busy="busy" :disabled="busy || disabled" @click="run('list', result.page)" />
           </span>
           <div class="list-buttons">
-            <button :disabled="busy || disabled" @click="conferenceId ? run('select', conferenceId) : run('choose')">
-              登记新论文
-            </button>
-          </div>
-        </div>
-
-        <!-- 跨会议登记时的会议选择面板 -->
-        <div v-if="choosing">
-          <h4>选择会议</h4>
-          <p class="form-hint">仅在会议投稿开始后、摘要截止前可以登记。</p>
-          <ul>
-            <li v-for="conference in conferences.items" :key="conference.id">
-              <button class="secondary" :disabled="busy || disabled" @click="run('select', conference.id)">
-                {{ conference.name }}
-              </button>
-            </li>
-          </ul>
-          <p v-if="!conferences.total">暂无已发布会议。</p>
-          <div class="actions">
-            <button class="secondary" :disabled="busy || disabled || conferences.page <= 1" @click="run('choose', conferences.page - 1)">
-              上一页会议
-            </button>
-            <button class="secondary" :disabled="busy || disabled || conferences.page * 10 >= conferences.total" @click="run('choose', conferences.page + 1)">
-              下一页会议
-            </button>
-            <button class="secondary" :disabled="busy" @click="choosing = false">取消选择</button>
+            <button v-if="conferenceId" :disabled="busy || disabled" @click="run('select', conferenceId)">登记新论文</button>
+            <a v-else class="button-link" href="#conferences?submit=1">选择会议投稿</a>
           </div>
         </div>
 
@@ -294,15 +263,7 @@ watch(
         <p v-if="!result.total" class="form-hint">你还没有登记论文。</p>
 
         <!-- 列表分页 -->
-        <div v-if="result.total" class="actions">
-          <span>共 {{ result.total }} 篇 · 第 {{ result.page }} 页</span>
-          <button class="secondary" :disabled="busy || disabled || result.page <= 1" @click="run('list', result.page - 1)">
-            上一页
-          </button>
-          <button class="secondary" :disabled="busy || disabled || result.page * 10 >= result.total" @click="run('list', result.page + 1)">
-            下一页
-          </button>
-        </div>
+        <Pagination :page="result.page" :total="result.total" :disabled="busy || disabled" @change="run('list', $event)" />
       </template>
 
       <!-- 论文详情与分栏 -->
@@ -414,7 +375,7 @@ watch(
 .list-toolbar { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-top: 28px; border-bottom: 1px solid #d8dcde; }
 .list-label { padding: 12px 18px; border: 1px solid #d8dcde; border-bottom: 0; font-weight: 600; white-space: nowrap; }
 .list-buttons { display: flex; gap: 10px; padding-bottom: 8px; }
-.list-buttons button { padding: 7px 12px; font-size: 14px; }
+.list-buttons button, .list-buttons .button-link { padding: 7px 12px; font-size: 14px; }
 .papers { width: 100%; table-layout: fixed; }
 .papers th { background: transparent; color: #2c3a4a; font-size: 14px; padding: 13px 14px; border-bottom: 2px solid #d8dcde; }
 .number-column { width: 16%; }.paper-column { width: 46%; }.review-column { width: 23%; }.decision-column { width: 15%; }

@@ -1,6 +1,7 @@
 <script setup>
+import Pagination from '../../components/Pagination.vue'
 import RefreshButton from '../../components/RefreshButton.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { confirmAction } from '../../components/confirmation.js'
 import { request } from '../../api/client.js'
 import { getPublication } from '../../api/portal'
@@ -20,7 +21,6 @@ import ScheduleManager from '../schedule/ScheduleManager.vue'
 const props = defineProps({
   conferenceId: { type: String, default: '' },
   disabled: Boolean,
-  refreshKey: { type: Number, default: 0 },
 })
 const emit = defineEmits(['session-expired', 'busy'])
 
@@ -75,7 +75,6 @@ const moduleGroups = [
 ]
 
 // 计算属性
-const pages = computed(() => Math.max(1, Math.ceil(total.value / 10)))
 const activeTitle = computed(() => modules.find(([key]) => key === activeModule.value)?.[1] || '')
 
 // 把编辑请求状态交给账号组件，同步禁用退出等操作
@@ -88,12 +87,6 @@ function updateItem(data) {
   const item = items.value.find(item => item.id === data.id)
   if (item) Object.assign(item, { name: data.name, is_published: data.is_published })
   dirty.value = false
-}
-
-// 发布状态改变后，通知公开会议区域重新加载
-function updatePublication(data) {
-  updateItem(data)
-  window.dispatchEvent(new Event('conference-publication-changed'))
 }
 
 /**
@@ -195,11 +188,11 @@ async function openModule(name, confirm = true) {
   fields[name].value = id
 }
 
-// 初次显示及创建会议成功后，重新读取第一页
-watch(() => props.refreshKey, async () => {
+// 打开管理页时读取最新列表，指定会议时直接进入概况。
+onMounted(async () => {
   await load()
   if (props.conferenceId && items.value.length) await openModule('overview', false)
-}, { immediate: true })
+})
 </script>
 
 <template>
@@ -226,11 +219,7 @@ watch(() => props.refreshKey, async () => {
         </li>
       </ul>
       <p v-if="!loading && !items.length && !error">你目前没有负责的会议。</p>
-      <div v-if="total > 10" class="actions">
-        <button class="secondary" :disabled="disabled || loading || page <= 1" @click="load(page - 1)">上一页</button>
-        <span>第 {{ page }} / {{ pages }} 页</span>
-        <button class="secondary" :disabled="disabled || loading || page >= pages" @click="load(page + 1)">下一页</button>
-      </div>
+      <Pagination :page="page" :total="total" :disabled="disabled || loading" @change="load" />
     </template>
 
     <!-- 单场会议顶部公开状态栏 -->
@@ -391,7 +380,7 @@ watch(() => props.refreshKey, async () => {
           :conference-id="publicationId"
           @close="closeModule"
           @navigate="openModule"
-          @updated="updatePublication"
+          @updated="updateItem"
           @session-expired="emit('session-expired')"
           @busy="setEditorBusy"
         />

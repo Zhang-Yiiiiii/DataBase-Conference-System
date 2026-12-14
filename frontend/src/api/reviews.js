@@ -57,9 +57,3 @@ export function getReviewPaper(taskId) {
 export function reviewFileUrl(taskId, fileId, download = false) {
   return `/api/review-tasks/${taskId}/files/${fileId}/content?disposition=${download ? 'attachment' : 'inline'}`
 }
-export function listNotifications(page = 1) {
-  return request(`/me/notifications?page=${page}&page_size=10`)
-}
-export function readNotification(messageId) {
-  return request(`/me/notifications/${messageId}/read`, { method: 'POST', data: {} })
-}

@@ -1,4 +1,5 @@
 <script setup>
+import { formatDateTime } from '../../utils/datetime.js'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { confirmAction } from '../../components/confirmation.js'
 import { ref, watch } from 'vue'
@@ -109,14 +110,14 @@ watch(() => props.disabled, disabled => {
       </p>
       <p v-if="state.decision" class="body">{{ state.decision.reason }}</p>
       <p v-if="state.exited_at">已退出：{{ state.exit_reason }}</p>
-      <p>定稿截止：{{ new Date(state.final_due_at).toLocaleString() }}</p>
+      <p>定稿截止：{{ formatDateTime(state.final_due_at) }}</p>
 
       <!-- 管理员视图：复评汇总、人工决定与录用后退出 -->
       <template v-if="conferenceId">
         <p>复评完成 {{ state.completed_count }} / 应收 {{ state.expected_count }}，缺失 {{ state.missing_count }} 份。</p>
         <p>
-          复评截止：{{ new Date(state.reassessment_due_at).toLocaleString() }}
-          · 结果发布：{{ new Date(state.decision_publish_at).toLocaleString() }}
+          复评截止：{{ formatDateTime(state.reassessment_due_at) }}
+          · 结果发布：{{ formatDateTime(state.decision_publish_at) }}
         </p>
 
         <ul>

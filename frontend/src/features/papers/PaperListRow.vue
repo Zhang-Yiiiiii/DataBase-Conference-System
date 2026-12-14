@@ -1,8 +1,9 @@
 <script setup>
+import { formatDateTime } from '../../utils/datetime.js'
 import { ref, onMounted } from 'vue'
 import { getMyPaper } from '../../api/papers.js'
 import { getPaperReviews, getDecision } from '../../api/reviews.js'
-import { formatPaperDate, paperTypes } from './form.js'
+import { paperTypes } from './form.js'
 
 // 组件属性与事件
 const props = defineProps({
@@ -62,7 +63,7 @@ onMounted(load)
         {{ paper.title_zh }}
       </button>
       <p class="authors">{{ paper.author_names }}</p>
-      <p class="metadata">{{ paperTypes[paper.paper_type] }} · {{ formatPaperDate(paper.created_at) }}</p>
+      <p class="metadata">{{ paperTypes[paper.paper_type] }} · {{ formatDateTime(paper.created_at) }}</p>
       <p v-if="showConference" class="metadata">{{ paper.conference_name }}</p>
       <p v-if="paper.withdrawn_at || paper.exited_at" class="state">
         {{ paper.withdrawn_at ? '已撤稿' : '已退出会议' }}

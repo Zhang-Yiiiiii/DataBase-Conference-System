@@ -1,4 +1,5 @@
 <script setup>
+import { formatDateTime } from '../../utils/datetime.js'
 import { confirmAction } from '../../components/confirmation.js'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
@@ -93,8 +94,8 @@ watch(() => props.disabled, disabled => {
       <!-- 复评时间窗口与锁定说明 -->
       <p>
         {{ state.submitted_at ? '已提交' : '尚未提交' }}
-        · 开始：{{ new Date(state.starts_at).toLocaleString() }}
-        · 截止：{{ new Date(state.due_at).toLocaleString() }}
+        · 开始：{{ formatDateTime(state.starts_at) }}
+        · 截止：{{ formatDateTime(state.due_at) }}
       </p>
       <p v-if="state.lock_reason">{{ state.lock_reason }}，当前只读。</p>
 

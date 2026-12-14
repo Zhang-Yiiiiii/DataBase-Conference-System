@@ -3,7 +3,7 @@ import { confirmAction } from '../../components/confirmation.js'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, onMounted } from 'vue'
 import { getSchedule, saveEvent, deleteEvent } from '../../api/schedule.js'
-import { toBeijingInput, fromBeijingInput } from '../conferences/timeline.js'
+import { toBeijingInput, fromBeijingInput } from '../../utils/datetime.js'
 
 // 组件属性与事件
 const props = defineProps({ conferenceId: { type: String, required: true } })
@@ -80,9 +80,6 @@ async function run(action = 'load', event = null) {
     }
 
     state.value = await getSchedule(props.conferenceId, true)
-    if (action !== 'load') {
-      window.dispatchEvent(new Event('conference-publication-changed'))
-    }
   } catch (failure) {
     if (failure.status === 401) emit('session-expired')
     error.value = failure.message || '请求失败，请刷新核对当前安排。'

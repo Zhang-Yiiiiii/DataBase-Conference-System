@@ -61,7 +61,6 @@ async function run(action = 'load', file = null) {
     if (action === 'save') {
       notice.value = '专家资料已保存。'
       emit('updated', result.data)
-      window.dispatchEvent(new Event('conference-publication-changed'))
     }
   } catch (failure) {
     error.value = failure.message

@@ -3,8 +3,7 @@ import RefreshButton from '../../components/RefreshButton.vue'
 import { onMounted, ref } from 'vue'
 import { listProgram, saveProgram, deleteProgram } from '../../api/program.js'
 import { request } from '../../api/client.js'
-import { toBeijingInput, fromBeijingInput } from '../conferences/timeline.js'
-import { formatPaperDate } from '../papers/form.js'
+import { formatDateTime, toBeijingInput, fromBeijingInput } from '../../utils/datetime.js'
 import { confirmAction } from '../../components/confirmation.js'
 
 // 组件属性与事件
@@ -98,9 +97,6 @@ async function run(action = 'load', item = null) {
     }
 
     items.value = await listProgram(props.conferenceId, kind.value)
-    if (action === 'save' || action === 'delete') {
-      window.dispatchEvent(new Event('conference-publication-changed'))
-    }
   } catch (failure) {
     error.value = failure.message
     if (failure.status === 401) emit('session-expired')
@@ -258,8 +254,8 @@ onMounted(() => run())
               <button class="text-link" :disabled="busy" @click="edit(item)">{{ item.title }}</button>
               <span v-if="item.is_urgent"> · 紧急</span>
             </td>
-            <td>{{ formatPaperDate(item.updated_at) }}</td>
-            <td>{{ formatPaperDate(item.valid_from) }}<br>至 {{ formatPaperDate(item.valid_until) }}</td>
+            <td>{{ formatDateTime(item.updated_at) }}</td>
+            <td>{{ formatDateTime(item.valid_from) }}<br>至 {{ formatDateTime(item.valid_until) }}</td>
             <td>{{ item.publisher_name || '未填写' }}</td>
             <td>{{ item.is_published ? '已发布' : '未发布' }}</td>
             <td>

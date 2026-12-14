@@ -1,4 +1,5 @@
 <script setup>
+import { useRequest } from '../../utils/useRequest.js'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
 import { myGuestConferences, joinReviewer } from '../../api/program.js'
@@ -13,31 +14,11 @@ const emit = defineEmits(['busy', 'session-expired'])
 // 列表与申请成为审稿人的表单状态
 const items = ref([])
 const selected = ref('') // 当前正在申请成为审稿人的会议 ID
-const busy = ref(false)
-const error = ref('')
-const message = ref('')
+const { busy, error, notice: message, run } = useRequest(props, emit)
 const capacity = ref(3)
 const keywords = ref([{ keyword_zh: '', keyword_en: '' }])
 
 let started = false // 确保首次解除禁用时只自动加载一次
-
-// 统一封装请求流程，同步父组件忙碌状态并处理登录失效
-async function run(action) {
-  if (busy.value || props.disabled) return
-  busy.value = true
-  emit('busy', true)
-  error.value = ''
-  message.value = ''
-  try {
-    await action()
-  } catch (failure) {
-    error.value = failure.message
-    if (failure.status === 401) emit('session-expired')
-  } finally {
-    busy.value = false
-    emit('busy', false)
-  }
-}
 
 // 加载当前用户的嘉宾会议，可按 conferenceId 过滤单场会议
 function load() {

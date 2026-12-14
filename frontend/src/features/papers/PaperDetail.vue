@@ -1,7 +1,8 @@
 <script setup>
+import { formatDateTime } from '../../utils/datetime.js'
 import { ref, watch } from 'vue'
 import PaperHeading from './PaperHeading.vue'
-import { formatPaperDate, paperTypes } from './form.js'
+import { paperTypes } from './form.js'
 
 // 组件属性
 const props = defineProps({
@@ -44,7 +45,7 @@ function affiliationNumbers(author) {
     <!-- 基本元数据与送审状态 -->
     <p class="metadata">
       {{ paper.paper_number }} · {{ paperTypes[paper.paper_type] }} · {{ paper.conference_name }}<br>
-      登记 {{ formatPaperDate(paper.created_at) }} · 更新 {{ formatPaperDate(paper.updated_at) }}
+      登记 {{ formatDateTime(paper.created_at) }} · 更新 {{ formatDateTime(paper.updated_at) }}
     </p>
     <p v-if="paper.withdrawn_at" class="state">已撤稿 · 原因：{{ paper.withdrawal_reason }}</p>
     <p v-else-if="paper.exited_at" class="state">已退出会议</p>
@@ -62,7 +63,7 @@ function affiliationNumbers(author) {
           :aria-current="index === paper.timeline.length - 1 ? 'step' : undefined"
         >
           <strong>{{ event.label }}</strong>
-          <time :datetime="event.occurred_at">{{ formatPaperDate(event.occurred_at) }}</time>
+          <time :datetime="event.occurred_at">{{ formatDateTime(event.occurred_at) }}</time>
         </li>
       </ol>
     </section>
@@ -126,7 +127,7 @@ function affiliationNumbers(author) {
 
     <!-- 截止时间与可编辑说明 -->
     <div class="deadlines">
-      <p>摘要截止：{{ formatPaperDate(paper.abstract_due_at) }} · 正文截止：{{ formatPaperDate(paper.paper_due_at) }}（北京时间）</p>
+      <p>摘要截止：{{ formatDateTime(paper.abstract_due_at) }} · 正文截止：{{ formatDateTime(paper.paper_due_at) }}（北京时间）</p>
       <p>{{ paper.can_edit ? (paper.authors_locked ? '可修改原稿，作者名单、姓名和邮箱已锁定。' : '可修改原稿及作者名单。') : '当前原稿不可修改。' }}</p>
     </div>
   </article>

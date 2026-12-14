@@ -1,4 +1,6 @@
 <script setup>
+import { formatDateTime } from '../../utils/datetime.js'
+import Pagination from '../../components/Pagination.vue'
 import { confirmAction } from '../../components/confirmation.js'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
@@ -93,7 +95,7 @@ watch(() => props.disabled, disabled => {
       <h5>审稿人 {{ discussion.review.anonymous_code }}</h5>
       <p>
         {{ discussion.review.published_at ? '意见已发布' : '已提交，尚未向作者发布' }}
-        · 回复截止：{{ new Date(discussion.due_at).toLocaleString() }}
+        · 回复截止：{{ formatDateTime(discussion.due_at) }}
       </p>
 
       <dl>
@@ -119,28 +121,12 @@ watch(() => props.disabled, disabled => {
       <ol class="replies">
         <li v-for="reply in discussion.items" :key="reply.id">
           <strong>{{ reply.role === 'author' ? '作者' : `审稿人 ${discussion.review.anonymous_code}` }}</strong>
-          <small>{{ new Date(reply.created_at).toLocaleString() }}</small>
+          <small>{{ formatDateTime(reply.created_at) }}</small>
           <p class="body">{{ reply.content }}</p>
         </li>
       </ol>
 
-      <div v-if="discussion.total" class="actions">
-        <span>共 {{ discussion.total }} 条</span>
-        <button
-          class="secondary"
-          :disabled="busy || disabled || discussion.page <= 1"
-          @click="run(false, discussion.page - 1)"
-        >
-          上一页
-        </button>
-        <button
-          class="secondary"
-          :disabled="busy || disabled || discussion.page * 20 >= discussion.total"
-          @click="run(false, discussion.page + 1)"
-        >
-          下一页
-        </button>
-      </div>
+      <Pagination :size="20" :page="discussion.page" :total="discussion.total" :disabled="busy || disabled" @change="run(false, $event)" />
 
       <!-- 锁定提示与回复表单 -->
       <p v-if="discussion.lock_reason">{{ discussion.lock_reason }}，讨论只读。</p>

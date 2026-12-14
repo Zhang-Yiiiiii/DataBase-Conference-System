@@ -1,7 +1,8 @@
 <script setup>
+import { formatDateTime } from '../../utils/datetime.js'
 import { nextTick, ref, watch } from 'vue'
 import { registerPaper, updatePaper } from '../../api/papers.js'
-import { createPaperForm, editPaperForm, registrationPayload, formatPaperDate, paperTypes } from './form.js'
+import { createPaperForm, editPaperForm, registrationPayload, paperTypes } from './form.js'
 import PaperFiles from './PaperFiles.vue'
 
 // 组件属性与事件
@@ -154,7 +155,7 @@ async function submit() {
     <!-- 顶部标题、时间说明与错误反馈 -->
     <h3>{{ paper ? '修改论文' : '登记论文' }} · {{ conference.name }}</h3>
     <p class="form-hint">
-      北京时间：投稿开始 {{ formatPaperDate(conference.submission_opens_at) }}；摘要截止 {{ formatPaperDate(conference.abstract_due_at) }}；正文截止 {{ formatPaperDate(conference.paper_due_at) }}。
+      北京时间：投稿开始 {{ formatDateTime(conference.submission_opens_at) }}；摘要截止 {{ formatDateTime(conference.abstract_due_at) }}；正文截止 {{ formatDateTime(conference.paper_due_at) }}。
     </p>
     <p class="form-hint">正文可以在登记后补交，上传或移除文件后请保存论文。</p>
     <p v-if="paper?.authors_locked" class="form-hint">

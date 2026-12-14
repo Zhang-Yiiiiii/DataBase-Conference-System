@@ -1,4 +1,5 @@
 <script setup>
+import Pagination from '../../components/Pagination.vue'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { onMounted, ref } from 'vue'
 import { addReviewer, listReviewers } from '../../api/reviewers.js'
@@ -225,12 +226,8 @@ onMounted(() => load())
     </div>
 
     <!-- 分页与关闭按钮 -->
-    <div class="actions">
-      <span>共 {{ result.total }} 人 · 第 {{ result.page }} 页</span>
-      <button class="secondary" :disabled="busy || result.page <= 1" @click="load(result.page - 1)">上一页</button>
-      <button class="secondary" :disabled="busy || result.page * 10 >= result.total" @click="load(result.page + 1)">下一页</button>
-      <button class="secondary" :disabled="busy" @click="emit('close')">关闭</button>
-    </div>
+    <Pagination :page="result.page" :total="result.total" :disabled="busy" @change="load" />
+    <button class="secondary" :disabled="busy" @click="emit('close')">关闭</button>
   </section>
 </template>
 

@@ -1,4 +1,6 @@
 <script setup>
+import Pagination from '../../components/Pagination.vue'
+import { useRequest } from '../../utils/useRequest.js'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { ref, watch } from 'vue'
 import { listReviewerConferences, getReviewerProfile, updateReviewerProfile } from '../../api/reviewers.js'
@@ -13,29 +15,9 @@ const selected = ref(null)
 const form = ref(null)
 const etag = ref('') // 并发更新校验标识
 const assigned = ref(0) // 已分配篇数，同时作为容量下限
-const busy = ref(false)
-const error = ref('')
-const notice = ref('')
+const { busy, error, notice, run } = useRequest(props, emit)
 
 let started = false
-
-// 同步父页面的忙碌状态，失败保留当前输入，登录失效交给账号组件。
-async function run(action) {
-  if (busy.value || props.disabled) return
-  busy.value = true
-  emit('busy', true)
-  error.value = ''
-  notice.value = ''
-  try {
-    await action()
-  } catch (failure) {
-    if (failure.status === 401) emit('session-expired')
-    error.value = failure.message || '请求失败，请重试。'
-  } finally {
-    busy.value = false
-    emit('busy', false)
-  }
-}
 
 // 分页加载我加入审稿人名单的会议
 function load(page = 1) {
@@ -101,15 +83,7 @@ watch(() => props.disabled, disabled => {
       </li>
     </ul>
     <p v-if="!result.total">你尚未加入会议审稿人名单。</p>
-    <div v-if="result.total" class="actions">
-      <span>共 {{ result.total }} 场</span>
-      <button class="secondary" :disabled="busy || disabled || result.page <= 1" @click="load(result.page - 1)">
-        上一页
-      </button>
-      <button class="secondary" :disabled="busy || disabled || result.page * 10 >= result.total" @click="load(result.page + 1)">
-        下一页
-      </button>
-    </div>
+    <Pagination :page="result.page" :total="result.total" :disabled="busy || disabled" @change="load" />
 
     <!-- 单场会议的审稿资料编辑表单 -->
     <form v-if="selected && form" @submit.prevent="save">

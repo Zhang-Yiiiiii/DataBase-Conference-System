@@ -1,7 +1,8 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { getConferenceTimeline, updateConferenceTimeline } from '../../api/conferences'
-import { timelineGroups, toBeijingInput, fromBeijingInput } from './timeline.js'
+import { timelineGroups } from './timeline.js'
+import { toBeijingInput, fromBeijingInput } from '../../utils/datetime.js'
 
 // 组件属性与事件
 const props = defineProps({ conferenceId: { type: String, required: true } })

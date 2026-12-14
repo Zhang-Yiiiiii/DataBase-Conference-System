@@ -71,7 +71,7 @@ cd frontend
 npm.cmd run build
 ```
 
-后端阅读顺序：`app/modules/users/routes.py` → `service.py` → `repository.py` → `schemas.py`，理解查看个人资料的完整流程。登录身份检查位于 `app/modules/auth/dependencies.py`。账号前端位于 `src/features/auth/AccountPanel.vue`，公共请求方法位于 `src/api/client.js`。
+后端阅读顺序：`app/modules/users/routes.py` → `service.py` → `repository.py` → `schemas.py`，理解查看个人资料的完整流程。登录身份检查位于 `app/modules/auth/dependencies.py`。前端从 `src/features/auth/LoginForm.vue` 提交登录表单，`AccountPanel.vue` 维护会话和个人资料，`src/features/Workspace.vue` 切换业务页面。公共请求方法位于 `src/api/client.js`。
 
 ## 体验账号功能
 
@@ -206,7 +206,7 @@ backend/.venv/Scripts/python.exe -m app.modules.files.cleanup --limit 100
 
 应用后台每30秒检查已发布且开始的有效任务，按会议加锁，使用`task-open:{task_id}`作为唯一事件键，在同一事务保存站内消息。重复检查及应用重启不会重复创建事件；开始后补发布的任务在下一轮生成通知。任务是否开放由当前时间直接判断，不依赖通知扫描完成。提交后发送邮件。
 
-`GET /api/me/notifications`返回本人消息分页和未读总数；`POST /api/me/notifications/{id}/read`需要Origin/CSRF，重复操作保留第一次阅读时间。前端支持消息刷新、任务查看和标记已读。站内消息不随邮件失败或撤稿删除。
+`GET /api/me/notifications`返回本人消息分页和未读总数；`POST /api/me/notifications/{id}/read`需要Origin/CSRF，重复操作保留第一次阅读时间。前端收件箱支持刷新、翻页和标记已读，审稿任务通知可进入对应会议的审稿工作台。站内消息不随邮件失败或撤稿删除。
 
 
 ## 初审表填写与提交

@@ -1,7 +1,9 @@
 <script setup>
+import { formatDateTime } from '../../utils/datetime.js'
+import Pagination from '../../components/Pagination.vue'
 import { onMounted, ref } from 'vue'
 import { request } from '../../api/client.js'
-import { formatPaperDate, paperTypes } from './form.js'
+import { paperTypes } from './form.js'
 import PaperDetail from './PaperDetail.vue'
 import PaperReviews from '../reviews/PaperReviews.vue'
 import DecisionPanel from '../reviews/DecisionPanel.vue'
@@ -158,7 +160,7 @@ onMounted(() => load())
                 </button>
               </td>
               <td>{{ paper.author_names }}</td>
-              <td>{{ formatPaperDate(paper.created_at) }}</td>
+              <td>{{ formatDateTime(paper.created_at) }}</td>
               <td>{{ statuses[paper.status] }}</td>
               <td>
                 <button class="text-link" :disabled="busy" @click="open(paper, 'reviews')">
@@ -178,15 +180,7 @@ onMounted(() => load())
       <p v-if="result && !result.items.length">没有符合条件的论文。</p>
 
       <!-- 分页导航 -->
-      <div v-if="result" class="actions">
-        <button class="secondary" :disabled="busy || page <= 1" @click="load(page - 1)">
-          上一页
-        </button>
-        <span>第 {{ page }} / {{ Math.max(1, Math.ceil(result.total / 10)) }} 页</span>
-        <button class="secondary" :disabled="busy || page * 10 >= result.total" @click="load(page + 1)">
-          下一页
-        </button>
-      </div>
+      <Pagination v-if="result" :page="page" :total="result.total" :disabled="busy" @change="load" />
     </template>
 
     <!-- 论文详情与管理标签页 -->

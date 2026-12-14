@@ -1,4 +1,5 @@
 <script setup>
+import { formatDateTime } from '../../utils/datetime.js'
 import { computed, onMounted, ref } from 'vue'
 import { request } from '../../api/client.js'
 
@@ -70,7 +71,7 @@ onMounted(load)
         <h5>{{ item.is_urgent ? '【紧急】' : '' }}{{ item.title }}</h5>
         <p class="content">{{ item.content }}</p>
         <small>
-          {{ item.publisher_name }} · 有效至 {{ new Date(item.valid_until).toLocaleString('zh-CN', {timeZone:'Asia/Shanghai'}) }}（北京时间）
+          {{ item.publisher_name }} · 有效至 {{ formatDateTime(item.valid_until) }}（北京时间）
         </small>
         <p v-if="item.pdf_file_id">
           <a :href="`/api/files/${item.pdf_file_id}/content`" target="_blank" rel="noopener noreferrer">

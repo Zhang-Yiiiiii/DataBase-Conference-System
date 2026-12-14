@@ -1,5 +1,7 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { formatDateTime } from '../../utils/datetime.js'
+import Pagination from '../../components/Pagination.vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { collectPages } from '../../api/catalog.js'
 import { myGuestConferences } from '../../api/program.js'
 
@@ -7,6 +9,7 @@ import { myGuestConferences } from '../../api/program.js'
 const props = defineProps({
   session: Object,
   directory: Boolean,
+  submitting: Boolean,
   query: { type: String, default: '' },
 })
 
@@ -17,46 +20,31 @@ const personalError = ref('')
 const loading = ref(true)
 const expanded = ref(false)
 const page = ref(1)
-const now = ref(Date.now()) // 定时刷新，用于判断当前是否处于征稿窗口
-
 let generation = 0 // 防止账号切换后旧请求结果覆盖新状态
-let timer
 
 // 计算属性：按搜索词与模式筛选并排序会议，同时切片分页
-const matching = computed(() =>
-  conferences.value
+const matching = computed(() => {
+  const now = Date.now()
+  const showAll = props.directory && !props.submitting
+  const keyword = props.query.trim().toLocaleLowerCase()
+  return conferences.value
     .filter(item => {
-      const matches = item.name.toLocaleLowerCase().includes(props.query.trim().toLocaleLowerCase())
-      return matches && (props.directory || (Date.parse(item.submission_opens_at) <= now.value && now.value < Date.parse(item.abstract_due_at)))
+      const matches = item.name.toLocaleLowerCase().includes(keyword)
+      return matches && (showAll || (Date.parse(item.submission_opens_at) <= now && now < Date.parse(item.abstract_due_at)))
     })
     .sort((a, b) =>
-      props.directory
+      showAll
         ? Number(b.id) - Number(a.id)
         : Date.parse(a.abstract_due_at) - Date.parse(b.abstract_due_at),
-    ),
-)
+    )
+})
 
 const visible = computed(() => matching.value.slice((page.value - 1) * 10, page.value * 10))
 
 // 搜索词或目录模式切换时回到第一页
-watch(() => [props.query, props.directory], () => {
+watch(() => [props.query, props.directory, props.submitting], () => {
   page.value = 1
 })
-
-// 公开日期统一按北京时间显示。
-function date(value) {
-  return value
-    ? new Date(value).toLocaleString('zh-CN', {
-        timeZone: 'Asia/Shanghai',
-        hour12: false,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : '待公布'
-}
 
 // 会议列表同时供首页征稿筛选和全站搜索使用。
 async function loadPublic() {
@@ -111,20 +99,11 @@ async function loadMine() {
   mine.value = [...grouped.values()]
 }
 
-// 生命周期与账号监听
-watch(() => props.session?.user_id, loadMine, { immediate: true })
-
-onMounted(() => {
-  loadPublic()
-  timer = setInterval(() => {
-    now.value = Date.now()
-  }, 30000)
-})
-
-onUnmounted(() => {
-  generation++
-  clearInterval(timer)
-})
+// 会议目录只展示公开信息，首页额外加载个人工作台。
+watch(() => [props.session?.user_id, props.directory], () => {
+  if (!props.directory) loadMine()
+}, { immediate: true })
+onMounted(loadPublic)
 </script>
 
 <template>
@@ -175,7 +154,7 @@ onUnmounted(() => {
 
     <!-- 右侧 / 目录页：正在征稿或全站会议列表 -->
     <section aria-label="会议列表">
-      <h1 class="column-title">{{ directory ? (query ? '会议搜索' : '会议列表') : '正在征稿' }}</h1>
+      <h1 class="column-title">{{ submitting ? '选择投稿会议' : directory ? (query ? '会议搜索' : '会议列表') : '正在征稿' }}</h1>
       <p v-if="query" class="form-hint">“{{ query }}” · {{ matching.length }} 场会议</p>
       <p v-if="loading" role="status" class="form-hint">正在加载会议…</p>
       <p v-if="error" role="alert" class="form-error">
@@ -184,23 +163,19 @@ onUnmounted(() => {
 
       <ul class="entrance-list">
         <li v-for="conference in visible" :key="conference.id">
-          <a class="conference-title" :href="`#conference/${conference.id}`">{{ conference.name }}</a>
+          <a class="conference-title" :href="`#${submitting ? 'papers' : 'conference'}/${conference.id}`">{{ conference.name }}</a>
           <p class="deadline">
-            摘要截止：{{ date(conference.abstract_due_at) }}<br>正文截止：{{ date(conference.paper_due_at) }}
+            摘要截止：{{ formatDateTime(conference.abstract_due_at, '待公布') }}<br>正文截止：{{ formatDateTime(conference.paper_due_at, '待公布') }}
           </p>
         </li>
       </ul>
 
       <p v-if="!loading && !error && !matching.length" class="form-hint">
-        {{ directory ? '没有符合条件的会议。' : '暂无正在接受新论文登记的会议。' }}
+        {{ directory && !submitting ? '没有符合条件的会议。' : '暂无正在接受新论文登记的会议。' }}
       </p>
 
       <!-- 分页控制 -->
-      <div v-if="matching.length > 10" class="actions">
-        <button class="secondary" :disabled="page <= 1" @click="page--">上一页</button>
-        <span>第 {{ page }} 页</span>
-        <button class="secondary" :disabled="page * 10 >= matching.length" @click="page++">下一页</button>
-      </div>
+      <Pagination :page="page" :total="matching.length" @change="page = $event" />
       <p v-if="!directory">
         <a href="#conferences">查看全部会议 →</a>
       </p>

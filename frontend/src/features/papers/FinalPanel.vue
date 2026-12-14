@@ -3,7 +3,7 @@ import { ref, watch, computed } from 'vue'
 import RefreshButton from '../../components/RefreshButton.vue'
 import { confirmAction } from '../../components/confirmation.js'
 import { getFinal, submitFinal, checkFinal } from '../../api/finals.js'
-import { fromBeijingInput } from '../conferences/timeline.js'
+import { formatDateTime, fromBeijingInput } from '../../utils/datetime.js'
 import PaperFiles from './PaperFiles.vue'
 
 // 组件属性与事件
@@ -154,7 +154,7 @@ watch(
         <strong>{{ labels[state.status] }}</strong>
         <span v-if="state.content_version"> · 第 {{ state.content_version }} 次提交</span>
       </p>
-      <p>提交期限：{{ new Date(state.due_at).toLocaleString() }}</p>
+      <p>提交期限：{{ formatDateTime(state.due_at) }}</p>
       <p v-if="state.lock_reason">{{ state.lock_reason }}</p>
 
       <details>
@@ -251,7 +251,7 @@ watch(
         <summary>检查记录</summary>
         <ul>
           <li v-for="check in state.checks" :key="check.id">
-            第 {{ check.checked_version }} 次提交 · {{ check.result === 'pass' ? '通过' : '退回修改' }} · {{ new Date(check.checked_at).toLocaleString() }}
+            第 {{ check.checked_version }} 次提交 · {{ check.result === 'pass' ? '通过' : '退回修改' }} · {{ formatDateTime(check.checked_at) }}
             <p class="check-comment">{{ check.comment || '无补充说明' }}</p>
           </li>
         </ul>

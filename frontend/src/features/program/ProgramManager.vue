@@ -1,5 +1,9 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import TopicEditor from './TopicEditor.vue'
+import ReportEditor from './ReportEditor.vue'
+import GuestEditor from './GuestEditor.vue'
+import { useRequest } from '../../utils/useRequest.js'
+import { computed, onMounted, ref } from 'vue'
 import RefreshButton from '../../components/RefreshButton.vue'
 import ExpertPersonalEditor from '../reviewers/ExpertPersonalEditor.vue'
 import ReviewerImport from '../reviewers/ReviewerImport.vue'
@@ -15,9 +19,7 @@ const emit = defineEmits(['close', 'busy', 'session-expired'])
 const topics = ref([])
 const talks = ref([])
 const guests = ref([])
-const busy = ref(false)
-const error = ref('')
-const message = ref('')
+const { busy, error, notice: message, run } = useRequest(props, emit)
 const tab = ref('topics') // topics | guests | talks
 const search = ref('')
 const editing = ref(null) // 当前编辑的专题或报告，新增时为 null
@@ -27,8 +29,8 @@ const showForm = ref(false)
 const expertId = ref('') // 正在编辑个人资料的嘉宾 user_id
 
 // 三类表单数据模型
-const topic = reactive({ name: '', description: '', planned_talk_count: 0, is_published: false })
-const talk = reactive({
+const emptyTopic = () => ({ name: '', description: '', planned_talk_count: 0, is_published: false })
+const emptyTalk = () => ({
   topic_id: '',
   speaker_id: '',
   title: '',
@@ -37,7 +39,7 @@ const talk = reactive({
   slides_public: false,
   is_published: false,
 })
-const guest = reactive({
+const emptyGuest = () => ({
   email: '',
   name: '',
   institution: '',
@@ -50,7 +52,11 @@ const guest = reactive({
   photo_file_id: null,
 })
 
-// 嘉宾搜索过滤与字段配置
+const topic = ref(emptyTopic())
+const talk = ref(emptyTalk())
+const guest = ref(emptyGuest())
+
+// 按姓名、邮箱或单位筛选嘉宾
 const visibleGuests = computed(() =>
   guests.value.filter(item =>
     `${item.name || ''} ${item.email} ${item.institution || ''}`
@@ -58,15 +64,6 @@ const visibleGuests = computed(() =>
       .includes(search.value.trim().toLowerCase()),
   ),
 )
-
-const guestFields = [
-  ['name', '姓名', 100],
-  ['institution', '单位', 200],
-  ['department', '二级单位', 200],
-  ['address', '通讯地址', 500],
-  ['postal_code', '邮编', 20],
-  ['homepage', '个人主页', 2048],
-]
 
 // 嘉宾资料子编辑器回调
 function expertUpdated(profile) {
@@ -85,7 +82,7 @@ async function uploadGuestPhoto(file) {
   await run(async () => {
     const data = new FormData()
     data.append('file', file)
-    guest.photo_file_id = (await request('/me/files/photo', { method: 'POST', data })).id
+    guest.value.photo_file_id = (await request('/me/files/photo', { method: 'POST', data })).id
     message.value = '照片已上传，保存新嘉宾后关联。'
   })
 }
@@ -108,24 +105,6 @@ async function reload() {
   guests.value = rows
 }
 
-// 保存期间通知父组件禁用关闭和退出；接口错误保留表单供用户处理。
-async function run(action) {
-  if (busy.value) return
-  busy.value = true
-  emit('busy', true)
-  error.value = ''
-  message.value = ''
-  try {
-    await action()
-  } catch (failure) {
-    error.value = failure.message
-    if (failure.status === 401) emit('session-expired')
-  } finally {
-    busy.value = false
-    emit('busy', false)
-  }
-}
-
 // 重置表单与编辑态
 function reset() {
   showForm.value = false
@@ -133,17 +112,9 @@ function reset() {
   filename.value = ''
   uploadKey.value++
   expertId.value = ''
-  guest.photo_file_id = null
-  Object.assign(topic, { name: '', description: '', planned_talk_count: 0, is_published: false })
-  Object.assign(talk, {
-    topic_id: '',
-    speaker_id: '',
-    title: '',
-    description: '',
-    slides_file_id: null,
-    slides_public: false,
-    is_published: false,
-  })
+  guest.value = emptyGuest()
+  topic.value = emptyTopic()
+  talk.value = emptyTalk()
 }
 
 // 进入专题或报告的编辑状态并回填字段
@@ -151,7 +122,7 @@ function edit(item) {
   reset()
   editing.value = item
   showForm.value = true
-  const form = tab.value === 'topics' ? topic : talk
+  const form = tab.value === 'topics' ? topic.value : talk.value
   for (const key of Object.keys(form)) {
     form[key] = item[key] ?? (key === 'slides_file_id' ? null : '')
   }
@@ -163,12 +134,12 @@ async function save() {
   await run(async () => {
     let data
     if (tab.value === 'guests') {
-      data = { ...guest }
+      data = { ...guest.value }
       for (const key of ['gender', 'address', 'postal_code', 'homepage', 'biography']) {
         data[key] = data[key].trim() || null
       }
     } else {
-      data = { ...(tab.value === 'topics' ? topic : talk) }
+      data = { ...(tab.value === 'topics' ? topic.value : talk.value) }
       data.description = data.description.trim() || null
     }
     const result = await saveProgram(props.conferenceId, tab.value, data, editing.value?.id, editing.value?.etag)
@@ -177,7 +148,6 @@ async function save() {
       : '已保存。'
     reset()
     await reload()
-    window.dispatchEvent(new Event('conference-publication-changed'))
   })
 }
 
@@ -188,9 +158,15 @@ async function remove(item) {
     await deleteProgram(props.conferenceId, tab.value, item.id || item.user_id, item.etag)
     reset()
     await reload()
-    window.dispatchEvent(new Event('conference-publication-changed'))
     message.value = '已移除。'
   })
+}
+
+// 移除讲稿时一并取消公开下载。
+function removeSlides() {
+  talk.value.slides_file_id = null
+  talk.value.slides_public = false
+  filename.value = ''
 }
 
 // 上传报告讲稿文件
@@ -199,7 +175,7 @@ async function upload(event) {
   if (!file) return
   await run(async () => {
     const result = await uploadSlides(props.conferenceId, file)
-    talk.slides_file_id = result.id
+    talk.value.slides_file_id = result.id
     filename.value = file.name
     message.value = '讲稿已上传，请保存报告完成关联。'
   })
@@ -247,118 +223,18 @@ onMounted(() => run(reload))
       <fieldset :disabled="busy">
         <legend>{{ editing ? '编辑' : '新增' }}{{ tab === 'topics' ? '专题' : tab === 'talks' ? '报告' : '嘉宾' }}</legend>
 
-        <!-- 专题表单 -->
-        <template v-if="tab === 'topics'">
-          <label>
-            专题名称
-            <input v-model="topic.name" required maxlength="200">
-          </label>
-          <label>
-            专题简介
-            <textarea v-model="topic.description" maxlength="50000" />
-          </label>
-          <label>
-            计划报告数量
-            <input v-model.number="topic.planned_talk_count" required type="number" min="0" max="2147483647">
-          </label>
-          <label class="check">
-            <input v-model="topic.is_published" type="checkbox">发布专题
-          </label>
-        </template>
-
-        <!-- 主题报告表单 -->
-        <template v-else-if="tab === 'talks'">
-          <label>
-            所属专题
-            <select v-model="talk.topic_id" required>
-              <option value="" disabled>请选择</option>
-              <option v-for="item in topics" :key="item.id" :value="item.id">
-                {{ item.name }}{{ item.is_published ? '' : '（未发布）' }}
-              </option>
-            </select>
-          </label>
-          <label>
-            报告嘉宾
-            <select v-model="talk.speaker_id" required>
-              <option value="" disabled>请选择</option>
-              <option v-for="item in guests" :key="item.user_id" :value="item.user_id">
-                {{ item.name || item.email }} · {{ item.institution }}
-              </option>
-            </select>
-          </label>
-          <label>
-            报告名称
-            <input v-model="talk.title" required maxlength="500">
-          </label>
-          <label>
-            内容简介
-            <textarea v-model="talk.description" maxlength="50000" />
-          </label>
-          <label>
-            讲稿（PPT、PPTX、PDF，不超过10MB）
-            <input :key="uploadKey" type="file" accept=".ppt,.pptx,.pdf" @change="upload">
-          </label>
-          <p v-if="talk.slides_file_id">
-            {{ filename || '已有讲稿' }}
-            <button
-              type="button"
-              class="secondary"
-              @click="talk.slides_file_id = null; talk.slides_public = false; filename = ''"
-            >
-              移除讲稿
-            </button>
-          </p>
-          <label class="check">
-            <input v-model="talk.slides_public" type="checkbox" :disabled="!talk.slides_file_id">公开讲稿下载
-          </label>
-          <label class="check">
-            <input v-model="talk.is_published" type="checkbox">发布报告
-          </label>
-        </template>
-
-        <!-- 嘉宾表单 -->
-        <template v-else>
-          <p class="form-hint">新账号将收到初始密码邮件。已有账号的资料请在添加后编辑。</p>
-          <label>
-            邮箱
-            <input v-model="guest.email" type="email" required maxlength="254">
-          </label>
-          <label v-for="[key, label, maximum] in guestFields" :key="key">
-            {{ label }}
-            <input
-              v-model="guest[key]"
-              :required="key === 'name'"
-              :type="key === 'homepage' ? 'url' : 'text'"
-              :maxlength="maximum"
-            >
-          </label>
-          <label>
-            性别
-            <select v-model="guest.gender">
-              <option value="">未填写</option>
-              <option value="male">男</option>
-              <option value="female">女</option>
-              <option value="other">其他</option>
-            </select>
-          </label>
-          <label>
-            个人简介
-            <textarea v-model="guest.biography" maxlength="5000" />
-          </label>
-          <label>
-            新账号照片（JPEG、PNG，最多2MB）
-            <input
-              :key="uploadKey"
-              type="file"
-              accept=".jpg,.jpeg,.png"
-              @change="uploadGuestPhoto($event.target.files[0])"
-            >
-          </label>
-          <div v-if="guest.photo_file_id">
-            <img :src="`/api/files/${guest.photo_file_id}/content`" alt="待保存的嘉宾照片" width="80" height="80">
-            <button type="button" class="secondary" @click="guest.photo_file_id = null">移除照片</button>
-          </div>
-        </template>
+        <TopicEditor v-if="tab === 'topics'" v-model="topic" />
+        <ReportEditor
+          v-else-if="tab === 'talks'"
+          v-model="talk"
+          :topics="topics"
+          :guests="guests"
+          :upload-key="uploadKey"
+          :filename="filename"
+          @upload="upload"
+          @remove="removeSlides"
+        />
+        <GuestEditor v-else v-model="guest" :upload-key="uploadKey" @photo="uploadGuestPhoto" />
 
         <div class="actions">
           <button type="submit">保存</button>
@@ -408,7 +284,7 @@ onMounted(() => run(reload))
         :conference-id="conferenceId"
         kind="guest"
         :disabled="busy"
-        @busy="value => { busy = value; emit('busy', value) }"
+        @busy="expertBusy"
         @imported="reload().catch(failure => { error = failure.message })"
         @session-expired="emit('session-expired')"
       />
@@ -455,7 +331,9 @@ onMounted(() => run(reload))
 .heading,.actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
 .actions { justify-content:flex-start; margin:12px 0; }
 fieldset { border:0; padding:12px 0; display:grid; gap:14px; }
-label { display:grid; gap:6px; } .check { display:flex; align-items:center; }
-.check input { width:auto; } textarea { min-height:90px; }
+label, fieldset :deep(label) { display:grid; gap:6px; }
+fieldset :deep(label.check) { display:flex; align-items:center; }
+fieldset :deep(.check input) { width:auto; }
+fieldset :deep(textarea) { min-height:90px; }
 article { padding:18px 0; border-top:1px solid #e0e7e2; overflow-wrap:anywhere; } .content { white-space:pre-wrap; }
 </style>

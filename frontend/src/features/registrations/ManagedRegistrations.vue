@@ -1,4 +1,5 @@
 <script setup>
+import Pagination from '../../components/Pagination.vue'
 import { ref, onMounted } from 'vue'
 import { listRegistrations, exportRegistrations } from '../../api/registrations.js'
 import RegistrationEditor from './RegistrationEditor.vue'
@@ -112,9 +113,7 @@ onMounted(() => run())
       <p v-if="!result.total">没有符合条件的报名。</p>
 
       <!-- 分页控制 -->
-      <button class="secondary" :disabled="busy || result.page <= 1" @click="run(result.page - 1)">上一页</button>
-      <span>第 {{ result.page }} 页</span>
-      <button class="secondary" :disabled="busy || result.page * 10 >= result.total" @click="run(result.page + 1)">下一页</button>
+      <Pagination :page="result.page" :total="result.total" :disabled="busy" @change="run" />
     </template>
 
     <!-- 管理员代改参会资料子视图 -->
