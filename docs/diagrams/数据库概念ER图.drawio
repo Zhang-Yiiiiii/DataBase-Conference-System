@@ -697,7 +697,7 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram name="站内消息与邮件" id="er-9">
+  <diagram name="站内消息" id="er-9">
     <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1280" pageHeight="1700" background="#ffffff">
       <root>
         <mxCell id="0" />
@@ -720,12 +720,6 @@
         <mxCell id="n-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;消息编号&lt;/u&gt;、类型&lt;br&gt;标题、正文&lt;br&gt;创建时间、已读时间&lt;br&gt;业务目标关联&lt;/div&gt;" vertex="1" parent="n" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
           <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
         </mxCell>
-        <mxCell id="e" value="&lt;div style=&quot;font-size:24px;font-weight:bold&quot;&gt;邮件发送任务&lt;/div&gt;" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;swimlane;html=1;startSize=48;horizontal=1;whiteSpace=wrap;fontStyle=1;collapsible=0;swimlaneFillColor=#ffffff;">
-          <mxGeometry x="450" y="1287.0" width="300" height="182" as="geometry" />
-        </mxCell>
-        <mxCell id="e-fields" value="&lt;div style=&quot;line-height:29px&quot;&gt;&lt;u&gt;任务编号&lt;/u&gt;、收件地址&lt;br&gt;主题、投递内容&lt;br&gt;投递状态、失败原因&lt;br&gt;创建时间、发送时间&lt;/div&gt;" vertex="1" parent="e" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;text;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=3;fontSize=20;strokeColor=none;fillColor=none;">
-          <mxGeometry x="0" y="50" width="300" height="132" as="geometry" />
-        </mxCell>
         <mxCell id="rel0" value="产生" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
           <mxGeometry x="275" y="540.0" width="150" height="95" as="geometry" />
         </mxCell>
@@ -742,15 +736,6 @@
           <mxGeometry relative="1" x="0" y="-12" as="geometry" />
         </mxCell>
         <mxCell id="rel1-b" source="rel1" target="n" value="1..1" edge="1" parent="1" style="edgeStyle=none;endArrow=none;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
-          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
-        </mxCell>
-        <mxCell id="rel2" value="同步邮件" vertex="1" parent="1" style="fontFamily=Microsoft YaHei;fontSize=22;fontColor=#000000;strokeColor=#000000;strokeWidth=1.4;fillColor=#ffffff;shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=0;">
-          <mxGeometry x="525" y="1067.0" width="150" height="95" as="geometry" />
-        </mxCell>
-        <mxCell id="rel2-a" source="rel2" target="n" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
-          <mxGeometry relative="1" x="0" y="-12" as="geometry" />
-        </mxCell>
-        <mxCell id="rel2-b" source="rel2" target="e" value="0..1" edge="1" parent="1" style="edgeStyle=none;endArrow=open;endFill=0;endSize=13;startArrow=none;strokeColor=#000000;strokeWidth=1.4;fontFamily=Arial;fontSize=20;labelBackgroundColor=#ffffff;">
           <mxGeometry relative="1" x="0" y="-12" as="geometry" />
         </mxCell>
       </root>

@@ -17,13 +17,13 @@
         <mxCell id="api" value="接口进程&#10;FastAPI" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Microsoft YaHei;fontSize=21;fontColor=#17212b;strokeColor=#40576b;strokeWidth=1.5;fillColor=#ffffff;spacing=12;">
           <mxGeometry x="180" y="380" width="280" height="85" as="geometry" />
         </mxCell>
-        <mxCell id="worker" value="后台任务进程&#10;到期处理与邮件投递" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Microsoft YaHei;fontSize=21;fontColor=#17212b;strokeColor=#40576b;strokeWidth=1.5;fillColor=#ffffff;spacing=12;">
+        <mxCell id="worker" value="应用内后台任务&#10;到期处理与邮件投递" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Microsoft YaHei;fontSize=21;fontColor=#17212b;strokeColor=#40576b;strokeWidth=1.5;fillColor=#ffffff;spacing=12;">
           <mxGeometry x="570" y="380" width="280" height="85" as="geometry" />
         </mxCell>
         <mxCell id="services" value="同一套业务服务与数据访问代码&#10;账号  会议  投稿  分配  评审  定稿  报名" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Microsoft YaHei;fontSize=21;fontColor=#17212b;strokeColor=#40576b;strokeWidth=1.5;fillColor=#eaf1f8;spacing=12;">
           <mxGeometry x="180" y="555" width="670" height="105" as="geometry" />
         </mxCell>
-        <mxCell id="db" value="openGauss&#10;业务数据与通知任务" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Microsoft YaHei;fontSize=21;fontColor=#17212b;strokeColor=#40576b;strokeWidth=1.5;fillColor=#f4f6f8;spacing=12;shape=cylinder3;size=12;">
+        <mxCell id="db" value="openGauss&#10;业务数据与站内消息" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Microsoft YaHei;fontSize=21;fontColor=#17212b;strokeColor=#40576b;strokeWidth=1.5;fillColor=#f4f6f8;spacing=12;shape=cylinder3;size=12;">
           <mxGeometry x="35" y="820" width="280" height="100" as="geometry" />
         </mxCell>
         <mxCell id="files" value="持久文件目录&#10;正文  附件  公开资料" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Microsoft YaHei;fontSize=21;fontColor=#17212b;strokeColor=#40576b;strokeWidth=1.5;fillColor=#f4f6f8;spacing=12;">

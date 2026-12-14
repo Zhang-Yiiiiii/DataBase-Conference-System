@@ -251,7 +251,7 @@
             <mxPoint x="1000" y="790" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="msg6" value="6. 写入消息与邮件任务" edge="1" parent="1" style="endArrow=block;endFill=1;rounded=0;fontFamily=Microsoft YaHei;fontSize=18;strokeColor=#40576b;labelBackgroundColor=#ffffff;verticalAlign=bottom;">
+        <mxCell id="msg6" value="6. 写入消息，提交后发信" edge="1" parent="1" style="endArrow=block;endFill=1;rounded=0;fontFamily=Microsoft YaHei;fontSize=18;strokeColor=#40576b;labelBackgroundColor=#ffffff;verticalAlign=bottom;">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="1000" y="855" as="sourcePoint" />
             <mxPoint x="710" y="855" as="targetPoint" />
