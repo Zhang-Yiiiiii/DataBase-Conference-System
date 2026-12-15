@@ -10,7 +10,15 @@
 
 个人资料页可查看嘉宾会议，填写关键词与容量成为该会议审稿人，并显示已有审稿身份。进入个人资料页会重新读取共享资料。
 
-2026-12-14：后端 284 项测试通过，mypy 检查 130 个源文件，前端 118 个模块构建通过。数据库 35 张表，79 项验证通过。邮件采用模拟发送器测试。
+2026-12-15 回归结果见下表。邮件测试使用模拟发送器。
+
+| 验证内容 | 执行结果 |
+| --- | --- |
+| 单元测试 | 99 项通过 |
+| 集成测试 | 185 项通过 |
+| openGauss 约束与事务 | 79 项通过 |
+| mypy 类型检查 | 213 个文件通过 |
+| 前端生产构建 | 131 个模块构建成功 |
 
 2026-11-21：用户在Edge登录后确认《面向多会议平台的审稿冲突检测与负载均衡策略》PDF两页正文均正常显示，预览验收通过。内置浏览器阅读器仍显示空白。送审流程继续采用已确认的登记、双截止与自动资格判定方案。
 
@@ -23,7 +31,7 @@
 - `frontend/`：前端代码。
 - `backend/`：后端代码。
 - `database/`：数据库建表及变更脚本。
-- `tests/`：系统与跨模块测试。
+- `tests/` 存放单元测试、集成测试、共享辅助代码、数据库验证和性能测试。
 - `deploy/`：部署配置。
 - `.agent/`：内部开发计划，不纳入 Git 或课程提交。
 - `AGENTS.md`：项目工作约束，不纳入 Git 或课程提交。
@@ -62,13 +70,31 @@ npm.cmd run dev
 
 打开 http://127.0.0.1:5173 查看页面；http://127.0.0.1:8000/docs 查看接口文档。Vite 将 `/api` 请求转发到本机 8000 端口。健康检查接口检查数据库连接和 `users` 表可访问性，成功返回 200，异常返回 503。开发服务仅监听本机。
 
-检查代码：
+## 运行测试
+
+| 目录 | 用途 |
+| --- | --- |
+| `tests/unit/` | 单独验证表单、时间规则和匹配算法，可离线运行 |
+| `tests/integration/` | 通过接口和服务测试账号、会议、门户、投稿、分配和评审 |
+| `tests/helpers/` | 复用账号、会议、论文和评审数据的准备函数 |
+| `tests/database/` | 独立验证建表、约束、索引与事务 |
+| `tests/performance/` | 启动本机服务并统计并发请求的响应时间 |
+
+在项目根目录运行以下命令。数据库用户需要创建和删除独立 schema 的权限。`tests/conftest.py` 为使用数据库的用例提供独立环境，结束后清理。
 
 ```powershell
+$env:TEST_DB_CONFIG = (Resolve-Path database/connection.local.json).Path
 backend/.venv/Scripts/python.exe -m pytest -q
 backend/.venv/Scripts/python.exe -m mypy
 cd frontend
 npm.cmd run build
+```
+
+单独运行某一组测试时，在 pytest 命令末尾添加目录，例如 `tests/unit` 或 `tests/integration/papers`。未设置 `TEST_DB_CONFIG` 时，依赖该配置的测试会跳过。数据库和性能脚本分别运行，结果单独统计。
+
+```powershell
+backend/.venv/Scripts/python.exe tests/database/verify_schema.py --config database/connection.local.json
+backend/.venv/Scripts/python.exe tests/performance/verify_load.py
 ```
 
 后端阅读顺序：`app/modules/users/routes.py` → `service.py` → `repository.py` → `schemas.py`，理解查看个人资料的完整流程。登录身份检查位于 `app/modules/auth/dependencies.py`。前端从 `src/features/auth/LoginForm.vue` 提交登录表单，`AccountPanel.vue` 维护会话和个人资料，`src/features/Workspace.vue` 切换业务页面。公共请求方法位于 `src/api/client.js`。
@@ -88,15 +114,6 @@ npm.cmd run build
 读取个人资料时，前端保存响应中的 ETag；保存时通过 If-Match 发送版本。后端在行锁保护下检查版本，过期版本返回409。遇到冲突，页面保留输入并提示“加载最新资料”；点击后使用最新资料替换输入，再重新修改。缺少If-Match返回422，额外提交邮箱等字段同样被拒绝。当前编辑覆盖姓名、电话、性别、学历、职称、工作单位、二级单位、邮编、通讯地址、个人主页和个人简介。新增资料可清空；学历和职称最多100个字符，工作单位和二级单位最多200个字符，邮编最多20个字符并保留前导零。
 
 本地通过 Vite 代理同源访问。写请求须携带允许的 Origin，使用 JSON；改密和退出需带 `X-CSRF-Token`，前端从登录或会话接口取得并仅保存在内存。部署时设置 `CONFERENCE_ORIGINS`（逗号分隔的精确来源）、`CONFERENCE_COOKIE_SECURE=true` 和持久的随机 `CONFERENCE_CSRF_SECRET`。本地未设置密钥时使用进程内随机密钥，重启后刷新页面重新获取 CSRF token。当前按单 API 进程运行，登录限流存于内存。
-
-账号集成测试在独立随机 schema 中建表、验证并清理。在项目根目录运行：
-
-```powershell
-$env:TEST_DB_CONFIG = (Resolve-Path database/connection.local.json).Path
-backend/.venv/Scripts/python.exe -m pytest -q
-```
-
-未设置 `TEST_DB_CONFIG` 时跳过数据库集成测试。测试包含首次改密限制、撤销会话、错误输入、来源校验、登录限流、过期控制与并发改密；测试不发送邮件。
 
 ## 初始化数据库
 
@@ -349,7 +366,7 @@ backend/.venv/Scripts/python.exe backend/scripts/init_platform_admin.py --email 
 
 ## 规模与并发验证
 
-在独立openGauss测试schema中建立200个账号、100篇论文及30名审稿人，自动生成300项评审分配，用时0.2244秒。10名用户并发访问真实HTTP接口，完成400次会议列表、会议详情、个人资料读取和保存请求，全部成功；95分位响应时间0.4441秒，最大0.4765秒，均低于2秒。该统计不含登录、文件上传及分配生成耗时。
+在独立的 openGauss 测试模式中建立 200 个账号、100 篇论文及 30 名审稿人。生成 300 项评审任务用时 0.5083 秒。10 名用户并发查询会议列表、会议详情、读取和保存个人资料，400 次请求全部成功。响应时间第 95 百分位为 0.4254 秒，最大值为 0.4998 秒。
 
 准备好本地数据库配置和后端测试依赖后，在项目根目录运行：
 
