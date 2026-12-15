@@ -1,36 +1,31 @@
 """使用独立数据库结构和真实HTTP验证课程规模，结束后清理测试数据。"""
 from concurrent.futures import ThreadPoolExecutor
-from collections.abc import Callable, Generator
-from inspect import unwrap
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier, Thread
 from time import perf_counter, sleep
-from typing import cast
 import json
 import math
 import os
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT/'backend'), str(ROOT/'tests/backend')]
+sys.path[:0] = [str(ROOT/'backend'), str(ROOT)]
 os.environ['TEST_DB_CONFIG'] = str(ROOT/'database/connection.local.json')
 import httpx
 import uvicorn
-from test_auth import environment, TestEnvironment, OLD, ORIGIN
-from test_paper_registration import ready
-from test_paper_lifecycle import expire
-from test_paper_files import pdf
-from test_reviewers import form
+from tests.helpers.auth import create_environment, OLD, ORIGIN
+from tests.helpers.paper_registration import ready
+from tests.helpers.paper_lifecycle import expire
+from tests.helpers.paper_files import pdf
+from tests.helpers.reviewers import form
 from app.modules.reviewers.schemas import ReviewerProfileUpdate, ReviewerKeyword
 
 
 def main() -> None:
     """准备100论文、30审稿人、200账号，10个用户并行执行读写。"""
     with TemporaryDirectory(prefix='conference-load-') as folder:
-        # 复用集成测试的隔离环境，直接调用去除pytest包装后的生成器。
-        create_environment = cast(Callable[[Path], Generator[TestEnvironment, None, None]], unwrap(environment))
         fixture = create_environment(Path(folder))
         env = next(fixture)
         app, _, database, owner = env
