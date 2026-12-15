@@ -78,7 +78,8 @@ Copy-Item backend/config/smtp.example.json backend/config/smtp.local.json
 | `frontend/src/` | Vue 3 页面、组件和 API 请求 |
 | `backend/app/` | FastAPI 应用、业务模块和数据库访问 |
 | `backend/scripts/` | 平台管理员初始化脚本 |
-| `database/` | openGauss 建表、索引、迁移脚本和连接模板 |
+| `database/` | openGauss 建表、索引和连接模板 |
+| `database/migrations/` | 已有数据库的历史升级脚本，新建数据库时跳过 |
 | `tests/` | 单元测试、集成测试、数据库与性能验证 |
 | `storage/uploads/` | 本地上传的论文、附件和图片 |
 

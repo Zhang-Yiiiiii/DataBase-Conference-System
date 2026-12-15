@@ -89,7 +89,7 @@ def test_character_length_migration_preserves_existing_data(environment: TestEnv
         with connection.cursor() as cursor:
             cursor.execute('ALTER TABLE papers ALTER COLUMN title_zh TYPE VARCHAR(500)')
         paper_id = repository.create(connection, conference_id, user_id, 'OLD001', registration())
-    migration = (ROOT / 'database/006_paper_character_lengths.sql').read_text(encoding='utf-8')
+    migration = (ROOT / 'database/migrations/006_paper_character_lengths.sql').read_text(encoding='utf-8')
     with database.transaction() as connection:
         with connection.cursor() as cursor:
             cursor.execute(migration)
