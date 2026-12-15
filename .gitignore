@@ -38,3 +38,4 @@ backend/config/smtp.local.json
 Thumbs.db
 ~$*
 
+/docs/
