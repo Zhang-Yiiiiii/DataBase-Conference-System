@@ -101,13 +101,7 @@ backend/.venv/Scripts/python.exe tests/performance/verify_load.py
 
 ## 体验账号功能
 
-注册成功后通过 SMTP 发送初始密码。也可以在 `backend` 目录创建本地学习账号：
-
-```powershell
-.venv/Scripts/python.exe scripts/create_dev_user.py --email learner@example.com
-```
-
-按提示输入两次初始密码（6～32 个字符，输入不回显）。工具创建普通账号，初始密码 24 小时有效，已有同邮箱账号会停止操作。该工具用于本地开发，正式注册采用邮箱发送初始密码流程。
+在注册页面填写邮箱，系统通过 SMTP 发送初始密码。
 
 打开前端页面，依次登录、修改初始密码、使用新密码重新登录、查看个人资料。新密码为 6～32 个字符，不能与当前密码相同；改密撤销全部旧会话。点击“编辑个人资料”可修改并保存，取消编辑会丢弃未保存的输入。
 
