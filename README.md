@@ -32,7 +32,6 @@
 - `backend/`：后端代码。
 - `database/`：数据库建表及变更脚本。
 - `tests/` 存放单元测试、集成测试、共享辅助代码、数据库验证和性能测试。
-- `deploy/`：部署配置。
 - `.agent/`：内部开发计划，不纳入 Git 或课程提交。
 - `AGENTS.md`：项目工作约束，不纳入 Git 或课程提交。
 
@@ -60,11 +59,16 @@ cd backend
 .venv/Scripts/python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
+首次安装前端依赖，在项目根目录执行以下命令。
+
+```powershell
+npm.cmd --prefix frontend ci
+```
+
 终端二启动前端：
 
 ```powershell
 cd frontend
-npm.cmd ci --cache "$env:LOCALAPPDATA/npm-cache"
 npm.cmd run dev
 ```
 
@@ -369,19 +373,6 @@ backend/.venv/Scripts/python.exe tests/performance/verify_load.py
 ```
 
 脚本使用本机18001端口，自动建立并清理隔离数据，将结果写入被Git忽略的`.agent/work/acceptance/load-result.json`。公网HTTPS与实体手机兼容性未纳入本次本机验收。
-
-## 本机课程演示启动
-
-按前文完成数据库初始化、平台管理员和 SMTP 配置配置后，构建前端：
-
-```powershell
-cd frontend
-npm.cmd run build
-cd ..
-backend/.venv/Scripts/python.exe deploy/serve.py
-```
-
-访问 http://127.0.0.1:8080。页面与API由同一服务提供，此入口仅监听本机；公网部署需配置HTTPS、允许来源及Secure Cookie。使用已有环境变量可指定数据库schema、文件目录和 SMTP 配置。
 
 ## 备份与恢复
 
